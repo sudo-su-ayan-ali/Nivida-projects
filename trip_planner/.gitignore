@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+.pub-cache/
+.dart_tool/
+
+# Build artifacts
+build/
+*.class
+*.log
+*.pyc
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS generated
+.DS_Store
+Thumbs.db

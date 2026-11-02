@@ -1,0 +1,59 @@
+{
+  "@@locale": "en",
+  "appTitle": "Bharat Yatra",
+  "tagLine": "Sacred Journeys & Cultural Explorations",
+  "loginTitle": "Sign In with Mobile",
+  "loginSubtitle": "Enter your Indian mobile number to receive a secure OTP",
+  "phoneNumberLabel": "Mobile Number",
+  "phoneNumberHint": "10-digit mobile number",
+  "sendOtpButton": "Send OTP",
+  "sendingOtp": "Sending OTP...",
+  "enterOtpTitle": "Verify Mobile Number",
+  "enterOtpSubtitle": "Enter the 6-digit verification code sent to {phone}",
+  "@enterOtpSubtitle": {
+    "placeholders": {
+      "phone": { "type": "String" }
+    }
+  },
+  "verifyOtpButton": "Verify & Continue",
+  "verifyingOtp": "Verifying OTP...",
+  "resendOtpPrompt": "Didn't receive the code?",
+  "resendOtpIn": "Resend OTP in {seconds}s",
+  "@resendOtpIn": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "resendOtpAction": "Resend Code",
+  "invalidPhoneError": "Please enter a valid 10-digit Indian mobile number (starts with 6-9)",
+  "invalidOtpError": "Please enter a valid 6-digit OTP code",
+  "authGenericError": "Authentication failed. Please check your network and try again.",
+  "homeTab": "Home",
+  "exploreTab": "Explore",
+  "plannerTab": "Yatra Planner",
+  "profileTab": "Profile",
+  "welcomeUser": "Namaste, {name}",
+  "@welcomeUser": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "selectLanguage": "Choose Language",
+  "english": "English",
+  "hindi": "हिन्दी",
+  "gujarati": "ગુજરાતી",
+  "logout": "Sign Out",
+  "elderAccessibility": "Elder & Senior-Citizen Guidance",
+  "ropewayAvailable": "Ropeway (Udankhatola) Operational",
+  "stepCountAlert": "{count} steps to summit. Doli/Palanquin available.",
+  "@stepCountAlert": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "officialPassBook": "Book via Official Trust Portal",
+  "darshanTimings": "Verified Aarti & Darshan Schedule",
+  "retry": "Retry",
+  "loading": "Loading...",
+  "emptyState": "No records found."
+}

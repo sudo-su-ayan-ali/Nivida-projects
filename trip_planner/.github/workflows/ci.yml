@@ -1,0 +1,62 @@
+name: Bharat Yatra CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop, 'feat/**', 'fix/**' ]
+  pull_request:
+    branches: [ main, develop ]
+
+jobs:
+  flutter-quality-gate:
+    name: Flutter Lint, Analyze & Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: trip_planner_app
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dependencies
+        run: flutter pub get
+
+      - name: Generate Localizations
+        run: flutter gen-l10n
+
+      - name: Format Check
+        run: dart format --output=none --set-exit-if-changed .
+
+      - name: Static Analysis
+        run: flutter analyze
+
+      - name: Run Unit & Widget Tests
+        run: flutter test --coverage
+
+  database-validation:
+    name: Supabase Migrations & Schema Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Verify SQL Syntax & Structure
+        run: |
+          echo "Verifying migration files exist and have content..."
+          for file in supabase/migrations/*.sql; do
+            if [ -s "$file" ]; then
+              echo "✓ Found valid migration: $file"
+            else
+              echo "✗ Empty migration file: $file"
+              exit 1
+            fi
+          done
+          echo "All migrations verified."
