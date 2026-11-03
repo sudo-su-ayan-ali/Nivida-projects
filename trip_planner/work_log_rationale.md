@@ -4,6 +4,30 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-03] - Remote Supabase Linking, Schema Deployment & Client Configuration
+
+- **Task / Feature**:
+  1. Linked local repository to remote Supabase project `yiqmlpzmkujjytomxkme` using authenticated access token.
+  2. Applied database migrations `20261102000001_initial_schema.sql` and `20261102000002_rls_policies.sql` to the live remote PostgreSQL instance via `supabase db push`.
+  3. Configured project API keys (URL and public anon key) in [`trip_planner_app/.env`](file:///home/user/Documents/git_repos/Nivida-projects/trip_planner/trip_planner_app/.env), [`trip_planner_app/.env.example`](file:///home/user/Documents/git_repos/Nivida-projects/trip_planner/trip_planner_app/.env.example), and updated defaults in [`trip_planner_app/lib/main.dart`](file:///home/user/Documents/git_repos/Nivida-projects/trip_planner/trip_planner_app/lib/main.dart).
+- **Rationale**: Connects the Flutter development and staging pipeline to the live cloud backend, ensuring PostGIS extensions, tables (`profiles`, `destinations`, `attractions`, `businesses`, `enquiries`, `itineraries`), triggers, and RLS policies are active on cloud infrastructure.
+- **Artifacts / Files Changed**:
+  - `supabase/config.toml`
+  - `.gitignore`
+  - `trip_planner_app/.env`
+  - `trip_planner_app/.env.example`
+  - `trip_planner_app/lib/main.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase link`: Successfully linked project `yiqmlpzmkujjytomxkme`.
+  - `supabase db push`: Pushed `20261102000001_initial_schema.sql` and `20261102000002_rls_policies.sql` with exit code 0.
+  - `flutter analyze`: Exited 0 with "No issues found!".
+  - `flutter test`: All 14 tests passing green.
+- **Next Actions / Open Questions**:
+  - Ready for Sprint 2 (Discovery & Master Data).
+
+---
+
 ## [2026-11-02] - Sprint 1: Foundation & Authentication Completion (48 Story Points)
 
 - **Task / Feature**: Delivered all 8 committed tasks for Sprint 1 (`SPRINT-01`):
