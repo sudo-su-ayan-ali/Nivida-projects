@@ -60,15 +60,25 @@ class AuthRepositoryImpl implements IAuthRepository {
     if (supabase != null) {
       try {
         if (kIsWeb) {
-          // Web OAuth via Supabase GoTrue
-          await supabase!.auth.signInWithOAuth(OAuthProvider.google);
+          // Web OAuth via Supabase GoTrue with browser redirect
+          await supabase!.auth.signInWithOAuth(
+            OAuthProvider.google,
+            redirectTo: 'http://localhost:3000',
+          );
+          // On Web, signInWithOAuth navigates away to Google's consent screen.
+          // Returning current user or waiting for return redirect:
           final user = supabase!.auth.currentUser;
-          if (user == null) {
-            throw const AuthFailure(
-              'Google sign-in canceled or pending callback.',
-            );
+          if (user != null) {
+            return await _fetchOrCreateProfile(user);
           }
-          return await _fetchOrCreateProfile(user);
+          // Return pending placeholder while browser redirects to Google
+          return UserProfile(
+            id: 'pending-redirect',
+            email: '',
+            role: 'traveller',
+            profileCompleted: false,
+            createdAt: DateTime.now(),
+          );
         } else {
           // Native Android/iOS Google Sign In
           final googleUser = await _googleSignIn.signIn();
