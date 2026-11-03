@@ -8,6 +8,8 @@ build/
 *.class
 *.log
 *.pyc
+supabase/.temp/
+.temp/
 
 # Environment files
 .env

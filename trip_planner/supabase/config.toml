@@ -1,5 +1,5 @@
 # Supabase project configuration
-project_id = "bharat_yatra"
+project_id = "yiqmlpzmkujjytomxkme"
 
 [api]
 enabled = true
