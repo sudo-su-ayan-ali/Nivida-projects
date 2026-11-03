@@ -13,8 +13,7 @@ void main() async {
   );
   const supabaseAnonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue:
-        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlpcW1scHpta3Vqanl0b214a21lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2ODQ2MTAsImV4cCI6MjEwOTI2MDYxMH0.WknjnnqvJAx99_tudQCXXYFRVZymyxXLSP-I_79r_2I',
+    defaultValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InlpcW1scHpta3Vqanl0b214a21lIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM2ODQ2MTAsImV4cCI6MjEwOTI2MDYxMH0.WknjnnqvJAx99_tudQCXXYFRVZymyxXLSP-I_79r_2I',
   );
 
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {

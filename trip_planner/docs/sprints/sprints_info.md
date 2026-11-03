@@ -29,7 +29,7 @@ flowchart TD
 
 | Sprint | Code / Name | Target Milestone | Planned Points | Status | Primary Focus |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| **Sprint 1** | Foundation & Auth | M1 | 48 | ✅ **Complete** | Scaffolding Flutter app, Supabase migrations, Phone OTP auth, trilingual localization. |
+| **Sprint 1** | Foundation & Auth | M1 | 48 | ✅ **Complete** | Flutter app shell, Supabase migrations, Google 1-Tap OAuth & pilgrim profile onboarding, trilingual localization. |
 | **Sprint 2** | Discovery & Master Data | M1 | 52 | ⏳ **Next Up** | Mount Abu / Ambaji POI seeds, PostGIS queries, Flutter discovery cards, CI/CD pipeline. |
 | **Sprint 3** | AI Generation & Rules | M2 | 50 | ⏳ Queued | LLM Edge Function proxy, JSON schema validation, sacred conflict engine, fallback templates. |
 | **Sprint 4** | Offline Engine & Routing | M2 | 46 | ⏳ Queued | Drift/SQLite offline caching, vector map tiles, WCAG AA accessibility audits. |

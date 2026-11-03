@@ -10,7 +10,7 @@
 
 ## 1. Sprint Objective
 
-Scaffold the production Flutter 3.x client application, set up initial version-controlled Supabase PostgreSQL database migrations, implement secure Indian phone number OTP authentication, and establish trilingual string localization (English, Hindi, Gujarati).
+Scaffold the production Flutter 3.x client application, set up initial version-controlled Supabase PostgreSQL database migrations, implement frictionless Google 1-Tap OAuth authentication with mandatory first-time pilgrim onboarding profile completion, and establish trilingual string localization (English, Hindi, Gujarati).
 
 ---
 
@@ -25,7 +25,7 @@ Scaffold the production Flutter 3.x client application, set up initial version-c
   3. Scaffolded feature-first directory layout:
      - `lib/core/` (errors, networking, storage, widgets).
      - `lib/features/auth/`, `lib/features/home/`, `lib/app/router/`, `lib/app/theme/`, `lib/app/localization/`.
-  4. Configured initial dependencies in `pubspec.yaml`: `flutter_riverpod: ^3.4.3`, `go_router: ^18.1.2`, `supabase_flutter: ^2.18.3`, `flutter_secure_storage: ^11.2.0`, `flutter_localizations`.
+  4. Configured initial dependencies in `pubspec.yaml`: `flutter_riverpod: ^3.4.3`, `go_router: ^18.1.2`, `supabase_flutter: ^2.18.3`, `google_sign_in: ^6.2.2`, `flutter_secure_storage: ^11.2.0`, `flutter_localizations`.
 - **Exit Criteria / DoD:**
   - `flutter analyze` runs with zero warnings or errors.
   - Structure adheres to architectural specs.
@@ -50,17 +50,17 @@ Scaffold the production Flutter 3.x client application, set up initial version-c
 - **Story Points:** 8 pts | **Assignee:** Lead Backend Engineer | **Status:** ✅ Complete
 - **Detailed Implementation Steps:**
   1. Initialized local Supabase project configuration (`supabase/config.toml`).
-  2. Authored baseline SQL migration `supabase/migrations/20261102000001_initial_schema.sql`:
+  2. Authored baseline SQL migration `supabase/migrations/20261102000001_initial_schema.sql` and `20261103000001_google_auth_onboarding.sql`:
      - Enabled `uuid-ossp`, `postgis`, and `pgcrypto` extensions.
      - Custom enums: `user_role`, `dietary_preference`, `enquiry_status`, `booking_status`.
-     - Created `profiles` table with cascade delete to `auth.users`, role enum, locale, and dietary preferences.
+     - Created `profiles` table with cascade delete to `auth.users`, role enum, locale, dietary preferences, `home_city`, `has_seniors_or_children`, and `profile_completed`.
      - Created `destinations` table with PostGIS geometry and vernacular fields.
      - Created `attractions` table with `GEOGRAPHY(Point, 4326)` coordinates, darshan timings JSONB, step count, and accessibility attributes.
      - Created `businesses`, `enquiries`, `itineraries`, and `itinerary_stops` tables.
   3. Implemented automatic `updated_at` trigger functions and spatial `GIST` indexes.
-  4. Implemented `handle_new_user()` trigger for automated profile generation on signup.
+  4. Implemented `handle_new_user()` trigger for automated profile generation on Google OAuth signup (pulling email, full name, and avatar URL).
 - **Exit Criteria / DoD:**
-  - SQL schema matches data dictionary specifications and is ready for automated migrations.
+  - SQL schema matches data dictionary specifications and is deployed to Supabase cloud backend.
 
 ---
 
@@ -81,17 +81,21 @@ Scaffold the production Flutter 3.x client application, set up initial version-c
 
 ---
 
-### Task 1.5: Supabase Phone OTP Authentication Flow
+### Task 1.5: Supabase Google 1-Tap OAuth & Onboarding Profile Flow
 - **Backlog Ref:** `PB-0101`
 - **Story Points:** 5 pts | **Assignee:** Full-Stack Auth Engineer | **Status:** ✅ Complete
 - **Detailed Implementation Steps:**
-  1. Implemented `AuthRepositoryImpl` with Supabase GoTrue phone OTP integration and offline fallback.
-  2. Implemented `PhoneLoginScreen` with Indian country code prefix (`+91`) and regex validation (`^[6-9]\d{9}$`).
-  3. Implemented `OtpVerificationScreen` with 6-digit auto-advancing fields, 60-second countdown timer, and resend action.
-  4. Implemented `SecureStorageService` for encrypted token storage across sessions.
-  5. Implemented `AuthController` and GoRouter declarative redirect guards (`/auth/phone`, `/auth/otp`, `/home`).
+  1. Implemented `AuthRepositoryImpl` with Google 1-Tap OAuth authentication via Supabase GoTrue.
+  2. Implemented `GoogleLoginScreen` featuring 1-tap "Continue with Google" button conforming to Google Brand Guidelines.
+  3. Built `CompleteProfileScreen` onboarding form automatically pre-filling user's Google Name & Email, while collecting mandatory contact and yatra fields:
+     - 10-digit Indian Mobile Number (`+91`) for driver/emergency contact.
+     - Home City / State for itinerary transit origin calculations.
+     - Dietary Preference (`Satvik`, `Jain`, `Pure Veg`, `General`).
+     - Senior Citizen / Children accompaniment toggle.
+  4. Implemented `SecureStorageService` for encrypted session token caching.
+  5. Configured GoRouter redirect guard rails (`/auth/login` ➔ `/auth/complete-profile` ➔ `/home`) ensuring new users complete profile before entering main app.
 - **Exit Criteria / DoD:**
-  - Unit and controller tests pass (`test/auth_controller_test.dart`).
+  - Complete end-to-end OAuth + profile completion flow tested; zero SMS gateway costs incurred.
 
 ---
 

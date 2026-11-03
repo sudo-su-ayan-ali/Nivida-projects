@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/auth_state.dart';
@@ -8,15 +6,10 @@ import '../../domain/repositories/auth_repository.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 
 class AuthController extends Notifier<AuthState> {
-  Timer? _countdownTimer;
-
   IAuthRepository get _authRepository => ref.read(authRepositoryProvider);
 
   @override
   AuthState build() {
-    ref.onDispose(() {
-      _countdownTimer?.cancel();
-    });
     Future.microtask(() => checkInitialSession());
     return const AuthUnauthenticated();
   }
@@ -25,7 +18,11 @@ class AuthController extends Notifier<AuthState> {
     try {
       final profile = await _authRepository.getCurrentUserProfile();
       if (profile != null) {
-        state = AuthAuthenticated(profile);
+        if (!profile.profileCompleted) {
+          state = AuthNeedsProfileCompletion(profile);
+        } else {
+          state = AuthAuthenticated(profile);
+        }
       } else {
         state = const AuthUnauthenticated();
       }
@@ -34,57 +31,47 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
-  Future<bool> sendOtp(String rawPhone) async {
-    state = const AuthLoading(message: 'Sending verification OTP...');
+  Future<bool> signInWithGoogle() async {
+    state = const AuthLoading(message: 'Connecting to Google...');
     try {
-      await _authRepository.sendOtp(phoneNumber: rawPhone);
-      startCountdownTimer(rawPhone);
+      final profile = await _authRepository.signInWithGoogle();
+      if (!profile.profileCompleted) {
+        state = AuthNeedsProfileCompletion(profile);
+      } else {
+        state = AuthAuthenticated(profile);
+      }
       return true;
     } catch (e) {
-      state = AuthErrorState(message: e.toString(), previousPhone: rawPhone);
+      state = AuthErrorState(message: e.toString());
       return false;
     }
   }
 
-  void startCountdownTimer(String phone) {
-    _countdownTimer?.cancel();
-    state = AuthOtpSent(phoneNumber: phone, resendCountdown: 60);
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      final currentState = state;
-      if (currentState is AuthOtpSent) {
-        if (currentState.resendCountdown > 1) {
-          state = currentState.copyWith(
-            resendCountdown: currentState.resendCountdown - 1,
-          );
-        } else {
-          state = currentState.copyWith(resendCountdown: 0);
-          timer.cancel();
-        }
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
-  Future<bool> verifyOtp({required String phone, required String otp}) async {
-    state = const AuthLoading(message: 'Verifying code...');
+  Future<bool> completeProfile({
+    required String phone,
+    required String fullName,
+    required String homeCity,
+    required String dietaryPreference,
+    required bool hasSeniorsOrChildren,
+  }) async {
+    state = const AuthLoading(message: 'Saving your yatra profile...');
     try {
-      final profile = await _authRepository.verifyOtp(
-        phoneNumber: phone,
-        token: otp,
+      final updatedProfile = await _authRepository.completeUserProfile(
+        phone: phone,
+        fullName: fullName,
+        homeCity: homeCity,
+        dietaryPreference: dietaryPreference,
+        hasSeniorsOrChildren: hasSeniorsOrChildren,
       );
-      _countdownTimer?.cancel();
-      state = AuthAuthenticated(profile);
+      state = AuthAuthenticated(updatedProfile);
       return true;
     } catch (e) {
-      state = AuthErrorState(message: e.toString(), previousPhone: phone);
+      state = AuthErrorState(message: e.toString());
       return false;
     }
   }
 
   Future<void> signOut() async {
-    _countdownTimer?.cancel();
     state = const AuthLoading(message: 'Signing out...');
     try {
       await _authRepository.signOut();
@@ -101,6 +88,8 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
 final currentUserProvider = Provider<UserProfile?>((ref) {
   final authState = ref.watch(authControllerProvider);
   if (authState is AuthAuthenticated) {
+    return authState.profile;
+  } else if (authState is AuthNeedsProfileCompletion) {
     return authState.profile;
   }
   return null;

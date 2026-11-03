@@ -15,7 +15,8 @@
 | **Maps & Routing** | Mapbox GL & Vector Tiles / OSRM | HTTPS REST & Tiles | Client Vector SDK / Edge Proxy | Interactive circuit maps, turn-by-turn routes, distance matrix. |
 | **Geocoding & Search**| Photon (OpenStreetMap) / Mapbox Geocoding | HTTPS REST | Server-side Edge Function Proxy | Transliterated place search across English, Hindi, and Gujarati. |
 | **Push Notifications**| Firebase Cloud Messaging (FCM) | HTTP v1 REST | Serverless (Deno Edge Functions) | Instant lead dispatch to taxi operators; emergency temple notices. |
-| **SMS & Phone OTP** | Twilio / Exotel | HTTPS REST | Supabase Auth SMS Hook | Vernacular OTP verification for travelers and transport providers. |
+| **Authentication & Identity** | Google Identity Services / OAuth 2.0 | HTTPS OAuth | Client / Supabase GoTrue Proxy | Frictionless 1-tap user sign-in with ₹0 gateway cost & verified email/name. |
+| **SMS Gateway (Optional)**| Exotel / MSG91 | HTTPS REST | Supabase Auth SMS Hook (Optional) | Optional direct Indian mobile SMS fallback for transport operators. |
 | **Payment Gateway** | Razorpay / Cashfree (Phase 2 Prep) | HTTPS Webhooks | Server-side Edge Function (HMAC) | Merchant booking fees and escrow payments. |
 | **Official Portals** | Ambaji Devasthan Trust / ASI Portals | In-App Webview | Untrusted Client Browser Sandbox | Official pooja booking redirection without middleman scalping. |
 

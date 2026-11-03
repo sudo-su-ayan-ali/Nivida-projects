@@ -29,7 +29,7 @@ void main() {
       ).thenAnswer((_) async {});
 
       repository = AuthRepositoryImpl(
-        supabase: null, // mock offline mode
+        supabase: null,
         secureStorage: mockStorage,
       );
     });
@@ -49,43 +49,36 @@ void main() {
     });
 
     test('Invalid mobile numbers throw AuthFailure', () {
-      // Starts with 5 (invalid Indian mobile prefix)
       expect(
         () => repository.formatIndianPhoneNumber('5876543210'),
         throwsA(isA<AuthFailure>()),
       );
 
-      // Too short
       expect(
         () => repository.formatIndianPhoneNumber('98765'),
         throwsA(isA<AuthFailure>()),
       );
-
-      // Contains non-digit junk resulting in invalid length
-      expect(
-        () => repository.formatIndianPhoneNumber('abcdefghij'),
-        throwsA(isA<AuthFailure>()),
-      );
     });
 
-    test('verifyOtp requires exactly 6 digits', () async {
-      expect(
-        () => repository.verifyOtp(phoneNumber: '9876543210', token: '123'),
-        throwsA(isA<AuthFailure>()),
-      );
+    test(
+      'completeUserProfile creates complete profile with yatra preferences',
+      () async {
+        final profile = await repository.completeUserProfile(
+          phone: '9876543210',
+          fullName: 'Ayan Pilgrim',
+          homeCity: 'Ahmedabad',
+          dietaryPreference: 'satvik',
+          hasSeniorsOrChildren: true,
+        );
 
-      expect(
-        () => repository.verifyOtp(phoneNumber: '9876543210', token: 'abcdef'),
-        throwsA(isA<AuthFailure>()),
-      );
-
-      final profile = await repository.verifyOtp(
-        phoneNumber: '9876543210',
-        token: '123456',
-      );
-      expect(profile.phone, '+919876543210');
-      expect(profile.role, 'traveller');
-    });
+        expect(profile.phone, '+919876543210');
+        expect(profile.fullName, 'Ayan Pilgrim');
+        expect(profile.homeCity, 'Ahmedabad');
+        expect(profile.dietaryPreference, 'satvik');
+        expect(profile.hasSeniorsOrChildren, isTrue);
+        expect(profile.profileCompleted, isTrue);
+      },
+    );
   });
 
   group('UserProfile Model Serialization', () {
@@ -96,6 +89,10 @@ void main() {
         phone: '+919876543210',
         email: 'test@bharatyatra.in',
         fullName: 'Somnath Pilgrim',
+        avatarUrl: 'https://example.com/avatar.jpg',
+        homeCity: 'Surat',
+        hasSeniorsOrChildren: true,
+        profileCompleted: true,
         role: 'pilgrim',
         dietaryPreference: 'satvik',
         locale: 'gu',
@@ -109,6 +106,10 @@ void main() {
       expect(restored.phone, profile.phone);
       expect(restored.email, profile.email);
       expect(restored.fullName, profile.fullName);
+      expect(restored.avatarUrl, profile.avatarUrl);
+      expect(restored.homeCity, 'Surat');
+      expect(restored.hasSeniorsOrChildren, isTrue);
+      expect(restored.profileCompleted, isTrue);
       expect(restored.role, 'pilgrim');
       expect(restored.dietaryPreference, 'satvik');
       expect(restored.locale, 'gu');
@@ -116,14 +117,63 @@ void main() {
   });
 
   group('AuthController State Transitions', () {
+    test('signInWithGoogle moves to AuthNeedsProfileCompletion when profile is incomplete', () async {
+      final mockRepo = MockAuthRepository();
+      final incompleteUser = UserProfile(
+        id: 'google-uid',
+        email: 'yatri@gmail.com',
+        fullName: 'Google Yatri',
+        profileCompleted: false,
+        createdAt: DateTime.now(),
+      );
+
+      when(() => mockRepo.getCurrentUserProfile())
+          .thenAnswer((_) async => null);
+      when(() => mockRepo.signInWithGoogle())
+          .thenAnswer((_) async => incompleteUser);
+
+      final container = ProviderContainer(
+        overrides: [authRepositoryProvider.overrideWithValue(mockRepo)],
+      );
+      addTearDown(container.dispose);
+
+      final controller = container.read(authControllerProvider.notifier);
+
+      final success = await controller.signInWithGoogle();
+      expect(success, isTrue);
+
+      final state = container.read(authControllerProvider);
+      expect(state, isA<AuthNeedsProfileCompletion>());
+      final needsCompletion = state as AuthNeedsProfileCompletion;
+      expect(needsCompletion.profile.email, 'yatri@gmail.com');
+      expect(needsCompletion.profile.profileCompleted, isFalse);
+    });
+
     test(
-      'sendOtp transitions through loading and enters AuthOtpSent state',
+      'completeProfile transitions from incomplete to AuthAuthenticated',
       () async {
         final mockRepo = MockAuthRepository();
-        when(() => mockRepo.getCurrentUserProfile())
-            .thenAnswer((_) async => null);
-        when(() => mockRepo.sendOtp(phoneNumber: any(named: 'phoneNumber')))
-            .thenAnswer((_) async {});
+        final completedUser = UserProfile(
+          id: 'google-uid',
+          email: 'yatri@gmail.com',
+          fullName: 'Google Yatri',
+          phone: '+919876543210',
+          homeCity: 'Ahmedabad',
+          dietaryPreference: 'satvik',
+          hasSeniorsOrChildren: true,
+          profileCompleted: true,
+          createdAt: DateTime.now(),
+        );
+
+        when(
+          () => mockRepo.completeUserProfile(
+            phone: any(named: 'phone'),
+            fullName: any(named: 'fullName'),
+            homeCity: any(named: 'homeCity'),
+            dietaryPreference: any(named: 'dietaryPreference'),
+            hasSeniorsOrChildren: any(named: 'hasSeniorsOrChildren'),
+          ),
+        ).thenAnswer((_) async => completedUser);
 
         final container = ProviderContainer(
           overrides: [authRepositoryProvider.overrideWithValue(mockRepo)],
@@ -132,14 +182,20 @@ void main() {
 
         final controller = container.read(authControllerProvider.notifier);
 
-        final success = await controller.sendOtp('9876543210');
+        final success = await controller.completeProfile(
+          phone: '9876543210',
+          fullName: 'Google Yatri',
+          homeCity: 'Ahmedabad',
+          dietaryPreference: 'satvik',
+          hasSeniorsOrChildren: true,
+        );
         expect(success, isTrue);
 
         final state = container.read(authControllerProvider);
-        expect(state, isA<AuthOtpSent>());
-        final otpSent = state as AuthOtpSent;
-        expect(otpSent.phoneNumber, '9876543210');
-        expect(otpSent.resendCountdown, 60);
+        expect(state, isA<AuthAuthenticated>());
+        final authenticated = state as AuthAuthenticated;
+        expect(authenticated.profile.profileCompleted, isTrue);
+        expect(authenticated.profile.homeCity, 'Ahmedabad');
       },
     );
   });

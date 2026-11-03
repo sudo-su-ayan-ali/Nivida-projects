@@ -14,7 +14,8 @@
 | **OpenAI LLM (GPT-4o-mini)** | Pay-as-you-go | $0.15/1M input, $0.60/1M output | **$100.00** | Alert at 75% ($75) and 90% ($90). |
 | **Mapbox (Maps & Directions)**| 100,000 free requests/mo | $0.50 per 1,000 requests | **$50.00** | Alert at 80,000 requests. |
 | **Firebase Cloud Messaging** | Unlimited free push | $0.00 | **$0.00** | N/A (Standard Google quota). |
-| **Twilio / Exotel SMS OTP** | Pay-as-you-go | ₹0.22 per domestic SMS | **$40.00** | Alert at 10,000 SMS sent. |
+| **Google Identity OAuth** | Free Tier | Unlimited standard sign-ins | **$0.00** | Zero recurring SMS gateway costs. |
+| **SMS Gateway (Optional Fallback)** | Pay-as-you-go | ₹0.18 per domestic SMS | **$0.00** | Disabled by default; zero operational risk. |
 
 ---
 

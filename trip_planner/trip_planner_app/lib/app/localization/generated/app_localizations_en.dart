@@ -16,11 +16,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tagLine => 'Sacred Journeys & Cultural Explorations';
 
   @override
-  String get loginTitle => 'Sign In with Mobile';
+  String get loginTitle => 'Welcome to Bharat Yatra';
 
   @override
   String get loginSubtitle =>
-      'Enter your Indian mobile number to receive a secure OTP';
+      'Sign in to plan divine pilgrimage circuits, explore certified darshan timings, and connect with trusted local services.';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get connectingWithGoogle => 'Connecting with Google...';
+
+  @override
+  String get completeProfileTitle => 'Complete Your Yatra Profile';
+
+  @override
+  String get completeProfileSubtitle =>
+      'Tell us a few details to customize your sacred journey with certified timings and verified services.';
+
+  @override
+  String get fullNameLabel => 'Full Name';
+
+  @override
+  String get emailLabel => 'Email Address';
 
   @override
   String get phoneNumberLabel => 'Mobile Number';
@@ -29,46 +48,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get phoneNumberHint => '10-digit mobile number';
 
   @override
-  String get sendOtpButton => 'Send OTP';
+  String get homeCityLabel => 'Home City / State';
 
   @override
-  String get sendingOtp => 'Sending OTP...';
+  String get homeCityHint => 'e.g. Ahmedabad, Surat, Mumbai, Jaipur';
 
   @override
-  String get enterOtpTitle => 'Verify Mobile Number';
+  String get dietaryPreferenceLabel => 'Dietary Preference';
 
   @override
-  String enterOtpSubtitle(String phone) {
-    return 'Enter the 6-digit verification code sent to $phone';
-  }
+  String get dietGeneral => 'General Veg / Non-Veg';
 
   @override
-  String get verifyOtpButton => 'Verify & Continue';
+  String get dietPureVeg => 'Pure Vegetarian';
 
   @override
-  String get verifyingOtp => 'Verifying OTP...';
+  String get dietJain => 'Jain (No Root Veg)';
 
   @override
-  String get resendOtpPrompt => 'Didn\'t receive the code?';
+  String get dietSatvik => 'Satvik (Temple Strict)';
 
   @override
-  String resendOtpIn(int seconds) {
-    return 'Resend OTP in ${seconds}s';
-  }
+  String get seniorChildrenLabel =>
+      'Traveling with senior citizens or children';
 
   @override
-  String get resendOtpAction => 'Resend Code';
+  String get seniorChildrenSubtitle =>
+      'We will highlight ropeways (udankhatola), palanquin (doli) porters, and avoid steep staircase climbs.';
+
+  @override
+  String get saveAndContinueButton => 'Save & Start Yatra';
+
+  @override
+  String get savingProfile => 'Saving Profile...';
 
   @override
   String get invalidPhoneError =>
       'Please enter a valid 10-digit Indian mobile number (starts with 6-9)';
 
   @override
-  String get invalidOtpError => 'Please enter a valid 6-digit OTP code';
+  String get invalidCityError => 'Please enter your home city or state';
+
+  @override
+  String get invalidNameError => 'Please enter your full name';
 
   @override
   String get authGenericError =>
-      'Authentication failed. Please check your network and try again.';
+      'Authentication failed. Please check your connection and try again.';
 
   @override
   String get homeTab => 'Home';

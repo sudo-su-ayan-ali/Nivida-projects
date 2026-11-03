@@ -4,45 +4,52 @@ import 'package:go_router/go_router.dart';
 
 import '../../features/auth/domain/models/auth_state.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
-import '../../features/auth/presentation/screens/otp_verification_screen.dart';
-import '../../features/auth/presentation/screens/phone_login_screen.dart';
+import '../../features/auth/presentation/screens/complete_profile_screen.dart';
+import '../../features/auth/presentation/screens/google_login_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
-    initialLocation: '/auth/phone',
+    initialLocation: '/auth/login',
     refreshListenable: _AuthListenable(ref),
     redirect: (BuildContext context, GoRouterState state) {
       final authState = ref.read(authControllerProvider);
-      final isAuthenticated = authState is AuthAuthenticated;
       final isAuthPath = state.matchedLocation.startsWith('/auth');
 
-      // Unauthenticated users attempting to access protected screens
-      if (!isAuthenticated && !isAuthPath) {
-        return '/auth/phone';
+      // 1. Unauthenticated users must land on Google login
+      if (authState is AuthUnauthenticated) {
+        if (state.matchedLocation != '/auth/login') {
+          return '/auth/login';
+        }
+        return null;
       }
 
-      // Authenticated users should not see auth login screens
-      if (isAuthenticated && isAuthPath) {
-        return '/home';
+      // 2. Authenticated with Google but pending first-time profile completion
+      if (authState is AuthNeedsProfileCompletion) {
+        if (state.matchedLocation != '/auth/complete-profile') {
+          return '/auth/complete-profile';
+        }
+        return null;
+      }
+
+      // 3. Fully completed profile users should bypass auth screens
+      if (authState is AuthAuthenticated) {
+        if (isAuthPath) {
+          return '/home';
+        }
+        return null;
       }
 
       return null;
     },
     routes: [
       GoRoute(
-        path: '/auth/phone',
-        builder: (context, state) => const PhoneLoginScreen(),
+        path: '/auth/login',
+        builder: (context, state) => const GoogleLoginScreen(),
       ),
       GoRoute(
-        path: '/auth/otp',
-        builder: (context, state) {
-          final phone =
-              (state.extra as String?) ??
-              state.uri.queryParameters['phone'] ??
-              '';
-          return OtpVerificationScreen(phoneNumber: phone);
-        },
+        path: '/auth/complete-profile',
+        builder: (context, state) => const CompleteProfileScreen(),
       ),
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
     ],

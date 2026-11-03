@@ -1,13 +1,16 @@
 import '../models/user_profile.dart';
 
 abstract class IAuthRepository {
-  /// Send SMS OTP to 10-digit Indian mobile number
-  Future<void> sendOtp({required String phoneNumber});
+  /// Sign in with 1-Tap Google OAuth
+  Future<UserProfile> signInWithGoogle();
 
-  /// Verify 6-digit OTP code sent to the phone number
-  Future<UserProfile> verifyOtp({
-    required String phoneNumber,
-    required String token,
+  /// Complete first-time pilgrim onboarding profile
+  Future<UserProfile> completeUserProfile({
+    required String phone,
+    required String fullName,
+    required String homeCity,
+    required String dietaryPreference,
+    required bool hasSeniorsOrChildren,
   });
 
   /// Get currently active user profile, or null if unauthenticated

@@ -16,11 +16,30 @@ class AppLocalizationsHi extends AppLocalizations {
   String get tagLine => 'पवित्र यात्राएं एवं सांस्कृतिक अन्वेषण';
 
   @override
-  String get loginTitle => 'मोबाइल से प्रवेश करें';
+  String get loginTitle => 'भारत यात्रा में आपका स्वागत है';
 
   @override
   String get loginSubtitle =>
-      'सुरक्षित ओटीपी प्राप्त करने के लिए अपना भारतीय मोबाइल नंबर दर्ज करें';
+      'पवित्र तीर्थ सर्किट की योजना बनाने, दर्शन समय जानने और स्थानीय सेवाओं से जुड़ने के लिए साइन इन करें।';
+
+  @override
+  String get continueWithGoogle => 'Google के साथ आगे बढ़ें';
+
+  @override
+  String get connectingWithGoogle => 'Google से जुड़ रहा है...';
+
+  @override
+  String get completeProfileTitle => 'अपनी यात्रा प्रोफाइल पूर्ण करें';
+
+  @override
+  String get completeProfileSubtitle =>
+      'अपनी पवित्र यात्रा को अनुकूलित करने के लिए कुछ आवश्यक विवरण साझा करें।';
+
+  @override
+  String get fullNameLabel => 'पूरा नाम';
+
+  @override
+  String get emailLabel => 'ईमेल पता';
 
   @override
   String get phoneNumberLabel => 'मोबाइल नंबर';
@@ -29,46 +48,51 @@ class AppLocalizationsHi extends AppLocalizations {
   String get phoneNumberHint => '10 अंकों का मोबाइल नंबर';
 
   @override
-  String get sendOtpButton => 'ओटीपी भेजें';
+  String get homeCityLabel => 'गृह नगर / राज्य';
 
   @override
-  String get sendingOtp => 'ओटीपी भेजा जा रहा है...';
+  String get homeCityHint => 'जैसे: अहमदाबाद, सूरत, मुंबई, जयपुर';
 
   @override
-  String get enterOtpTitle => 'मोबाइल नंबर सत्यापित करें';
+  String get dietaryPreferenceLabel => 'आहार प्राथमिकता';
 
   @override
-  String enterOtpSubtitle(String phone) {
-    return '$phone पर भेजा गया 6 अंकों का सत्यापन कोड दर्ज करें';
-  }
+  String get dietGeneral => 'सामान्य';
 
   @override
-  String get verifyOtpButton => 'सत्यापित करें और आगे बढ़ें';
+  String get dietPureVeg => 'शुद्ध शाकाहारी';
 
   @override
-  String get verifyingOtp => 'सत्यापन किया जा रहा है...';
+  String get dietJain => 'जैन (कंदमूल रहित)';
 
   @override
-  String get resendOtpPrompt => 'कोड प्राप्त नहीं हुआ?';
+  String get dietSatvik => 'सात्विक';
 
   @override
-  String resendOtpIn(int seconds) {
-    return '$seconds सेकंड में पुन: भेजें';
-  }
+  String get seniorChildrenLabel => 'वरिष्ठ नागरिकों या बच्चों के साथ यात्रा';
 
   @override
-  String get resendOtpAction => 'पुन: कोड भेजें';
+  String get seniorChildrenSubtitle =>
+      'हम उड़नखटोला (रोपवे), पालकी/डोली की सुविधा को प्राथमिकता देंगे।';
+
+  @override
+  String get saveAndContinueButton => 'सहेजें और यात्रा शुरू करें';
+
+  @override
+  String get savingProfile => 'सहेजा जा रहा है...';
 
   @override
   String get invalidPhoneError =>
       'कृपया मान्य 10 अंकों का भारतीय मोबाइल नंबर दर्ज करें (6-9 से शुरू)';
 
   @override
-  String get invalidOtpError => 'कृपया मान्य 6 अंकों का ओटीपी दर्ज करें';
+  String get invalidCityError => 'कृपया अपना गृह नगर या राज्य दर्ज करें';
 
   @override
-  String get authGenericError =>
-      'प्रमाणीकरण विफल। कृपया अपना नेटवर्क जांचें और पुनः प्रयास करें।';
+  String get invalidNameError => 'कृपया अपना पूरा नाम दर्ज करें';
+
+  @override
+  String get authGenericError => 'प्रमाणीकरण विफल। कृपया अपना नेटवर्क जांचें।';
 
   @override
   String get homeTab => 'होम';

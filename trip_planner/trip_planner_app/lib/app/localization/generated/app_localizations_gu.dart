@@ -16,11 +16,30 @@ class AppLocalizationsGu extends AppLocalizations {
   String get tagLine => 'પવિત્ર યાત્રાઓ અને સાંસ્કૃતિક પરિભ્રમણ';
 
   @override
-  String get loginTitle => 'મોબાઇલ દ્વારા સાઇન ઇન કરો';
+  String get loginTitle => 'ભારત યાત્રામાં આપનું સ્વાગત છે';
 
   @override
   String get loginSubtitle =>
-      'સુરક્ષિત ઓટીપી મેળવવા માટે તમારો ભારતીય મોબાઇલ નંબર દાખલ કરો';
+      'તીર્થ સર્કિટનું આયોજન કરવા, દર્શનના સમય જાણવા અને વિશ્વસનીય સ્થાનિક સેવાઓ સાથે જોડાવા સાઇન ઇન કરો.';
+
+  @override
+  String get continueWithGoogle => 'Google સાથે આગળ વધો';
+
+  @override
+  String get connectingWithGoogle => 'Google સાથે જોડાઈ રહ્યું છે...';
+
+  @override
+  String get completeProfileTitle => 'તમારી યાત્રા પ્રોફાઇલ પૂર્ણ કરો';
+
+  @override
+  String get completeProfileSubtitle =>
+      'તમારી પવિત્ર યાત્રાને અનુકૂળ બનાવવા માટે કેટલીક જરૂરી વિગતો આપો.';
+
+  @override
+  String get fullNameLabel => 'પૂરું નામ';
+
+  @override
+  String get emailLabel => 'ઇમેઇલ સરનામું';
 
   @override
   String get phoneNumberLabel => 'મોબાઇલ નંબર';
@@ -29,46 +48,52 @@ class AppLocalizationsGu extends AppLocalizations {
   String get phoneNumberHint => '10 અંકનો મોબાઇલ નંબર';
 
   @override
-  String get sendOtpButton => 'ઓટીપી મોકલો';
+  String get homeCityLabel => 'શહેર / રાજ્ય';
 
   @override
-  String get sendingOtp => 'ઓટીપી મોકલાઈ રહ્યો છે...';
+  String get homeCityHint => 'દા.ત. અમદાવાદ, સુરત, મુંબઈ, જયપુર';
 
   @override
-  String get enterOtpTitle => 'મોબાઇલ નંબર ચકાસો';
+  String get dietaryPreferenceLabel => 'ખોરાકની પસંદગી';
 
   @override
-  String enterOtpSubtitle(String phone) {
-    return '$phone પર મોકલેલો 6 અંકનો ચકાસણી કોડ દાખલ કરો';
-  }
+  String get dietGeneral => 'સામાન્ય';
 
   @override
-  String get verifyOtpButton => 'ચકાસો અને આગળ વધો';
+  String get dietPureVeg => 'શુદ્ધ શાકાહારી';
 
   @override
-  String get verifyingOtp => 'ચકાસણી ચાલુ છે...';
+  String get dietJain => 'જૈન (કંદમૂળ રહિત)';
 
   @override
-  String get resendOtpPrompt => 'કોડ મળ્યો નથી?';
+  String get dietSatvik => 'સાત્વિક';
 
   @override
-  String resendOtpIn(int seconds) {
-    return '$seconds સેકન્ડમાં ફરી મોકલો';
-  }
+  String get seniorChildrenLabel => 'વરિષ્ઠ નાગરિકો અથવા બાળકો સાથે યાત્રા';
 
   @override
-  String get resendOtpAction => 'ફરી કોડ મોકલો';
+  String get seniorChildrenSubtitle =>
+      'અમે ઉડનખટોલા (રોપવે) અને ડોલી/પાલખી સુવિધાઓને પ્રાધાન્ય આપીશું.';
+
+  @override
+  String get saveAndContinueButton => 'સાચવો અને યાત્રા શરૂ કરો';
+
+  @override
+  String get savingProfile => 'સાચવી રહ્યું છે...';
 
   @override
   String get invalidPhoneError =>
       'કૃપા કરીને માન્ય 10 અંકનો ભારતીય મોબાઇલ નંબર દાખલ કરો (6-9 થી શરૂ)';
 
   @override
-  String get invalidOtpError => 'કૃપા કરીને માન્ય 6 અંકનો ઓટીપી કોડ દાખલ કરો';
+  String get invalidCityError => 'કૃપા કરીને તમારું શહેર કે રાજ્ય દાખલ કરો';
+
+  @override
+  String get invalidNameError => 'કૃપા કરીને તમારું પૂરું નામ દાખલ કરો';
 
   @override
   String get authGenericError =>
-      'પ્રમાણીકરણ નિષ્ફળ. કૃપા કરીને તમારું નેટવર્ક તપાસો અને ફરી પ્રયાસ કરો.';
+      'પ્રમાણીકરણ નિષ્ફળ. કૃપા કરીને તમારું નેટવર્ક તપાસો.';
 
   @override
   String get homeTab => 'હોમ';

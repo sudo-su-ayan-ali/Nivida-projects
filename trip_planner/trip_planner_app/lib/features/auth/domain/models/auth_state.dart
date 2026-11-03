@@ -16,18 +16,9 @@ class AuthLoading extends AuthState {
   const AuthLoading({this.message = 'Processing...'});
 }
 
-class AuthOtpSent extends AuthState {
-  final String phoneNumber;
-  final int resendCountdown;
-
-  const AuthOtpSent({required this.phoneNumber, this.resendCountdown = 60});
-
-  AuthOtpSent copyWith({String? phoneNumber, int? resendCountdown}) {
-    return AuthOtpSent(
-      phoneNumber: phoneNumber ?? this.phoneNumber,
-      resendCountdown: resendCountdown ?? this.resendCountdown,
-    );
-  }
+class AuthNeedsProfileCompletion extends AuthState {
+  final UserProfile profile;
+  const AuthNeedsProfileCompletion(this.profile);
 }
 
 class AuthAuthenticated extends AuthState {
@@ -37,7 +28,5 @@ class AuthAuthenticated extends AuthState {
 
 class AuthErrorState extends AuthState {
   final String message;
-  final String? previousPhone;
-
-  const AuthErrorState({required this.message, this.previousPhone});
+  const AuthErrorState({required this.message});
 }

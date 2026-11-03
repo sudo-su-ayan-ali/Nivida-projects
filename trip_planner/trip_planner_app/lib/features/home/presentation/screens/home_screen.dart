@@ -26,7 +26,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final displayName = user?.fullName?.isNotEmpty == true
         ? user!.fullName!
-        : (user?.phone ?? 'Yatri');
+        : (user?.email?.split('@').first ?? 'Yatri');
 
     return AppScaffold(
       appBar: AppBar(
@@ -76,7 +76,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Welcome Card
+            // Welcome Card with Google Avatar support
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -113,12 +113,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ),
                       ),
-                      const CircleAvatar(
+                      CircleAvatar(
+                        radius: 22,
                         backgroundColor: Colors.white24,
-                        child: Icon(
-                          Icons.temple_hindu_rounded,
-                          color: Colors.white,
-                        ),
+                        backgroundImage:
+                            user?.avatarUrl != null &&
+                                user!.avatarUrl!.isNotEmpty
+                            ? NetworkImage(user.avatarUrl!)
+                            : null,
+                        child:
+                            user?.avatarUrl == null || user!.avatarUrl!.isEmpty
+                            ? const Icon(
+                                Icons.person_rounded,
+                                color: Colors.white,
+                              )
+                            : null,
                       ),
                     ],
                   ),
@@ -177,7 +186,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Row(
+                    Wrap(
+                      spacing: 8,
                       children: [
                         Chip(
                           avatar: const Icon(Icons.elderly_rounded, size: 16),
@@ -186,6 +196,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             style: const TextStyle(fontSize: 11),
                           ),
                         ),
+                        if (user?.hasSeniorsOrChildren ?? false)
+                          const Chip(
+                            avatar: Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: AppColors.satvikGreen,
+                            ),
+                            label: Text(
+                              'Elder Guidance Enabled',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
                       ],
                     ),
                   ],
@@ -211,13 +233,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     const SizedBox(height: 12),
                     _ProfileInfoRow(
+                      label: 'Email',
+                      value: user?.email ?? 'Not available',
+                    ),
+                    const Divider(height: 16),
+                    _ProfileInfoRow(
                       label: 'Phone',
                       value: user?.phone ?? 'Not registered',
                     ),
                     const Divider(height: 16),
                     _ProfileInfoRow(
-                      label: 'Role',
-                      value: user?.role ?? 'traveller',
+                      label: 'Home City',
+                      value: user?.homeCity ?? 'Not set',
                     ),
                     const Divider(height: 16),
                     _ProfileInfoRow(

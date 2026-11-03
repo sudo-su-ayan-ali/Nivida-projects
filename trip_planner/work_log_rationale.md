@@ -4,6 +4,51 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-03] - Architectural Pivot: Google 1-Tap OAuth & Mandatory Pilgrim Onboarding Profile
+
+- **Task / Feature**:
+  1. Replaced SMS Phone OTP gateway flow with **Google 1-Tap OAuth** and mandatory first-time pilgrim profile completion.
+  2. Created Supabase SQL migration `supabase/migrations/20261103000001_google_auth_onboarding.sql` adding `avatar_url`, `home_city`, `has_seniors_or_children`, and `profile_completed` to `profiles`, updated `handle_new_user()` trigger for Google OAuth metadata, and implemented `complete_user_profile()` RPC procedure. Pushed migration to live cloud Supabase database (`yiqmlpzmkujjytomxkme`).
+  3. Built `GoogleLoginScreen` featuring Google 1-tap sign-in and `CompleteProfileScreen` collecting 10-digit Indian mobile number (`+91`), home city/state, dietary choices (`Satvik`, `Jain`, `Pure Veg`, `General`), and senior citizen accompaniment toggle.
+  4. Updated `AppRouter` guard rails: new users land on `/auth/complete-profile` before entering the main app; returning users bypass directly to `/home`.
+  5. Updated master documentation suite across product requirements, integration register, quotas & costs, sprint breakdown, and phases.
+- **Rationale**: Eliminates recurring SMS gateway charges (₹0.22/SMS) and Indian Telecom TRAI DLT registration bottlenecks. Delivers instant 1-tap sign-in for Android APK users while guaranteeing verified contact, origin, and dietary/accessibility constraints needed by the sacred itinerary engine.
+- **Artifacts / Files Changed**:
+  - `docs/sprints/sprint-01-foundation-auth/sprint_tasks.md`
+  - `docs/sprints/sprints_info.md`
+  - `docs/06-backend-supabase/authentication.md`
+  - `docs/06-backend-supabase/data-dictionary.md`
+  - `docs/09-integrations/integration-register.md`
+  - `docs/09-integrations/quotas-costs-and-licensing.md`
+  - `docs/14-project-management/backlog.md`
+  - `docs/14-project-management/dependency-register.md`
+  - `docs/14-project-management/milestone-plan.md`
+  - `docs/phases/phase-05-backend-supabase-security/phase_tasks.md`
+  - `supabase/migrations/20261103000001_google_auth_onboarding.sql`
+  - `trip_planner_app/lib/features/auth/domain/models/user_profile.dart`
+  - `trip_planner_app/lib/features/auth/domain/models/auth_state.dart`
+  - `trip_planner_app/lib/features/auth/domain/repositories/auth_repository.dart`
+  - `trip_planner_app/lib/features/auth/data/repositories/auth_repository_impl.dart`
+  - `trip_planner_app/lib/features/auth/presentation/controllers/auth_controller.dart`
+  - `trip_planner_app/lib/features/auth/presentation/screens/google_login_screen.dart`
+  - `trip_planner_app/lib/features/auth/presentation/screens/complete_profile_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/lib/app/localization/l10n/` (`app_en.arb`, `app_hi.arb`, `app_gu.arb`)
+  - `trip_planner_app/test/auth_controller_test.dart`
+  - `trip_planner_app/test/localization_test.dart`
+  - `trip_planner_app/test/widget_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Migration `20261103000001_google_auth_onboarding.sql` applied cleanly to cloud project `yiqmlpzmkujjytomxkme`.
+  - `dart format .`: All files formatted cleanly.
+  - `flutter analyze`: Exited 0 with "No issues found!".
+  - `flutter test`: 15/15 tests passed green (100% assertions green).
+- **Next Actions / Open Questions**:
+  - Ready for Sprint 2 (Discovery & Master Data).
+
+---
+
 ## [2026-11-03] - Remote Supabase Linking, Schema Deployment & Client Configuration
 
 - **Task / Feature**:

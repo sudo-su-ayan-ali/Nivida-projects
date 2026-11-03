@@ -115,14 +115,50 @@ abstract class AppLocalizations {
   /// No description provided for @loginTitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign In with Mobile'**
+  /// **'Welcome to Bharat Yatra'**
   String get loginTitle;
 
   /// No description provided for @loginSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter your Indian mobile number to receive a secure OTP'**
+  /// **'Sign in to plan divine pilgrimage circuits, explore certified darshan timings, and connect with trusted local services.'**
   String get loginSubtitle;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue with Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @connectingWithGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting with Google...'**
+  String get connectingWithGoogle;
+
+  /// No description provided for @completeProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete Your Yatra Profile'**
+  String get completeProfileTitle;
+
+  /// No description provided for @completeProfileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tell us a few details to customize your sacred journey with certified timings and verified services.'**
+  String get completeProfileSubtitle;
+
+  /// No description provided for @fullNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full Name'**
+  String get fullNameLabel;
+
+  /// No description provided for @emailLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Email Address'**
+  String get emailLabel;
 
   /// No description provided for @phoneNumberLabel.
   ///
@@ -136,59 +172,71 @@ abstract class AppLocalizations {
   /// **'10-digit mobile number'**
   String get phoneNumberHint;
 
-  /// No description provided for @sendOtpButton.
+  /// No description provided for @homeCityLabel.
   ///
   /// In en, this message translates to:
-  /// **'Send OTP'**
-  String get sendOtpButton;
+  /// **'Home City / State'**
+  String get homeCityLabel;
 
-  /// No description provided for @sendingOtp.
+  /// No description provided for @homeCityHint.
   ///
   /// In en, this message translates to:
-  /// **'Sending OTP...'**
-  String get sendingOtp;
+  /// **'e.g. Ahmedabad, Surat, Mumbai, Jaipur'**
+  String get homeCityHint;
 
-  /// No description provided for @enterOtpTitle.
+  /// No description provided for @dietaryPreferenceLabel.
   ///
   /// In en, this message translates to:
-  /// **'Verify Mobile Number'**
-  String get enterOtpTitle;
+  /// **'Dietary Preference'**
+  String get dietaryPreferenceLabel;
 
-  /// No description provided for @enterOtpSubtitle.
+  /// No description provided for @dietGeneral.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 6-digit verification code sent to {phone}'**
-  String enterOtpSubtitle(String phone);
+  /// **'General Veg / Non-Veg'**
+  String get dietGeneral;
 
-  /// No description provided for @verifyOtpButton.
+  /// No description provided for @dietPureVeg.
   ///
   /// In en, this message translates to:
-  /// **'Verify & Continue'**
-  String get verifyOtpButton;
+  /// **'Pure Vegetarian'**
+  String get dietPureVeg;
 
-  /// No description provided for @verifyingOtp.
+  /// No description provided for @dietJain.
   ///
   /// In en, this message translates to:
-  /// **'Verifying OTP...'**
-  String get verifyingOtp;
+  /// **'Jain (No Root Veg)'**
+  String get dietJain;
 
-  /// No description provided for @resendOtpPrompt.
+  /// No description provided for @dietSatvik.
   ///
   /// In en, this message translates to:
-  /// **'Didn\'t receive the code?'**
-  String get resendOtpPrompt;
+  /// **'Satvik (Temple Strict)'**
+  String get dietSatvik;
 
-  /// No description provided for @resendOtpIn.
+  /// No description provided for @seniorChildrenLabel.
   ///
   /// In en, this message translates to:
-  /// **'Resend OTP in {seconds}s'**
-  String resendOtpIn(int seconds);
+  /// **'Traveling with senior citizens or children'**
+  String get seniorChildrenLabel;
 
-  /// No description provided for @resendOtpAction.
+  /// No description provided for @seniorChildrenSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Resend Code'**
-  String get resendOtpAction;
+  /// **'We will highlight ropeways (udankhatola), palanquin (doli) porters, and avoid steep staircase climbs.'**
+  String get seniorChildrenSubtitle;
+
+  /// No description provided for @saveAndContinueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Save & Start Yatra'**
+  String get saveAndContinueButton;
+
+  /// No description provided for @savingProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving Profile...'**
+  String get savingProfile;
 
   /// No description provided for @invalidPhoneError.
   ///
@@ -196,16 +244,22 @@ abstract class AppLocalizations {
   /// **'Please enter a valid 10-digit Indian mobile number (starts with 6-9)'**
   String get invalidPhoneError;
 
-  /// No description provided for @invalidOtpError.
+  /// No description provided for @invalidCityError.
   ///
   /// In en, this message translates to:
-  /// **'Please enter a valid 6-digit OTP code'**
-  String get invalidOtpError;
+  /// **'Please enter your home city or state'**
+  String get invalidCityError;
+
+  /// No description provided for @invalidNameError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter your full name'**
+  String get invalidNameError;
 
   /// No description provided for @authGenericError.
   ///
   /// In en, this message translates to:
-  /// **'Authentication failed. Please check your network and try again.'**
+  /// **'Authentication failed. Please check your connection and try again.'**
   String get authGenericError;
 
   /// No description provided for @homeTab.

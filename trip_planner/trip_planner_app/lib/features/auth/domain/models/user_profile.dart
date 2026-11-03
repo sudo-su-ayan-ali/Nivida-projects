@@ -6,8 +6,12 @@ class UserProfile {
   final String? email;
   final String? phone;
   final String? fullName;
+  final String? avatarUrl;
+  final String? homeCity;
+  final bool hasSeniorsOrChildren;
+  final bool profileCompleted;
   final String role;
-  final String? dietaryPreference;
+  final String dietaryPreference;
   final String locale;
   final DateTime createdAt;
 
@@ -16,6 +20,10 @@ class UserProfile {
     this.email,
     this.phone,
     this.fullName,
+    this.avatarUrl,
+    this.homeCity,
+    this.hasSeniorsOrChildren = false,
+    this.profileCompleted = false,
     this.role = 'traveller',
     this.dietaryPreference = 'general',
     this.locale = 'en',
@@ -28,6 +36,10 @@ class UserProfile {
       email: json['email'] as String?,
       phone: json['phone'] as String?,
       fullName: json['full_name'] as String?,
+      avatarUrl: json['avatar_url'] as String?,
+      homeCity: json['home_city'] as String?,
+      hasSeniorsOrChildren: (json['has_seniors_or_children'] as bool?) ?? false,
+      profileCompleted: (json['profile_completed'] as bool?) ?? false,
       role: (json['role'] as String?) ?? 'traveller',
       dietaryPreference: (json['dietary_preference'] as String?) ?? 'general',
       locale: (json['locale'] as String?) ?? 'en',
@@ -43,6 +55,10 @@ class UserProfile {
       'email': email,
       'phone': phone,
       'full_name': fullName,
+      'avatar_url': avatarUrl,
+      'home_city': homeCity,
+      'has_seniors_or_children': hasSeniorsOrChildren,
+      'profile_completed': profileCompleted,
       'role': role,
       'dietary_preference': dietaryPreference,
       'locale': locale,
@@ -54,6 +70,10 @@ class UserProfile {
     String? email,
     String? phone,
     String? fullName,
+    String? avatarUrl,
+    String? homeCity,
+    bool? hasSeniorsOrChildren,
+    bool? profileCompleted,
     String? role,
     String? dietaryPreference,
     String? locale,
@@ -63,6 +83,10 @@ class UserProfile {
       email: email ?? this.email,
       phone: phone ?? this.phone,
       fullName: fullName ?? this.fullName,
+      avatarUrl: avatarUrl ?? this.avatarUrl,
+      homeCity: homeCity ?? this.homeCity,
+      hasSeniorsOrChildren: hasSeniorsOrChildren ?? this.hasSeniorsOrChildren,
+      profileCompleted: profileCompleted ?? this.profileCompleted,
       role: role ?? this.role,
       dietaryPreference: dietaryPreference ?? this.dietaryPreference,
       locale: locale ?? this.locale,

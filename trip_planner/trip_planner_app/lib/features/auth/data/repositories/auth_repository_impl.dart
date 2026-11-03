@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/errors/failures.dart';
@@ -12,6 +14,7 @@ import '../../domain/repositories/auth_repository.dart';
 class AuthRepositoryImpl implements IAuthRepository {
   final SupabaseClient? supabase;
   final SecureStorageService secureStorage;
+  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
   final StreamController<UserProfile?> _authStateController =
       StreamController<UserProfile?>.broadcast();
 
@@ -53,65 +56,66 @@ class AuthRepositoryImpl implements IAuthRepository {
   }
 
   @override
-  Future<void> sendOtp({required String phoneNumber}) async {
-    final formattedPhone = formatIndianPhoneNumber(phoneNumber);
-    await secureStorage.saveUserPhone(formattedPhone);
-
+  Future<UserProfile> signInWithGoogle() async {
     if (supabase != null) {
       try {
-        await supabase!.auth.signInWithOtp(phone: formattedPhone);
-      } catch (e) {
-        throw AuthFailure.serverError(e.toString());
-      }
-    }
-  }
+        if (kIsWeb) {
+          // Web OAuth via Supabase GoTrue
+          await supabase!.auth.signInWithOAuth(OAuthProvider.google);
+          final user = supabase!.auth.currentUser;
+          if (user == null) {
+            throw const AuthFailure(
+              'Google sign-in canceled or pending callback.',
+            );
+          }
+          return await _fetchOrCreateProfile(user);
+        } else {
+          // Native Android/iOS Google Sign In
+          final googleUser = await _googleSignIn.signIn();
+          if (googleUser == null) {
+            throw const AuthFailure('Google sign-in was canceled.');
+          }
+          final googleAuth = await googleUser.authentication;
+          final idToken = googleAuth.idToken;
+          final accessToken = googleAuth.accessToken;
 
-  @override
-  Future<UserProfile> verifyOtp({
-    required String phoneNumber,
-    required String token,
-  }) async {
-    final formattedPhone = formatIndianPhoneNumber(phoneNumber);
-    final cleanToken = token.trim();
+          if (idToken == null) {
+            throw const AuthFailure('Could not retrieve Google ID Token.');
+          }
 
-    if (cleanToken.length != 6 || !RegExp(r'^\d{6}$').hasMatch(cleanToken)) {
-      throw AuthFailure.invalidOtp();
-    }
+          final response = await supabase!.auth.signInWithIdToken(
+            provider: OAuthProvider.google,
+            idToken: idToken,
+            accessToken: accessToken,
+          );
 
-    if (supabase != null) {
-      try {
-        final response = await supabase!.auth.verifyOTP(
-          phone: formattedPhone,
-          token: cleanToken,
-          type: OtpType.sms,
-        );
+          final user = response.user;
+          final session = response.session;
+          if (user == null || session == null) {
+            throw const AuthFailure('Authentication response empty.');
+          }
 
-        final user = response.user;
-        final session = response.session;
+          await secureStorage.saveAuthTokens(
+            accessToken: session.accessToken,
+            refreshToken: session.refreshToken ?? '',
+          );
 
-        if (user == null || session == null) {
-          throw const AuthFailure('Invalid OTP verification response.');
+          final profile = await _fetchOrCreateProfile(user);
+          _authStateController.add(profile);
+          return profile;
         }
-
-        await secureStorage.saveAuthTokens(
-          accessToken: session.accessToken,
-          refreshToken: session.refreshToken ?? '',
-        );
-
-        final profile = await _fetchOrCreateProfile(user);
-        _authStateController.add(profile);
-        return profile;
       } catch (e) {
         throw AuthFailure.serverError(e.toString());
       }
     } else {
-      // Local development / mock harness fallback
+      // Mock / Offline Test Harness Fallback
       final mockProfile = UserProfile(
-        id: 'mock-user-uuid',
-        phone: formattedPhone,
-        fullName: 'Pilgrim Traveller',
-        email: 'traveller@bharatyatra.local',
+        id: 'mock-google-user-uuid',
+        email: 'yatri@gmail.com',
+        fullName: 'Pilgrim Yatri',
+        avatarUrl: 'https://lh3.googleusercontent.com/a/default-avatar',
         role: 'traveller',
+        profileCompleted: false,
         createdAt: DateTime.now(),
       );
       await secureStorage.saveAuthTokens(
@@ -123,12 +127,69 @@ class AuthRepositoryImpl implements IAuthRepository {
     }
   }
 
+  @override
+  Future<UserProfile> completeUserProfile({
+    required String phone,
+    required String fullName,
+    required String homeCity,
+    required String dietaryPreference,
+    required bool hasSeniorsOrChildren,
+  }) async {
+    final formattedPhone = formatIndianPhoneNumber(phone);
+
+    if (supabase != null) {
+      try {
+        final data = await supabase!.rpc<dynamic>(
+          'complete_user_profile',
+          params: {
+            'p_phone': formattedPhone,
+            'p_full_name': fullName.trim(),
+            'p_home_city': homeCity.trim(),
+            'p_dietary_preference': dietaryPreference,
+            'p_has_seniors_or_children': hasSeniorsOrChildren,
+          },
+        );
+
+        UserProfile updatedProfile;
+        if (data != null && data is Map<String, dynamic>) {
+          updatedProfile = UserProfile.fromJson(data);
+        } else {
+          final user = supabase!.auth.currentUser!;
+          updatedProfile = await _fetchOrCreateProfile(user);
+        }
+
+        await secureStorage.saveUserPhone(formattedPhone);
+        _authStateController.add(updatedProfile);
+        return updatedProfile;
+      } catch (e) {
+        throw AuthFailure.serverError(e.toString());
+      }
+    } else {
+      final updatedProfile = UserProfile(
+        id: 'mock-google-user-uuid',
+        email: 'yatri@gmail.com',
+        fullName: fullName.trim(),
+        phone: formattedPhone,
+        homeCity: homeCity.trim(),
+        dietaryPreference: dietaryPreference,
+        hasSeniorsOrChildren: hasSeniorsOrChildren,
+        profileCompleted: true,
+        createdAt: DateTime.now(),
+      );
+      await secureStorage.saveUserPhone(formattedPhone);
+      _authStateController.add(updatedProfile);
+      return updatedProfile;
+    }
+  }
+
   Future<UserProfile> _fetchOrCreateProfile(User user) async {
     if (supabase == null) {
       return UserProfile(
         id: user.id,
         phone: user.phone,
         email: user.email,
+        fullName: user.userMetadata?['full_name'] as String?,
+        avatarUrl: user.userMetadata?['avatar_url'] as String?,
         createdAt: DateTime.now(),
       );
     }
@@ -151,7 +212,12 @@ class AuthRepositoryImpl implements IAuthRepository {
       id: user.id,
       phone: user.phone,
       email: user.email,
-      fullName: user.userMetadata?['full_name'] as String?,
+      fullName:
+          (user.userMetadata?['full_name'] ?? user.userMetadata?['name'])
+              as String?,
+      avatarUrl:
+          (user.userMetadata?['avatar_url'] ?? user.userMetadata?['picture'])
+              as String?,
       locale: (user.userMetadata?['locale'] as String?) ?? 'en',
       createdAt: DateTime.now(),
     );
@@ -172,8 +238,10 @@ class AuthRepositoryImpl implements IAuthRepository {
       final phone = await secureStorage.getUserPhone();
       return UserProfile(
         id: 'persisted-user-uuid',
-        phone: phone ?? '+919876543210',
-        fullName: 'Pilgrim Traveller',
+        email: 'yatri@gmail.com',
+        fullName: 'Pilgrim Yatri',
+        phone: phone,
+        profileCompleted: phone != null && phone.isNotEmpty,
         createdAt: DateTime.now(),
       );
     }
@@ -185,6 +253,9 @@ class AuthRepositoryImpl implements IAuthRepository {
     if (supabase != null) {
       await supabase!.auth.signOut();
     }
+    try {
+      await _googleSignIn.signOut();
+    } catch (_) {}
     await secureStorage.clearAll();
     _authStateController.add(null);
   }

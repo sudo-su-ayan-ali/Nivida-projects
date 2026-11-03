@@ -48,9 +48,14 @@ void main() {
       expect(gu.appTitle, 'ભારત યાત્રા');
 
       // Login title
-      expect(en.loginTitle, 'Sign In with Mobile');
-      expect(hi.loginTitle, 'मोबाइल से प्रवेश करें');
-      expect(gu.loginTitle, 'મોબાઇલ દ્વારા સાઇન ઇન કરો');
+      expect(en.loginTitle, 'Welcome to Bharat Yatra');
+      expect(hi.loginTitle, 'भारत यात्रा में आपका स्वागत है');
+      expect(gu.loginTitle, 'ભારત યાત્રામાં આપનું સ્વાગત છે');
+
+      // Google OAuth strings
+      expect(en.continueWithGoogle, 'Continue with Google');
+      expect(hi.continueWithGoogle, 'Google के साथ आगे बढ़ें');
+      expect(gu.continueWithGoogle, 'Google સાથે આગળ વધો');
 
       // Accessibility strings
       expect(en.elderAccessibility, isNotEmpty);
