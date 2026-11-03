@@ -19,3 +19,7 @@ supabase/.temp/
 # OS generated
 .DS_Store
 Thumbs.db
+
+# Secrets
+client_secret_*.json
+*.keystore
