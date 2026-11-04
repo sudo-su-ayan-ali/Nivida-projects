@@ -4,6 +4,47 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-04] - Sprint 2: Discovery & Master Data Execution (Mount Abu & Ambaji Pilot)
+
+- **Task / Feature**:
+  1. Authored and deployed Supabase SQL migration `supabase/migrations/20261104000001_discovery_postgis.sql` enabling `pg_trgm`, vernacular trigram indexes, description/image fields, and PostGIS RPC procedures `get_nearby_attractions` and `get_circuit_attractions`. Applied to remote Supabase project `yiqmlpzmkujjytomxkme` via `supabase db push`.
+  2. Seeded master POI dataset via `supabase/seed.sql` populating Mount Abu (5 attractions: Dilwara Jain Temples, Nakki Lake, Guru Shikhar, Achalgarh Fort, Sunset Point) and Ambaji (4 attractions: Ambaji Mata Temple, Gabbar Hill, Koteshwar Mahadev, Mansarovar Kund) with accurate WGS84 coordinates, verified aarti schedules, entry fees, step counts, wheelchair ratings, ropeway indicators, and trilingual descriptions. Applied directly to linked cloud database.
+  3. Developed Flutter Discovery Domain Models (`DestinationModel`, `AttractionModel`, `DarshanTiming`) with trilingual serialization, localization helpers (`localizedName`, `localizedDescription`), and elder suitability evaluation.
+  4. Implemented `DiscoveryRepository` and `DiscoveryRepositoryImpl` with remote Supabase PostGIS RPC querying, distance sorting, and resilient offline bundled master seed fallback.
+  5. Built `DiscoveryController` (Riverpod `Notifier`) managing circuit selection, category filtering (Temples, Nature, Viewpoints, Heritage), and vernacular fuzzy search.
+  6. Implemented `AttractionCard` with category tags, elder-care accessibility badges, and darshan timings.
+  7. Built `DiscoveryScreen` and `AttractionDetailScreen` with interactive circuit pills, category chips, Aarti schedule table, dress code & photography guidelines, GPS coordinates launcher, and official trust portal buttons.
+  8. Configured `AppRouter` with `/explore` and `/attraction/:id` declarative routes, and integrated Explore tab and quick-action cards in `HomeScreen`.
+  9. Authored comprehensive unit and widget test suite (`test/discovery_test.dart`) covering domain parsing, proximity calculation, state transitions, and UI widget rendering.
+- **Rationale**: Delivers the core discovery engine for the cross-state pilgrimage corridor connecting Mount Abu (Rajasthan) and Ambaji (Gujarat). Guarantees elder accessibility awareness (step counts, doli, ropeway) and zero-downtime offline resilience when pilgrims navigate remote temple areas.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261104000001_discovery_postgis.sql`
+  - `supabase/seed.sql`
+  - `trip_planner_app/lib/features/discovery/domain/models/darshan_timing.dart`
+  - `trip_planner_app/lib/features/discovery/domain/models/destination_model.dart`
+  - `trip_planner_app/lib/features/discovery/domain/models/attraction_model.dart`
+  - `trip_planner_app/lib/features/discovery/domain/repositories/discovery_repository.dart`
+  - `trip_planner_app/lib/features/discovery/data/repositories/discovery_repository_impl.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/controllers/discovery_controller.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/widgets/attraction_card.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/attraction_detail_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/lib/app/localization/l10n/` (`app_en.arb`, `app_hi.arb`, `app_gu.arb`)
+  - `trip_planner_app/test/discovery_test.dart`
+  - `docs/sprints/sprint-02-discovery-master-data/sprint_tasks.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Remote DB verification: `SELECT name_en, category, step_count, wheelchair_accessible, ropeway_available FROM public.attractions;` returned all 9 seeded pilot POIs with correct PostGIS coordinates.
+  - `dart format .`: 41 files formatted cleanly with 0 syntax errors.
+  - `flutter analyze`: 0 errors, 0 warnings, 0 lints.
+  - `flutter test`: 23/23 tests passed (100% assertions green).
+- **Next Actions / Open Questions**:
+  - Sprint 2 complete. Ready for Sprint 3 (AI Itinerary Engine & Sacred Rules).
+
+---
+
 ## [2026-11-03] - Architectural Pivot: Google 1-Tap OAuth & Mandatory Pilgrim Onboarding Profile
 
 - **Task / Feature**:

@@ -153,4 +153,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get emptyState => 'No records found.';
+
+  @override
+  String get searchAttractionsHint => 'Search temples, viewpoints, lakes...';
+
+  @override
+  String get allCircuits => 'All Circuits';
+
+  @override
+  String get categoryAll => 'All';
+
+  @override
+  String get categoryTemple => 'Temples';
+
+  @override
+  String get categoryNature => 'Nature';
+
+  @override
+  String get categoryViewpoint => 'Viewpoints';
+
+  @override
+  String get categoryHeritage => 'Heritage';
+
+  @override
+  String get wheelchairAccessible => 'Wheelchair Accessible';
+
+  @override
+  String get doliAvailable => 'Doli / Palanquin Available';
+
+  @override
+  String get dressCodeTitle => 'Dress Code & Guidelines';
+
+  @override
+  String get photographyRules => 'Photography Rules';
+
+  @override
+  String get openingHours => 'Timings';
+
+  @override
+  String get entryFee => 'Entry Fee';
+
+  @override
+  String get freeEntry => 'Free Entry';
+
+  @override
+  String get getDirections => 'Get Directions';
+
+  @override
+  String get viewDetails => 'View Details';
+
+  @override
+  String attractionsCount(int count) {
+    return '$count sacred places found';
+  }
+
+  @override
+  String get openNow => 'Open';
+
+  @override
+  String get closed => 'Closed';
 }

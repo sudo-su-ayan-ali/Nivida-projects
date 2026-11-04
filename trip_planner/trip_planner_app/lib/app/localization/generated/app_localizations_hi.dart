@@ -151,4 +151,63 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get emptyState => 'कोई रिकॉर्ड नहीं मिला।';
+
+  @override
+  String get searchAttractionsHint => 'मंदिर, दर्शनीय स्थल, झीलें खोजें...';
+
+  @override
+  String get allCircuits => 'सभी सर्किट';
+
+  @override
+  String get categoryAll => 'सभी';
+
+  @override
+  String get categoryTemple => 'मंदिर';
+
+  @override
+  String get categoryNature => 'प्रकृति';
+
+  @override
+  String get categoryViewpoint => 'दर्शनीय स्थल';
+
+  @override
+  String get categoryHeritage => 'विरासत';
+
+  @override
+  String get wheelchairAccessible => 'व्हीलचेयर सुलभ';
+
+  @override
+  String get doliAvailable => 'डोली / पालकी उपलब्ध';
+
+  @override
+  String get dressCodeTitle => 'पोशाक संहिता एवं नियम';
+
+  @override
+  String get photographyRules => 'फोटोग्राफी नियम';
+
+  @override
+  String get openingHours => 'समय';
+
+  @override
+  String get entryFee => 'प्रवेश शुल्क';
+
+  @override
+  String get freeEntry => 'निःशुल्क प्रवेश';
+
+  @override
+  String get getDirections => 'दिशा-निर्देश';
+
+  @override
+  String get viewDetails => 'विवरण देखें';
+
+  @override
+  String attractionsCount(int count) {
+    return '$count पवित्र स्थल मिले';
+  }
+
+  @override
+  String get openNow => 'खुला है';
+
+  @override
+  String get closed => 'बंद है';
 }

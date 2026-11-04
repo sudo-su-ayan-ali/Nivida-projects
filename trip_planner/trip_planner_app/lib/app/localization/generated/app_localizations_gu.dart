@@ -152,4 +152,63 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get emptyState => 'કોઈ રેકોર્ડ મળ્યો નથી.';
+
+  @override
+  String get searchAttractionsHint => 'મંદિર, જોવાલાયક સ્થળો, તળાવ શોધો...';
+
+  @override
+  String get allCircuits => 'બધા સર્કિટ';
+
+  @override
+  String get categoryAll => 'બધા';
+
+  @override
+  String get categoryTemple => 'મંદિરો';
+
+  @override
+  String get categoryNature => 'પ્રકૃતિ';
+
+  @override
+  String get categoryViewpoint => 'વ્યૂપોઇન્ટ્સ';
+
+  @override
+  String get categoryHeritage => 'વારસો';
+
+  @override
+  String get wheelchairAccessible => 'વ્હીલચેર સુલભ';
+
+  @override
+  String get doliAvailable => 'ડોલી / પાલખી ઉપલબ્ધ';
+
+  @override
+  String get dressCodeTitle => 'પોશાક નિયમ અને માર્ગદર્શિકા';
+
+  @override
+  String get photographyRules => 'ફોટોગ્રાફી નિયમો';
+
+  @override
+  String get openingHours => 'સમય';
+
+  @override
+  String get entryFee => 'પ્રવેશ ફી';
+
+  @override
+  String get freeEntry => 'મફત પ્રવેશ';
+
+  @override
+  String get getDirections => 'દિશા-નિર્દેશ';
+
+  @override
+  String get viewDetails => 'વિગતો જુઓ';
+
+  @override
+  String attractionsCount(int count) {
+    return '$count પવિત્ર સ્થળો મળ્યા';
+  }
+
+  @override
+  String get openNow => 'ખુલ્લું છે';
+
+  @override
+  String get closed => 'બંધ છે';
 }

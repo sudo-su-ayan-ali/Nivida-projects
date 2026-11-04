@@ -6,6 +6,8 @@ import '../../features/auth/domain/models/auth_state.dart';
 import '../../features/auth/presentation/controllers/auth_controller.dart';
 import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/google_login_screen.dart';
+import '../../features/discovery/presentation/screens/attraction_detail_screen.dart';
+import '../../features/discovery/presentation/screens/discovery_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -52,6 +54,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CompleteProfileScreen(),
       ),
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+      GoRoute(
+        path: '/explore',
+        builder: (context, state) => const DiscoveryScreen(),
+      ),
+      GoRoute(
+        path: '/attraction/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id'] ?? '';
+          return AttractionDetailScreen(attractionId: id);
+        },
+      ),
     ],
   );
 });

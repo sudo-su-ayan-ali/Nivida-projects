@@ -8,6 +8,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_scaffold.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../discovery/presentation/screens/discovery_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -71,204 +72,234 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Welcome Card with Google Avatar support
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    AppColors.saffronPrimary,
-                    AppColors.marigoldSecondary,
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.saffronPrimary.withAlpha(50),
-                    blurRadius: 10,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
+      body: _selectedTabIndex == 1
+          ? const DiscoveryScreen(showAppBar: false)
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20.0),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.welcomeUser(displayName),
+                  // Welcome Card with Google Avatar support
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          AppColors.saffronPrimary,
+                          AppColors.marigoldSecondary,
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.saffronPrimary.withAlpha(50),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                l10n.welcomeUser(displayName),
+                                style: const TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                            CircleAvatar(
+                              radius: 22,
+                              backgroundColor: Colors.white24,
+                              backgroundImage:
+                                  user?.avatarUrl != null &&
+                                      user!.avatarUrl!.isNotEmpty
+                                  ? NetworkImage(user.avatarUrl!)
+                                  : null,
+                              child:
+                                  user?.avatarUrl == null ||
+                                      user!.avatarUrl!.isEmpty
+                                  ? const Icon(
+                                      Icons.person_rounded,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.tagLine,
                           style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
                             color: Colors.white,
+                            height: 1.3,
                           ),
                         ),
-                      ),
-                      CircleAvatar(
-                        radius: 22,
-                        backgroundColor: Colors.white24,
-                        backgroundImage:
-                            user?.avatarUrl != null &&
-                                user!.avatarUrl!.isNotEmpty
-                            ? NetworkImage(user.avatarUrl!)
-                            : null,
-                        child:
-                            user?.avatarUrl == null || user!.avatarUrl!.isEmpty
-                            ? const Icon(
-                                Icons.person_rounded,
-                                color: Colors.white,
-                              )
-                            : null,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    l10n.tagLine,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      color: Colors.white,
-                      height: 1.3,
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Pilot Circuit Info Card
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.peacockTeal.withAlpha(25),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.place_rounded,
+                                  color: AppColors.peacockTeal,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text(
+                                'Pilot Circuit: Mount Abu & Ambaji',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.darkSlate,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Cross-state pilgrimage corridor spanning Rajasthan and Gujarat with certified aarti schedules, elder accessibility ratings, and offline routing.',
+                            style: context.textTheme.bodyMedium?.copyWith(
+                              color: AppColors.subtleGrey,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              Chip(
+                                avatar: const Icon(
+                                  Icons.elderly_rounded,
+                                  size: 16,
+                                ),
+                                label: Text(
+                                  l10n.elderAccessibility,
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              ),
+                              if (user?.hasSeniorsOrChildren ?? false)
+                                const Chip(
+                                  avatar: Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 16,
+                                    color: AppColors.satvikGreen,
+                                  ),
+                                  label: Text(
+                                    'Elder Guidance Enabled',
+                                    style: TextStyle(fontSize: 11),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              setState(() {
+                                _selectedTabIndex = 1;
+                              });
+                            },
+                            icon: const Icon(Icons.explore_rounded, size: 18),
+                            label: Text(
+                              '${l10n.exploreTab} Mount Abu & Ambaji',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.saffronPrimary,
+                              side: const BorderSide(
+                                color: AppColors.saffronPrimary,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // User Profile / Security Summary Card
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.profileTab,
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: AppColors.darkSlate,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _ProfileInfoRow(
+                            label: 'Email',
+                            value: user?.email ?? 'Not available',
+                          ),
+                          const Divider(height: 16),
+                          _ProfileInfoRow(
+                            label: 'Phone',
+                            value: user?.phone ?? 'Not registered',
+                          ),
+                          const Divider(height: 16),
+                          _ProfileInfoRow(
+                            label: 'Home City',
+                            value: user?.homeCity ?? 'Not set',
+                          ),
+                          const Divider(height: 16),
+                          _ProfileInfoRow(
+                            label: 'Dietary Preference',
+                            value: user?.dietaryPreference ?? 'general',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Sign Out Button
+                  AppButton(
+                    text: l10n.logout,
+                    variant: ButtonVariant.outlined,
+                    icon: Icons.logout_rounded,
+                    onPressed: () {
+                      ref.read(authControllerProvider.notifier).signOut();
+                    },
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 24),
-
-            // Pilot Circuit Info Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: AppColors.peacockTeal.withAlpha(25),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: const Icon(
-                            Icons.place_rounded,
-                            color: AppColors.peacockTeal,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Text(
-                          'Pilot Circuit: Mount Abu & Ambaji',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkSlate,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Cross-state pilgrimage corridor spanning Rajasthan and Gujarat with certified aarti schedules, elder accessibility ratings, and offline routing.',
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        color: AppColors.subtleGrey,
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        Chip(
-                          avatar: const Icon(Icons.elderly_rounded, size: 16),
-                          label: Text(
-                            l10n.elderAccessibility,
-                            style: const TextStyle(fontSize: 11),
-                          ),
-                        ),
-                        if (user?.hasSeniorsOrChildren ?? false)
-                          const Chip(
-                            avatar: Icon(
-                              Icons.check_circle_rounded,
-                              size: 16,
-                              color: AppColors.satvikGreen,
-                            ),
-                            label: Text(
-                              'Elder Guidance Enabled',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // User Profile / Security Summary Card
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.profileTab,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.darkSlate,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    _ProfileInfoRow(
-                      label: 'Email',
-                      value: user?.email ?? 'Not available',
-                    ),
-                    const Divider(height: 16),
-                    _ProfileInfoRow(
-                      label: 'Phone',
-                      value: user?.phone ?? 'Not registered',
-                    ),
-                    const Divider(height: 16),
-                    _ProfileInfoRow(
-                      label: 'Home City',
-                      value: user?.homeCity ?? 'Not set',
-                    ),
-                    const Divider(height: 16),
-                    _ProfileInfoRow(
-                      label: 'Dietary Preference',
-                      value: user?.dietaryPreference ?? 'general',
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Sign Out Button
-            AppButton(
-              text: l10n.logout,
-              variant: ButtonVariant.outlined,
-              icon: Icons.logout_rounded,
-              onPressed: () {
-                ref.read(authControllerProvider.notifier).signOut();
-              },
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

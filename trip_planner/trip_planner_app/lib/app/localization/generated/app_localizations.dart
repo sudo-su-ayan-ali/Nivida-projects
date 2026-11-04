@@ -369,6 +369,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No records found.'**
   String get emptyState;
+
+  /// No description provided for @searchAttractionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search temples, viewpoints, lakes...'**
+  String get searchAttractionsHint;
+
+  /// No description provided for @allCircuits.
+  ///
+  /// In en, this message translates to:
+  /// **'All Circuits'**
+  String get allCircuits;
+
+  /// No description provided for @categoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get categoryAll;
+
+  /// No description provided for @categoryTemple.
+  ///
+  /// In en, this message translates to:
+  /// **'Temples'**
+  String get categoryTemple;
+
+  /// No description provided for @categoryNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Nature'**
+  String get categoryNature;
+
+  /// No description provided for @categoryViewpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewpoints'**
+  String get categoryViewpoint;
+
+  /// No description provided for @categoryHeritage.
+  ///
+  /// In en, this message translates to:
+  /// **'Heritage'**
+  String get categoryHeritage;
+
+  /// No description provided for @wheelchairAccessible.
+  ///
+  /// In en, this message translates to:
+  /// **'Wheelchair Accessible'**
+  String get wheelchairAccessible;
+
+  /// No description provided for @doliAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Doli / Palanquin Available'**
+  String get doliAvailable;
+
+  /// No description provided for @dressCodeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dress Code & Guidelines'**
+  String get dressCodeTitle;
+
+  /// No description provided for @photographyRules.
+  ///
+  /// In en, this message translates to:
+  /// **'Photography Rules'**
+  String get photographyRules;
+
+  /// No description provided for @openingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'Timings'**
+  String get openingHours;
+
+  /// No description provided for @entryFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry Fee'**
+  String get entryFee;
+
+  /// No description provided for @freeEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Free Entry'**
+  String get freeEntry;
+
+  /// No description provided for @getDirections.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Directions'**
+  String get getDirections;
+
+  /// No description provided for @viewDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'View Details'**
+  String get viewDetails;
+
+  /// No description provided for @attractionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} sacred places found'**
+  String attractionsCount(int count);
+
+  /// No description provided for @openNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get openNow;
+
+  /// No description provided for @closed.
+  ///
+  /// In en, this message translates to:
+  /// **'Closed'**
+  String get closed;
 }
 
 class _AppLocalizationsDelegate

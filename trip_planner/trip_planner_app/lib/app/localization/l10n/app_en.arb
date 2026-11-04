@@ -54,5 +54,29 @@
   "darshanTimings": "Verified Aarti & Darshan Schedule",
   "retry": "Retry",
   "loading": "Loading...",
-  "emptyState": "No records found."
+  "emptyState": "No records found.",
+  "searchAttractionsHint": "Search temples, viewpoints, lakes...",
+  "allCircuits": "All Circuits",
+  "categoryAll": "All",
+  "categoryTemple": "Temples",
+  "categoryNature": "Nature",
+  "categoryViewpoint": "Viewpoints",
+  "categoryHeritage": "Heritage",
+  "wheelchairAccessible": "Wheelchair Accessible",
+  "doliAvailable": "Doli / Palanquin Available",
+  "dressCodeTitle": "Dress Code & Guidelines",
+  "photographyRules": "Photography Rules",
+  "openingHours": "Timings",
+  "entryFee": "Entry Fee",
+  "freeEntry": "Free Entry",
+  "getDirections": "Get Directions",
+  "viewDetails": "View Details",
+  "attractionsCount": "{count} sacred places found",
+  "@attractionsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "openNow": "Open",
+  "closed": "Closed"
 }
