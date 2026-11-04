@@ -110,7 +110,9 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
           if (destinationId != null && a.destinationId != destinationId) {
             return false;
           }
-          if (category != null && category.isNotEmpty && a.category != category) {
+          if (category != null &&
+              category.isNotEmpty &&
+              a.category != category) {
             return false;
           }
           return true;

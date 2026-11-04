@@ -127,6 +127,8 @@ void main() {
         createdAt: DateTime.now(),
       );
 
+      when(() => mockRepo.authStateChanges())
+          .thenAnswer((_) => const Stream<UserProfile?>.empty());
       when(() => mockRepo.getCurrentUserProfile())
           .thenAnswer((_) async => null);
       when(() => mockRepo.signInWithGoogle())
@@ -165,6 +167,10 @@ void main() {
           createdAt: DateTime.now(),
         );
 
+        when(() => mockRepo.authStateChanges())
+            .thenAnswer((_) => const Stream<UserProfile?>.empty());
+        when(() => mockRepo.getCurrentUserProfile())
+            .thenAnswer((_) async => null);
         when(
           () => mockRepo.completeUserProfile(
             phone: any(named: 'phone'),

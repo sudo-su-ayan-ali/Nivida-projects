@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/auth_state.dart';
@@ -7,9 +9,29 @@ import '../../data/repositories/auth_repository_impl.dart';
 
 class AuthController extends Notifier<AuthState> {
   IAuthRepository get _authRepository => ref.read(authRepositoryProvider);
+  StreamSubscription<UserProfile?>? _authSubscription;
 
   @override
   AuthState build() {
+    _authSubscription?.cancel();
+    _authSubscription = _authRepository.authStateChanges().listen((
+      UserProfile? profile,
+    ) {
+      if (profile != null) {
+        if (!profile.profileCompleted) {
+          state = AuthNeedsProfileCompletion(profile);
+        } else {
+          state = AuthAuthenticated(profile);
+        }
+      } else {
+        state = const AuthUnauthenticated();
+      }
+    });
+
+    ref.onDispose(() {
+      _authSubscription?.cancel();
+    });
+
     Future.microtask(() => checkInitialSession());
     return const AuthUnauthenticated();
   }
