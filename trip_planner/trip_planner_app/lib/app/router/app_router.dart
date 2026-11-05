@@ -8,6 +8,8 @@ import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/google_login_screen.dart';
 import '../../features/discovery/presentation/screens/attraction_detail_screen.dart';
 import '../../features/discovery/presentation/screens/discovery_screen.dart';
+import '../../features/planner/presentation/screens/trip_planner_form_screen.dart';
+import '../../features/planner/presentation/screens/itinerary_view_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -57,6 +59,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/explore',
         builder: (context, state) => const DiscoveryScreen(),
+      ),
+      GoRoute(
+        path: '/planner',
+        builder: (context, state) => const TripPlannerFormScreen(),
+      ),
+      GoRoute(
+        path: '/planner/itinerary',
+        builder: (context, state) => const ItineraryViewScreen(),
       ),
       GoRoute(
         path: '/attraction/:id',

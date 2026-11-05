@@ -3,7 +3,7 @@
 - **Sprint Code:** `SPRINT-03`
 - **Milestone Target:** `M2: Offline-First AI Pilgrimage Pilot — Mount Abu & Ambaji`
 - **Committed Story Points:** 50 pts
-- **Status:** ⏳ Queued (Pre-requisites: Sprints 1 & 2)
+- **Status:** ✅ Complete
 - **Primary References:** [`docs/08-ai-and-data/`](../../08-ai-and-data/), [`docs/04-architecture/`](../../04-architecture/)
 
 ---

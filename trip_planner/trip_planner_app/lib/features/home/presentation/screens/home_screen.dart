@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
@@ -218,28 +219,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ],
                           ),
                           const SizedBox(height: 16),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              setState(() {
-                                _selectedTabIndex = 1;
-                              });
-                            },
-                            icon: const Icon(Icons.explore_rounded, size: 18),
-                            label: Text(
-                              '${l10n.exploreTab} Mount Abu & Ambaji',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => context.push('/planner'),
+                                  icon: const Icon(
+                                    Icons.auto_awesome,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Plan Sacred Yatra',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.saffronPrimary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.saffronPrimary,
-                              side: const BorderSide(
-                                color: AppColors.saffronPrimary,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedTabIndex = 1;
+                                    });
+                                  },
+                                  icon: const Icon(
+                                    Icons.explore_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    l10n.exploreTab,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.saffronPrimary,
+                                    side: const BorderSide(
+                                      color: AppColors.saffronPrimary,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
                               ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
+                            ],
                           ),
                         ],
                       ),
