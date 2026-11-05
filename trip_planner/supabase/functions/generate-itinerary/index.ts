@@ -357,6 +357,17 @@ export function validateAndRepairItinerary(
   return { plan, warnings };
 }
 
+// Helper function to pick fallback
+function _getCuratedFallback(circuit: string, duration: number, payload: TripPlannerRequest): ItineraryPlanResponse {
+  if (circuit === "mount_abu" || (duration === 1 && circuit !== "ambaji")) {
+    return FALLBACK_TEMPLATES.mount_abu_1day(payload);
+  } else if (circuit === "ambaji") {
+    return FALLBACK_TEMPLATES.ambaji_1day(payload);
+  } else {
+    return FALLBACK_TEMPLATES.circuit_2day(payload);
+  }
+}
+
 // -------------------------------------------------------------
 // Request Handler
 // -------------------------------------------------------------
@@ -381,25 +392,69 @@ serve(async (req: Request) => {
     let chosenPlan: ItineraryPlanResponse;
 
     // Check if external LLM key is configured; otherwise fail over cleanly to curated templates
-    const geminiApiKey = Deno.env.get("GEMINI_API_KEY") || Deno.env.get("OPENAI_API_KEY");
+    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
 
-    if (!geminiApiKey) {
-      // Deterministic Template Fallback Execution
-      if (circuit === "mount_abu" || duration === 1) {
-        chosenPlan = FALLBACK_TEMPLATES.mount_abu_1day(payload);
-      } else if (circuit === "ambaji") {
-        chosenPlan = FALLBACK_TEMPLATES.ambaji_1day(payload);
-      } else {
-        chosenPlan = FALLBACK_TEMPLATES.circuit_2day(payload);
+    if (geminiApiKey) {
+      try {
+        const prompt = `You are Bharat Yatra AI Pilgrimage Planner.
+Generate a structured day-by-day pilgrimage itinerary for circuit "${circuit}" lasting ${duration} day(s).
+Party type: ${payload.party_type || "family_with_elders"}. Pacing: ${payload.pacing || "relaxed"}. Dietary: ${payload.dietary || "vegetarian"}.
+Follow JSON schema:
+{
+  "circuit_name": "string",
+  "total_days": ${duration},
+  "pacing": "${payload.pacing || "relaxed"}",
+  "estimated_budget": { "currency": "INR", "total_estimate": 5000 },
+  "days": [
+    {
+      "day_number": 1,
+      "date_title": "string",
+      "slots": [
+        {
+          "attraction_id": "string",
+          "attraction_name": "string",
+          "start_time": "09:00",
+          "end_time": "11:00",
+          "activity_type": "temple_darshan",
+          "notes": "string",
+          "accessibility_note": "string"
+        }
+      ]
+    }
+  ]
+}
+Return only JSON.`;
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${geminiApiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }] }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+          }
+        );
+
+        if (geminiRes.ok) {
+          const geminiData = await geminiRes.json();
+          const rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (rawText) {
+            chosenPlan = JSON.parse(rawText) as ItineraryPlanResponse;
+            chosenPlan.is_fallback = false;
+          } else {
+            throw new Error("Empty candidate in Gemini response");
+          }
+        } else {
+          throw new Error(`Gemini API returned status ${geminiRes.status}`);
+        }
+      } catch (err) {
+        console.warn("Gemini call failed or timed out. Failing over to verified template:", err);
+        chosenPlan = _getCuratedFallback(circuit, duration, payload);
       }
     } else {
-      // LLM call would be executed here with strict JSON schema. If it fails, fallback catches it.
-      try {
-        // Fallback default for now
-        chosenPlan = FALLBACK_TEMPLATES.circuit_2day(payload);
-      } catch (err) {
-        chosenPlan = FALLBACK_TEMPLATES.circuit_2day(payload);
-      }
+      chosenPlan = _getCuratedFallback(circuit, duration, payload);
     }
 
     // Apply Sacred Conflict & Feasibility Validator
