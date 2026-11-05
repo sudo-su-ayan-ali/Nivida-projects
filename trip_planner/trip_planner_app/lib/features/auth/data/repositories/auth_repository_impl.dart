@@ -14,7 +14,12 @@ import '../../domain/repositories/auth_repository.dart';
 class AuthRepositoryImpl implements IAuthRepository {
   final SupabaseClient? supabase;
   final SecureStorageService secureStorage;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(scopes: ['email', 'profile']);
+  final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: kIsWeb
+        ? '227468416872-h0s7hicm41074geh7co1bqkhthcbch1n.apps.googleusercontent.com'
+        : null,
+    scopes: ['email', 'profile'],
+  );
   final StreamController<UserProfile?> _authStateController =
       StreamController<UserProfile?>.broadcast();
 
