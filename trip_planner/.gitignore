@@ -23,3 +23,5 @@ Thumbs.db
 # Secrets
 client_secret_*.json
 *.keystore
+*firebase-adminsdk*.json
+google-services.json
