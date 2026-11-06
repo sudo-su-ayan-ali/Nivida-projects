@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/widgets/offline_banner.dart';
 import '../controllers/discovery_controller.dart';
 import '../widgets/attraction_card.dart';
 
@@ -63,6 +64,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
 
     final content = Column(
       children: [
+        const OfflineBanner(),
         // 1. Search Bar
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -291,8 +293,13 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
           l10n.exploreTab,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.map_outlined),
+            tooltip: 'View Pilgrimage Map',
+            onPressed: () => context.push('/map'),
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 16.0),
             child: LanguageSelector(),
           ),

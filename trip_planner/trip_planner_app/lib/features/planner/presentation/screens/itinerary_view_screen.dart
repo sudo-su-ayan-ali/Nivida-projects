@@ -3,6 +3,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/offline_banner.dart';
 import '../../domain/models/itinerary_plan.dart';
 import '../controllers/planner_controller.dart';
 import '../widgets/itinerary_slot_tile.dart';
@@ -77,6 +79,16 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
             },
           ),
           IconButton(
+            icon: const Icon(Icons.map_outlined),
+            tooltip: 'View Route Map',
+            onPressed: () {
+              final circuit = plan.circuitName.toLowerCase().contains('ambaji')
+                  ? 'ambaji'
+                  : 'mount_abu';
+              context.push('/map?circuit=$circuit');
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share Plan',
             onPressed: () {
@@ -102,6 +114,7 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
       ),
       body: Column(
         children: [
+          const OfflineBanner(),
           // Fallback / Verification Banner
           if (plan.isFallback)
             Container(

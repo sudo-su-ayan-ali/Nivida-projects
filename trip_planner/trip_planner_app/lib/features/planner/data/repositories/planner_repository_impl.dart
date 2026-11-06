@@ -5,17 +5,36 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/storage/offline_storage_service.dart';
 import '../../domain/models/itinerary_plan.dart';
 import '../../domain/repositories/planner_repository.dart';
 
 class PlannerRepositoryImpl implements PlannerRepository {
   final SupabaseClient? _supabaseClient;
+  final OfflineStorageService? _offlineStorage;
   final List<ItineraryPlan> _savedPlans = [];
 
   static const String _geminiApiKey =
       'AQ.Ab8RN6KfvvZ5122TsiMTQGiiB3JzFalruqFkrHEPd_C83KRMCg';
 
-  PlannerRepositoryImpl([this._supabaseClient]);
+  PlannerRepositoryImpl([this._supabaseClient, this._offlineStorage]);
+
+  @override
+  Future<List<ItineraryPlan>> getSavedItineraries() async {
+    if (_offlineStorage != null) {
+      final cached = await _offlineStorage.getCachedItineraries();
+      if (cached.isNotEmpty) return cached;
+    }
+    return List.unmodifiable(_savedPlans);
+  }
+
+  @override
+  Future<void> saveItinerary(ItineraryPlan plan) async {
+    _savedPlans.add(plan);
+    if (_offlineStorage != null) {
+      await _offlineStorage.saveItinerary(plan);
+    }
+  }
 
   @override
   Future<ItineraryPlan> generateItinerary(TripPlannerRequest request) async {
@@ -141,15 +160,6 @@ Return only JSON.
     return null;
   }
 
-  @override
-  Future<List<ItineraryPlan>> getSavedItineraries() async {
-    return List.unmodifiable(_savedPlans);
-  }
-
-  @override
-  Future<void> saveItinerary(ItineraryPlan plan) async {
-    _savedPlans.add(plan);
-  }
 
   // -------------------------------------------------------------
   // Deterministic Curated Fallbacks with Sacred Rules Applied

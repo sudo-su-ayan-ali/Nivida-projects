@@ -10,6 +10,7 @@ import '../../features/discovery/presentation/screens/attraction_detail_screen.d
 import '../../features/discovery/presentation/screens/discovery_screen.dart';
 import '../../features/planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../features/planner/presentation/screens/itinerary_view_screen.dart';
+import '../../features/map/presentation/screens/pilgrimage_map_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -67,6 +68,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/planner/itinerary',
         builder: (context, state) => const ItineraryViewScreen(),
+      ),
+      GoRoute(
+        path: '/map',
+        builder: (context, state) {
+          final circuit = state.uri.queryParameters['circuit'];
+          final attractionId = state.uri.queryParameters['attractionId'];
+          return PilgrimageMapScreen(
+            initialCircuit: circuit,
+            selectedAttractionId: attractionId,
+          );
+        },
       ),
       GoRoute(
         path: '/attraction/:id',

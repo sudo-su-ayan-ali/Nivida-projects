@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/networking/supabase_client.dart';
+import '../../../../core/storage/offline_storage_service.dart';
 import '../../domain/models/attraction_model.dart';
 import '../../domain/models/darshan_timing.dart';
 import '../../domain/models/destination_model.dart';
@@ -11,16 +12,23 @@ import '../../domain/repositories/discovery_repository.dart';
 
 final discoveryRepositoryProvider = Provider<DiscoveryRepository>((ref) {
   final client = ref.watch(supabaseClientProvider);
-  return DiscoveryRepositoryImpl(client);
+  final offlineStorage = ref.watch(offlineStorageServiceProvider);
+  return DiscoveryRepositoryImpl(client, offlineStorage);
 });
 
 class DiscoveryRepositoryImpl implements DiscoveryRepository {
   final SupabaseClient? _client;
+  final OfflineStorageService? _offlineStorage;
 
-  DiscoveryRepositoryImpl([this._client]);
+  DiscoveryRepositoryImpl([this._client, this._offlineStorage]);
 
   @override
   Future<List<DestinationModel>> getDestinations() async {
+    List<DestinationModel> cached = [];
+    if (_offlineStorage != null) {
+      cached = await _offlineStorage.getCachedDestinations();
+    }
+
     if (_client != null) {
       try {
         final response = await _client
@@ -31,39 +39,31 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
             .eq('is_active', true)
             .order('name_en');
 
-        return (response as List)
+        final results = (response as List)
             .map(
               (row) => DestinationModel.fromJson(row as Map<String, dynamic>),
             )
             .toList();
+
+        if (_offlineStorage != null && results.isNotEmpty) {
+          await _offlineStorage.saveDestinations(results);
+        }
+
+        return results;
       } catch (_) {
-        // Fallback to bundled master destinations
+        if (cached.isNotEmpty) return cached;
       }
     }
-    return _masterDestinations;
+
+    return cached.isNotEmpty ? cached : _masterDestinations;
   }
 
-  @override
-  Future<List<AttractionModel>> getAttractions({
+  List<AttractionModel> _filterAttractions(
+    List<AttractionModel> list,
     String? destinationId,
     String? category,
-  }) async {
-    if (_client != null) {
-      try {
-        final response = await _client.rpc<dynamic>(
-          'get_circuit_attractions',
-          params: {'p_destination_id': destinationId, 'p_category': category},
-        );
-
-        return (response as List)
-            .map((row) => AttractionModel.fromJson(row as Map<String, dynamic>))
-            .toList();
-      } catch (_) {
-        // Fallback to bundled master attractions
-      }
-    }
-
-    return _masterAttractions.where((attraction) {
+  ) {
+    return list.where((attraction) {
       if (destinationId != null && attraction.destinationId != destinationId) {
         return false;
       }
@@ -74,6 +74,46 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       }
       return true;
     }).toList();
+  }
+
+  @override
+  Future<List<AttractionModel>> getAttractions({
+    String? destinationId,
+    String? category,
+  }) async {
+    List<AttractionModel> cached = [];
+    if (_offlineStorage != null) {
+      cached = await _offlineStorage.getCachedAttractions();
+    }
+
+    if (_client != null) {
+      try {
+        final response = await _client.rpc<dynamic>(
+          'get_circuit_attractions',
+          params: {'p_destination_id': destinationId, 'p_category': category},
+        );
+
+        final results = (response as List)
+            .map((row) => AttractionModel.fromJson(row as Map<String, dynamic>))
+            .toList();
+
+        if (_offlineStorage != null && results.isNotEmpty) {
+          await _offlineStorage.saveAttractions(results);
+        }
+
+        return results;
+      } catch (_) {
+        if (cached.isNotEmpty) {
+          return _filterAttractions(cached, destinationId, category);
+        }
+      }
+    }
+
+    if (cached.isNotEmpty) {
+      return _filterAttractions(cached, destinationId, category);
+    }
+
+    return _filterAttractions(_masterAttractions, destinationId, category);
   }
 
   @override

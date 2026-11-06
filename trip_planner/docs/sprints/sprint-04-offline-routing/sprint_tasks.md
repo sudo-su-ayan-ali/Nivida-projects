@@ -3,7 +3,7 @@
 - **Sprint Code:** `SPRINT-04`
 - **Milestone Target:** `M2: Offline-First AI Pilgrimage Pilot — Mount Abu & Ambaji`
 - **Committed Story Points:** 46 pts
-- **Status:** ⏳ Queued (Pre-requisites: Sprints 1, 2 & 3)
+- **Status:** ✅ Complete (Milestone 2 Offline Engine & Sacred Routing Delivered)
 - **Primary References:** [`docs/05-frontend-flutter/offline-strategy.md`](../../05-frontend-flutter/offline-strategy.md), [`docs/09-integrations/maps-and-routing.md`](../../09-integrations/maps-and-routing.md)
 
 ---

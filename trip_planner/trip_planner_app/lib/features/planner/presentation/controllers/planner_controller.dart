@@ -2,6 +2,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/storage/offline_storage_service.dart';
 import '../../domain/models/itinerary_plan.dart';
 import '../../domain/repositories/planner_repository.dart';
 import '../../data/repositories/planner_repository_impl.dart';
@@ -9,7 +10,8 @@ import '../../../../core/networking/supabase_client.dart';
 
 final plannerRepositoryProvider = Provider<PlannerRepository>((ref) {
   final SupabaseClient? supabase = ref.watch(supabaseClientProvider);
-  return PlannerRepositoryImpl(supabase);
+  final offlineStorage = ref.watch(offlineStorageServiceProvider);
+  return PlannerRepositoryImpl(supabase, offlineStorage);
 });
 
 enum PlannerStatus { initial, generating, success, error }

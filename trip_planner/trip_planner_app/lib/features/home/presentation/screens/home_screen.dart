@@ -8,8 +8,11 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_scaffold.dart';
+import '../../../../core/widgets/offline_banner.dart';
+import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
+import '../../../map/presentation/screens/pilgrimage_map_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -73,13 +76,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ],
       ),
-      body: _selectedTabIndex == 1
-          ? const DiscoveryScreen(showAppBar: false)
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: _buildCurrentTab(displayName, user, l10n),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCurrentTab(
+    String displayName,
+    UserProfile? user,
+    AppLocalizations l10n,
+  ) {
+    switch (_selectedTabIndex) {
+      case 1:
+        return const DiscoveryScreen(showAppBar: false);
+      case 2:
+        return const PilgrimageMapScreen();
+      case 3:
+        return _buildProfileTab(user, l10n);
+      default:
+        return _buildHomeDashboard(displayName, user, l10n);
+    }
+  }
+
+  Widget _buildHomeDashboard(
+    String displayName,
+    UserProfile? user,
+    AppLocalizations l10n,
+  ) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
                   // Welcome Card with Google Avatar support
                   Container(
                     padding: const EdgeInsets.all(20),
@@ -274,65 +308,105 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-
-                  // User Profile / Security Summary Card
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.profileTab,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.darkSlate,
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                setState(() {
+                                  _selectedTabIndex = 2;
+                                });
+                              },
+                              icon: const Icon(
+                                Icons.map_rounded,
+                                size: 18,
+                                color: AppColors.peacockTeal,
+                              ),
+                              label: const Text(
+                                'View Sacred Map & Ghat Routes',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.peacockTeal,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.peacockTeal,
+                                side: const BorderSide(
+                                  color: AppColors.peacockTeal,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 12),
-                          _ProfileInfoRow(
-                            label: 'Email',
-                            value: user?.email ?? 'Not available',
-                          ),
-                          const Divider(height: 16),
-                          _ProfileInfoRow(
-                            label: 'Phone',
-                            value: user?.phone ?? 'Not registered',
-                          ),
-                          const Divider(height: 16),
-                          _ProfileInfoRow(
-                            label: 'Home City',
-                            value: user?.homeCity ?? 'Not set',
-                          ),
-                          const Divider(height: 16),
-                          _ProfileInfoRow(
-                            label: 'Dietary Preference',
-                            value: user?.dietaryPreference ?? 'general',
-                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                ],
+              ),
+            );
+  }
 
-                  // Sign Out Button
-                  AppButton(
-                    text: l10n.logout,
-                    variant: ButtonVariant.outlined,
-                    icon: Icons.logout_rounded,
-                    onPressed: () {
-                      ref.read(authControllerProvider.notifier).signOut();
-                    },
+  Widget _buildProfileTab(UserProfile? user, AppLocalizations l10n) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // User Profile / Security Summary Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.profileTab,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.darkSlate,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _ProfileInfoRow(
+                    label: 'Email',
+                    value: user?.email ?? 'Not available',
+                  ),
+                  const Divider(height: 16),
+                  _ProfileInfoRow(
+                    label: 'Phone',
+                    value: user?.phone ?? 'Not registered',
+                  ),
+                  const Divider(height: 16),
+                  _ProfileInfoRow(
+                    label: 'Home City',
+                    value: user?.homeCity ?? 'Not set',
+                  ),
+                  const Divider(height: 16),
+                  _ProfileInfoRow(
+                    label: 'Dietary Preference',
+                    value: user?.dietaryPreference ?? 'general',
                   ),
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 32),
+
+          // Sign Out Button
+          AppButton(
+            text: l10n.logout,
+            variant: ButtonVariant.outlined,
+            icon: Icons.logout_rounded,
+            onPressed: () {
+              ref.read(authControllerProvider.notifier).signOut();
+            },
+          ),
+        ],
+      ),
     );
   }
 }

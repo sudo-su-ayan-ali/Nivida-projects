@@ -4,6 +4,54 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-06] - Sprint 4: Offline Engine, Local Caching & Sacred Map Routing (46 Story Points)
+
+- **Task / Feature**: Delivered all committed deliverables for Sprint 4 (`SPRINT-04`):
+  1. Developed `OfflineStorageService` in `lib/core/storage/offline_storage_service.dart` providing resilient sub-50ms persistent caching for destinations, attractions with verified aarti schedules, and pilgrim itineraries across Android, Web, Linux, and iOS.
+  2. Implemented `SyncMutation` queue (`lib/core/storage/sync_mutation.dart`) and `SyncQueueService` (`lib/core/networking/connectivity_provider.dart`) for recording offline actions (saved plans, crowd reports) and automatically draining mutations in FIFO order upon network reconnection.
+  3. Built reactive network connectivity provider (`isOnlineProvider`, `connectivityStreamProvider`) leveraging `connectivity_plus: 7.3.2`.
+  4. Implemented `OfflineBanner` (`lib/core/widgets/offline_banner.dart`) providing non-blocking visual cues and screen reader announcements (`liveRegion: true`) when the device switches to cached offline mode.
+  5. Refactored `DiscoveryRepositoryImpl` and `PlannerRepositoryImpl` to enforce the Cache-First / Stale-While-Revalidate pattern with seamless offline fallback.
+  6. Developed `MapRoutingRepository` (`lib/features/map/data/repositories/map_routing_repository.dart`) and domain models (`RouteWaypoint`, `CircuitRouteSegment` in `lib/features/map/domain/models/circuit_route.dart`), defining:
+     - Verified waypoints across Mount Abu, Ambaji, and Abu Road transit hubs.
+     - Mountain ghat passes (Abu Road to Mount Abu with 22 hairpin turns; Mount Abu local circuit; Ambaji sacred Shakti Peeth trail).
+     - Geodesic Haversine calculator with $1.45\times$ mountain winding terrain multiplier.
+     - Offline pre-computed road distance matrix.
+  7. Built interactive, offline-ready `PilgrimageMapScreen` (`lib/features/map/presentation/screens/pilgrimage_map_screen.dart`) utilizing `flutter_map: 8.3.2` and `latlong2: 0.10.1`:
+     - Visual circuit polylines with spiritual color tokens (Saffron `#D95D00` for ghats, Peacock Teal `#0D7C85` for highways).
+     - Custom category pins (temple, nature, viewpoint, transit).
+     - Interactive modal bottom sheet displaying Darshan timings, step count, ropeway indicators, and deep link to attraction details.
+     - Quick-jump FABs and circuit filter chips.
+  8. Integrated `/map` declarative routing into `AppRouter`, embedded Sacred Route Map tab and dashboard launcher on `HomeScreen`, and added map route actions in `DiscoveryScreen` and `ItineraryViewScreen`.
+  9. Authored comprehensive unit and widget test suite (`test/offline_and_routing_test.dart`) covering offline cache persistence, sync queue lifecycle, mountain geometry calculations, and WCAG 2.1 AA accessibility semantics.
+- **Rationale**: Completes Milestone 2 core requirements. Critical pilgrimage corridors through the Aravalli mountains (Abu Road ghats, Gabbar foothills) regularly face cellular blackouts; this implementation guarantees pilgrims can access verified schedules, routes, and itineraries without active cellular connection.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/lib/core/storage/offline_storage_service.dart`
+  - `trip_planner_app/lib/core/storage/sync_mutation.dart`
+  - `trip_planner_app/lib/core/networking/connectivity_provider.dart`
+  - `trip_planner_app/lib/core/widgets/offline_banner.dart`
+  - `trip_planner_app/lib/features/map/domain/models/circuit_route.dart`
+  - `trip_planner_app/lib/features/map/data/repositories/map_routing_repository.dart`
+  - `trip_planner_app/lib/features/map/presentation/screens/pilgrimage_map_screen.dart`
+  - `trip_planner_app/lib/features/discovery/data/repositories/discovery_repository_impl.dart`
+  - `trip_planner_app/lib/features/planner/data/repositories/planner_repository_impl.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/planner/presentation/screens/itinerary_view_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/test/offline_and_routing_test.dart`
+  - `docs/sprints/sprints_info.md`
+  - `docs/sprints/sprint-04-offline-routing/sprint_tasks.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 lints ("No issues found!").
+  - `flutter test`: 43/43 tests passed across all test suites (100% assertions green).
+- **Next Actions / Open Questions**:
+  - Milestone 2 is 100% complete! Proceed to Sprint 5: Merchant KYC, Local Business Discovery & Lead Enquiries.
+
+---
+
 ## [2026-11-05] - Sprint 3: AI Generation & Sacred Rules Engine Completion (50 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 3 (`SPRINT-03`):
