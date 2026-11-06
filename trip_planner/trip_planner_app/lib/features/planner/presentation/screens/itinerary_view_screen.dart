@@ -181,29 +181,32 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
             ),
             child: SafeArea(
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Estimated Trip Budget',
-                        style: theme.textTheme.labelSmall?.copyWith(color: AppColors.subtleGrey),
-                      ),
-                      Text(
-                        '₹${plan.estimatedBudget.totalEstimate.toInt()}',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          color: AppColors.darkSlate,
-                          fontWeight: FontWeight.bold,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Estimated Trip Budget',
+                          style: theme.textTheme.labelSmall?.copyWith(color: AppColors.subtleGrey),
                         ),
-                      ),
-                    ],
+                        Text(
+                          '₹${plan.estimatedBudget.totalEstimate.toInt()}',
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            color: AppColors.darkSlate,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                  const SizedBox(width: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.saffronPrimary,
                       side: const BorderSide(color: AppColors.saffronPrimary),
+                      minimumSize: const Size(100, 42),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(8),
                       ),
