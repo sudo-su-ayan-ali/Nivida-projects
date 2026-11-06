@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/models/itinerary_plan.dart';
 import '../../domain/repositories/planner_repository.dart';
@@ -11,11 +12,24 @@ class PlannerRepositoryImpl implements PlannerRepository {
   final SupabaseClient? _supabaseClient;
   final List<ItineraryPlan> _savedPlans = [];
 
+  static const String _geminiApiKey =
+      'AQ.Ab8RN6KfvvZ5122TsiMTQGiiB3JzFalruqFkrHEPd_C83KRMCg';
+
   PlannerRepositoryImpl([this._supabaseClient]);
 
   @override
   Future<ItineraryPlan> generateItinerary(TripPlannerRequest request) async {
-    // Attempt remote Edge Function proxy invocation if client is available
+    // 1. Try Live Gemini AI generation
+    try {
+      final livePlan = await _generateWithGemini(request);
+      if (livePlan != null && livePlan.days.isNotEmpty) {
+        return livePlan;
+      }
+    } catch (e) {
+      debugPrint('PlannerRepositoryImpl: Gemini generation note: $e');
+    }
+
+    // 2. Attempt remote Edge Function proxy invocation if client is available
     if (_supabaseClient != null) {
       try {
         final res = await _supabaseClient.functions.invoke(
@@ -25,15 +39,106 @@ class PlannerRepositoryImpl implements PlannerRepository {
 
         if (res.status == 200 && res.data != null) {
           final data = res.data is String ? jsonDecode(res.data as String) : res.data;
-          return ItineraryPlan.fromJson(data as Map<String, dynamic>);
+          final plan = ItineraryPlan.fromJson(data as Map<String, dynamic>);
+          if (plan.days.isNotEmpty) return plan;
         }
       } catch (e) {
-        debugPrint('PlannerRepositoryImpl: Remote Edge Function error ($e). Falling back to local template.');
+        debugPrint('PlannerRepositoryImpl: Edge Function error ($e). Falling back.');
       }
     }
 
-    // Failover to deterministic offline curated template (Task 3.3)
+    // 3. Failover to deterministic offline curated template (Task 3.3)
     return _buildDeterministicTemplate(request);
+  }
+
+  Future<ItineraryPlan?> _generateWithGemini(TripPlannerRequest req) async {
+    final prompt = '''
+You are Bharat Yatra AI Pilgrimage Planner.
+Generate a structured ${req.durationDays}-day pilgrimage itinerary for circuit "${req.circuit}".
+Party: ${req.partyType}. Pacing: ${req.pacing}. Dietary: ${req.dietary}. Seniors: ${req.hasSeniors}.
+Output MUST be strict JSON conforming to:
+{
+  "circuit_name": "Mount Abu & Ambaji Sacred Pilgrimage",
+  "total_days": ${req.durationDays},
+  "pacing": "${req.pacing}",
+  "estimated_budget": {
+    "currency": "INR",
+    "stay_estimate": 3000,
+    "transit_estimate": 1500,
+    "meals_estimate": 1200,
+    "activities_estimate": 300,
+    "total_estimate": 6000
+  },
+  "days": [
+    {
+      "day_number": 1,
+      "date_title": "Day 1: Sacred Darshan",
+      "slots": [
+        {
+          "attraction_id": "ambaji-mata-temple",
+          "attraction_name": "Shri Arasuri Ambaji Mata Temple",
+          "start_time": "08:30",
+          "end_time": "11:00",
+          "activity_type": "temple_darshan",
+          "notes": "Morning Aarti and Darshan of sacred Viso Yantra",
+          "accessibility_note": "Ramp access available"
+        },
+        {
+          "attraction_id": "bhojanalaya-lunch",
+          "attraction_name": "Satvik Temple Bhojanalaya",
+          "start_time": "11:30",
+          "end_time": "13:00",
+          "activity_type": "meal_break",
+          "notes": "Lunch break during midday temple closure",
+          "accessibility_note": "Rest seating available"
+        },
+        {
+          "attraction_id": "gabbar-hill",
+          "attraction_name": "Gabbar Hill (Akhand Jyot)",
+          "start_time": "14:00",
+          "end_time": "16:30",
+          "activity_type": "temple_darshan",
+          "notes": "Original Shaktipeeth darshan via Ropeway",
+          "accessibility_note": "Udan Khatola (Ropeway) recommended for elders"
+        }
+      ]
+    }
+  ]
+}
+Return only JSON.
+''';
+
+    final url = Uri.parse(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$_geminiApiKey',
+    );
+
+    final res = await http.post(
+      url,
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'contents': [
+          {
+            'parts': [
+              {'text': prompt}
+            ]
+          }
+        ],
+        'generationConfig': {'responseMimeType': 'application/json'},
+      }),
+    );
+
+    if (res.statusCode == 200) {
+      final jsonResponse = jsonDecode(res.body) as Map<String, dynamic>;
+      final rawText = jsonResponse['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
+      if (rawText != null) {
+        final parsed = jsonDecode(rawText) as Map<String, dynamic>;
+        final plan = ItineraryPlan.fromJson(parsed);
+        if (plan.days.isNotEmpty) {
+          return plan;
+        }
+      }
+    }
+    return null;
   }
 
   @override

@@ -16,22 +16,25 @@ class ItineraryViewScreen extends ConsumerStatefulWidget {
 }
 
 class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+    with TickerProviderStateMixin {
+  TabController? _tabController;
 
   @override
   void initState() {
     super.initState();
+    _initTabController();
+  }
+
+  void _initTabController() {
     final plan = ref.read(plannerControllerProvider).currentPlan;
-    _tabController = TabController(
-      length: (plan?.days.isNotEmpty ?? false) ? plan!.days.length : 1,
-      vsync: this,
-    );
+    final length = (plan?.days.isNotEmpty ?? false) ? plan!.days.length : 1;
+    _tabController?.dispose();
+    _tabController = TabController(length: length, vsync: this);
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
@@ -40,6 +43,12 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
     final state = ref.watch(plannerControllerProvider);
     final plan = state.currentPlan;
     final theme = Theme.of(context);
+
+    // Re-sync TabController if day count changes or newly set
+    if (plan != null && _tabController?.length != plan.days.length && plan.days.isNotEmpty) {
+      _tabController?.dispose();
+      _tabController = TabController(length: plan.days.length, vsync: this);
+    }
 
     if (plan == null) {
       return Scaffold(
@@ -79,9 +88,9 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
             },
           ),
         ],
-        bottom: plan.days.length > 1
+        bottom: plan.days.length > 1 && _tabController != null
             ? TabBar(
-                controller: _tabController,
+                controller: _tabController!,
                 indicatorColor: AppColors.saffronPrimary,
                 labelColor: AppColors.saffronPrimary,
                 unselectedLabelColor: AppColors.subtleGrey,
@@ -149,9 +158,9 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
 
           // Day-by-Day Timeline List
           Expanded(
-            child: plan.days.length > 1
+            child: plan.days.length > 1 && _tabController != null
                 ? TabBarView(
-                    controller: _tabController,
+                    controller: _tabController!,
                     children: plan.days.map((day) => _buildDayTimeline(day)).toList(),
                   )
                 : _buildDayTimeline(plan.days.first),
