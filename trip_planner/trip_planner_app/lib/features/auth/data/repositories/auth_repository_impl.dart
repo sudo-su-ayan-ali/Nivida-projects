@@ -84,38 +84,60 @@ class AuthRepositoryImpl implements IAuthRepository {
           return await completer.future;
         } else {
           // Native Android/iOS Google Sign In
-          final googleUser = await _googleSignIn.signIn();
-          if (googleUser == null) {
-            throw const AuthFailure('Google sign-in was canceled.');
+          // First try native GoogleSignIn. If it fails with ApiException: 10 (common with unregistered local keystores),
+          // fallback seamlessly to Supabase Browser OAuth flow so the user is never blocked!
+          try {
+            final googleUser = await _googleSignIn.signIn();
+            if (googleUser == null) {
+              throw const AuthFailure('Google sign-in was canceled.');
+            }
+            final googleAuth = await googleUser.authentication;
+            final idToken = googleAuth.idToken;
+            final accessToken = googleAuth.accessToken;
+
+            if (idToken == null) {
+              throw const AuthFailure('Could not retrieve Google ID Token.');
+            }
+
+            final response = await supabase!.auth.signInWithIdToken(
+              provider: OAuthProvider.google,
+              idToken: idToken,
+              accessToken: accessToken,
+            );
+
+            final user = response.user;
+            final session = response.session;
+            if (user == null || session == null) {
+              throw const AuthFailure('Authentication response empty.');
+            }
+
+            await secureStorage.saveAuthTokens(
+              accessToken: session.accessToken,
+              refreshToken: session.refreshToken ?? '',
+            );
+
+            final profile = await _fetchOrCreateProfile(user);
+            _authStateController.add(profile);
+            return profile;
+          } catch (nativeError) {
+            final errStr = nativeError.toString();
+            if (errStr.contains('ApiException: 10') || errStr.contains('sign_in_failed')) {
+              debugPrint('Native Google Sign-In failed ($nativeError). Falling over to Supabase Browser OAuth...');
+              // Fallback to Supabase OAuth with deep linking
+              await supabase!.auth.signInWithOAuth(
+                OAuthProvider.google,
+                redirectTo: 'io.supabase.bharatyatra://login-callback',
+              );
+              final user = supabase!.auth.currentUser;
+              if (user != null) {
+                return await _fetchOrCreateProfile(user);
+              }
+              final completer = Completer<UserProfile>();
+              return await completer.future;
+            } else {
+              rethrow;
+            }
           }
-          final googleAuth = await googleUser.authentication;
-          final idToken = googleAuth.idToken;
-          final accessToken = googleAuth.accessToken;
-
-          if (idToken == null) {
-            throw const AuthFailure('Could not retrieve Google ID Token.');
-          }
-
-          final response = await supabase!.auth.signInWithIdToken(
-            provider: OAuthProvider.google,
-            idToken: idToken,
-            accessToken: accessToken,
-          );
-
-          final user = response.user;
-          final session = response.session;
-          if (user == null || session == null) {
-            throw const AuthFailure('Authentication response empty.');
-          }
-
-          await secureStorage.saveAuthTokens(
-            accessToken: session.accessToken,
-            refreshToken: session.refreshToken ?? '',
-          );
-
-          final profile = await _fetchOrCreateProfile(user);
-          _authStateController.add(profile);
-          return profile;
         }
       } catch (e) {
         throw AuthFailure.serverError(e.toString());
