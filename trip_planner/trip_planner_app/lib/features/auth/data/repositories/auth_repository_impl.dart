@@ -18,6 +18,8 @@ class AuthRepositoryImpl implements IAuthRepository {
     clientId: kIsWeb
         ? '227468416872-h0s7hicm41074geh7co1bqkhthcbch1n.apps.googleusercontent.com'
         : null,
+    serverClientId:
+        '227468416872-h0s7hicm41074geh7co1bqkhthcbch1n.apps.googleusercontent.com',
     scopes: ['email', 'profile'],
   );
   final StreamController<UserProfile?> _authStateController =
