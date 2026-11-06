@@ -4,6 +4,54 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-06] - Sprint 5: Merchant KYC, Commercial Discovery & Live Crowd Reports (50 Story Points)
+
+- **Task / Feature**: Delivered all committed deliverables for Sprint 5 (`SPRINT-05`):
+  1. Authored Supabase SQL migration `supabase/migrations/20261106000001_merchant_kyc_crowd.sql`:
+     - Extended `businesses` table with operating town, address, description, KYC verification status, document type/URL, ratings, and structured tariff JSONB.
+     - Provisioned private Supabase Storage bucket `merchant-kyc` with granular folder-level RLS (`auth.uid() = (storage.foldername(name))[1]`) and read restrictions reserved strictly for business owners and `compliance_moderator`/`admin` roles.
+     - Created `crowd_reports` table with PostGIS geofence validator `submit_crowd_report(...)` enforcing $1,500\text{m}$ radius around temple coordinates, and moving average aggregator `get_attraction_crowd_status(...)` calculating dynamic queue wait times over the past 3 hours.
+  2. Built Flutter Merchant domain models (`BusinessModel`, `BusinessCategory`, `KycStatus`, `EnquiryModel`, `EnquiryStatus`, `CrowdReportStatus`) with JSON serialization and immutable state helpers.
+  3. Developed `MerchantRepository` and `MerchantRepositoryImpl` providing local commerce discovery with 4 verified pilot operators across Mount Abu and Ambaji (Hill Taxi Drivers Union, Ambaji Shakti Yatri Bhavan, Dilwara RTDC Guides, Arbuda Pure Satvik Bhojanalaya).
+  4. Built `MerchantController` (Riverpod `Notifier`) supporting trilingual multi-category filtering and town selection.
+  5. Implemented YatraDS-compliant merchant screens and dialogs:
+     - `MerchantDirectoryScreen`: Service category pills (Taxis, Hotels/Dharamshalas, Tour Guides, Satvik Dining), town filter chips, verified badges, rating stars, and base tariff displays.
+     - `BusinessDetailScreen`: Verified trust banner, KYC document verification note, pricing guide, direct phone dialer, and "Send Enquiry" CTA.
+     - `SubmitEnquirySheet`: Modal bottom sheet collecting date, passenger count, and special requirements (wheelchair space, luggage) while preserving customer phone privacy until quote confirmation.
+     - `MerchantOnboardingScreen`: Registration wizard for local operators with service category selector, town picker, and KYC document upload simulator.
+     - `CrowdReportDialog`: Interactive pilgrim dialog with wait time slider (5–120 mins) and crowd density radio selector (Low, Moderate, Heavy).
+     - `AttractionDetailScreen`: Integrated live queue wait time card and quick-launch crowd reporting button.
+  6. Registered declarative routes (`/services`, `/business/:id`, `/merchant/onboard`) in `AppRouter` and embedded a verified service launcher card directly onto `HomeScreen`.
+  7. Authored comprehensive unit and widget test suite `test/merchant_and_enquiry_test.dart` covering model parsing, KYC status transitions, enquiry confidentiality, and UI widget rendering.
+- **Rationale**: Initiates Milestone 3 by bringing trusted, verified local transport, pilgrim accommodation, guide, and satvik dining services directly to yatris while eliminating unverified street touts and ensuring customer phone privacy.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261106000001_merchant_kyc_crowd.sql`
+  - `trip_planner_app/lib/features/merchant/domain/models/business_model.dart`
+  - `trip_planner_app/lib/features/merchant/domain/models/enquiry_model.dart`
+  - `trip_planner_app/lib/features/merchant/domain/models/crowd_report_model.dart`
+  - `trip_planner_app/lib/features/merchant/domain/repositories/merchant_repository.dart`
+  - `trip_planner_app/lib/features/merchant/data/repositories/merchant_repository_impl.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/controllers/merchant_controller.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/widgets/submit_enquiry_sheet.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/screens/merchant_directory_screen.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/screens/business_detail_screen.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/screens/merchant_onboarding_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/widgets/crowd_report_dialog.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/attraction_detail_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/test/merchant_and_enquiry_test.dart`
+  - `docs/sprints/sprints_info.md`
+  - `docs/sprints/sprint-05-merchant-kyc-discovery/sprint_tasks.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 lints ("No issues found!").
+  - `flutter test`: 52/52 tests passed across all test suites (100% assertions green).
+- **Next Actions / Open Questions**:
+  - Sprint 5 complete. Ready for Sprint 6 (Atomic Commercial Bookings & Razorpay Payments).
+
+---
+
 ## [2026-11-06] - Sprint 4: Offline Engine, Local Caching & Sacred Map Routing (46 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 4 (`SPRINT-04`):

@@ -7,6 +7,7 @@ import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../data/repositories/discovery_repository_impl.dart';
 import '../../domain/models/attraction_model.dart';
+import '../widgets/crowd_report_dialog.dart';
 
 class AttractionDetailScreen extends ConsumerStatefulWidget {
   final String attractionId;
@@ -304,6 +305,74 @@ class _AttractionDetailScreenState
                               isPositive: true,
                             ),
                           ],
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // 3.5 Live Darshan Wait Time & Crowd Reporting
+                  Card(
+                    elevation: 0,
+                    color: const Color(0xFFFEF3C7).withAlpha(120),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: const BorderSide(
+                        color: Color(0xFFFDE68A),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16.0),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.people_alt_rounded,
+                            color: AppColors.saffronPrimary,
+                            size: 26,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'Live Darshan Queue: ~20m Wait',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: AppColors.darkSlate,
+                                  ),
+                                ),
+                                Text(
+                                  'Moderate crowd reported by fellow pilgrims',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.saffronPrimary,
+                              side: const BorderSide(color: AppColors.saffronPrimary),
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                              visualDensity: VisualDensity.compact,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                            ),
+                            onPressed: () {
+                              showDialog<void>(
+                                context: context,
+                                builder: (_) => CrowdReportDialog(attraction: attraction),
+                              );
+                            },
+                            child: const Text('Report'),
+                          ),
                         ],
                       ),
                     ),

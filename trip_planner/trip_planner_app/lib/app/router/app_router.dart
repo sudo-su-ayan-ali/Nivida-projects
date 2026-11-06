@@ -11,6 +11,9 @@ import '../../features/discovery/presentation/screens/discovery_screen.dart';
 import '../../features/planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../features/planner/presentation/screens/itinerary_view_screen.dart';
 import '../../features/map/presentation/screens/pilgrimage_map_screen.dart';
+import '../../features/merchant/presentation/screens/merchant_directory_screen.dart';
+import '../../features/merchant/presentation/screens/business_detail_screen.dart';
+import '../../features/merchant/presentation/screens/merchant_onboarding_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -86,6 +89,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final id = state.pathParameters['id'] ?? '';
           return AttractionDetailScreen(attractionId: id);
         },
+      ),
+      GoRoute(
+        path: '/services',
+        builder: (context, state) => const MerchantDirectoryScreen(),
+      ),
+      GoRoute(
+        path: '/business/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id'] ?? '';
+          return BusinessDetailScreen(businessId: id);
+        },
+      ),
+      GoRoute(
+        path: '/merchant/onboard',
+        builder: (context, state) => const MerchantOnboardingScreen(),
       ),
     ],
   );
