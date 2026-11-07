@@ -426,6 +426,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: () => context.push('/bookings'),
+                              icon: const Icon(Icons.confirmation_number_outlined, size: 18, color: AppColors.saffronPrimary),
+                              label: const Text(
+                                'My Bookings & Passes',
+                                style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.saffronPrimary),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.saffronPrimary,
+                                side: const BorderSide(color: AppColors.saffronPrimary),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -475,6 +494,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   _ProfileInfoRow(
                     label: 'Dietary Preference',
                     value: user?.dietaryPreference ?? 'general',
+                  ),
+                  const Divider(height: 24),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => context.push('/bookings'),
+                      icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                      label: const Text('My Active Bookings & Passes'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.darkSlate,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                    ),
                   ),
                 ],
               ),

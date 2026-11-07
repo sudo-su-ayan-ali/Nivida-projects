@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../data/repositories/merchant_repository_impl.dart';
@@ -280,10 +281,10 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.saffronPrimary,
-                      foregroundColor: Colors.white,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.peacockTeal,
+                      side: const BorderSide(color: AppColors.peacockTeal),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -295,6 +296,41 @@ class _BusinessDetailScreenState extends ConsumerState<BusinessDetailScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.saffronPrimary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                onPressed: () {
+                  final priceNum = b.pricingDetails['base_fare'] ?? b.pricingDetails['price_per_night'] ?? 1200.0;
+                  final price = (priceNum is num) ? priceNum.toDouble() : 1200.0;
+                  context.push(
+                    Uri(
+                      path: '/checkout',
+                      queryParameters: {
+                        'businessId': b.id,
+                        'businessName': b.name,
+                        'serviceName': 'Direct Pilgrimage Booking (${b.category.displayName})',
+                        'bookingType': b.category.value,
+                        'price': price.toString(),
+                      },
+                    ).toString(),
+                  );
+                },
+                icon: const Icon(Icons.flash_on, size: 20),
+                label: const Text(
+                  'Book Now / Instant Reserve',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
             ),
           ],
         ),

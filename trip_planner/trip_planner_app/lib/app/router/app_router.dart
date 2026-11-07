@@ -14,6 +14,8 @@ import '../../features/map/presentation/screens/pilgrimage_map_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_directory_screen.dart';
 import '../../features/merchant/presentation/screens/business_detail_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_onboarding_screen.dart';
+import '../../features/booking/presentation/screens/my_bookings_screen.dart';
+import '../../features/booking/presentation/screens/booking_checkout_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -104,6 +106,29 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/merchant/onboard',
         builder: (context, state) => const MerchantOnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/bookings',
+        builder: (context, state) => const MyBookingsScreen(),
+      ),
+      GoRoute(
+        path: '/checkout',
+        builder: (context, state) {
+          final businessId = state.uri.queryParameters['businessId'] ?? 'biz-001';
+          final businessName = state.uri.queryParameters['businessName'] ?? 'Pilgrimage Service';
+          final serviceName = state.uri.queryParameters['serviceName'] ?? 'Standard Pass / Reservation';
+          final bookingType = state.uri.queryParameters['bookingType'] ?? 'service';
+          final priceStr = state.uri.queryParameters['price'];
+          final basePrice = priceStr != null ? double.tryParse(priceStr) ?? 1200.0 : 1200.0;
+
+          return BookingCheckoutScreen(
+            businessId: businessId,
+            businessName: businessName,
+            serviceName: serviceName,
+            bookingType: bookingType,
+            basePrice: basePrice,
+          );
+        },
       ),
     ],
   );

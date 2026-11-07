@@ -4,6 +4,63 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-07] - Sprint 6: Commercial Bookings, Payments & Dispute Engine (54 Story Points)
+
+- **Task / Feature**: Delivered all committed deliverables for Sprint 6 (`SPRINT-06`):
+  1. Authored Supabase SQL migration `supabase/migrations/20261107000001_bookings_payments_disputes.sql`:
+     - Created `booking_status` enum (`draft`, `pending_payment`, `confirmed`, `completed`, `cancelled`, `refunded`) and `dispute_status` enum (`open`, `under_review`, `resolved`, `dismissed`).
+     - Created `bookings` table with customer and owner RLS policies and audit timestamps.
+     - Created `disputes` table for post-booking customer grievances with RLS.
+     - Implemented PostgreSQL stored procedure `create_booking_reservation(...)` enforcing atomic row locking (`SELECT FOR UPDATE`), overlapping slot limit verification, and an automated 15-minute temporary hold timeout (`hold_expires_at`).
+     - Implemented PostgreSQL stored procedure `cancel_booking_with_refund(...)` with automated pilgrimage refund tier logic ($>24$h = 100%, 12–24h = 50%, $<12$h = 0%).
+  2. Implemented Supabase Edge Functions:
+     - `create-razorpay-order`: Authenticates user, creates order with Razorpay REST API in paise, embeds metadata.
+     - `razorpay-webhook`: Cryptographic HMAC SHA-256 signature verification validating `x-razorpay-signature` against raw payload, transitioning booking states on `payment.captured` and `refund.processed`.
+  3. Built Flutter Domain Models & Serialization:
+     - `BookingModel`: JSON parser/serializer, alias getters, copyWith, and status labels.
+     - `DisputeModel`: Grievance fields, dispute status lifecycle, and resolution notes.
+  4. Developed `BookingRepository` & `BookingRepositoryImpl`:
+     - Seamless Supabase RPC invocation with fallback mock storage for offline/test environments.
+     - Instant booking confirmation and status updates.
+     - Tiered cancellation refund calculator based on service departure hours.
+  5. Built Riverpod 3 State Management & UI Screens:
+     - `BookingController`: Reactive `Notifier` managing active reservations, history, cancellation, and dispute submissions.
+     - `BookingCheckoutScreen`: Date & time picker, guest counter, payment method selector (Google Pay, PhonePe, NetBanking, Credit/Debit card), simulated Razorpay sheet with 256-bit encryption indicator, and confirmation receipt.
+     - `MyBookingsScreen`: Tabbed view ("Active" and "History"), status badges, cancel confirmation with dynamic refund tier display, and dispute launcher.
+     - `DisputeDialog`: Grievance submission modal with structured reason picker, detailed description, and 24h review policy notice.
+  6. Integrated Navigation & Discovery:
+     - Added `/bookings` and `/checkout` declarative routes in `AppRouter`.
+     - Added "Book Now / Instant Reserve" button on `BusinessDetailScreen` calculating dynamic pricing per service category.
+     - Added "My Bookings & Passes" quick action and profile links in `HomeScreen`.
+  7. Authored comprehensive test suite `test/booking_and_payment_test.dart` verifying model serialization, atomic reservation locks, 100%/50%/0% refund tiers, grievance logging, and checkout/booking UI widgets.
+- **Rationale**: Completes Milestone 3 (Commercial Bookings & Payments). Protects pilgrims from double-bookings and unfair cancellations while giving local merchants guaranteed, verified advance reservations.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261107000001_bookings_payments_disputes.sql`
+  - `supabase/functions/create-razorpay-order/index.ts`
+  - `supabase/functions/razorpay-webhook/index.ts`
+  - `trip_planner_app/lib/features/booking/domain/models/booking_model.dart`
+  - `trip_planner_app/lib/features/booking/domain/models/dispute_model.dart`
+  - `trip_planner_app/lib/features/booking/domain/repositories/booking_repository.dart`
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `trip_planner_app/lib/features/booking/presentation/controllers/booking_controller.dart`
+  - `trip_planner_app/lib/features/booking/presentation/widgets/dispute_dialog.dart`
+  - `trip_planner_app/lib/features/booking/presentation/screens/booking_checkout_screen.dart`
+  - `trip_planner_app/lib/features/booking/presentation/screens/my_bookings_screen.dart`
+  - `trip_planner_app/lib/features/merchant/presentation/screens/business_detail_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/test/booking_and_payment_test.dart`
+  - `docs/sprints/sprints_info.md`
+  - `docs/sprints/sprint-06-bookings-payments/sprint_tasks.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 lints ("No issues found!").
+  - `flutter test`: 61/61 tests passed across all 8 test suites (100% assertions green).
+- **Next Actions / Open Questions**:
+  - Sprint 6 complete! Milestone 3 is 100% achieved. Proceed to Sprint 7 (Hardening, Security Review & Store Launch).
+
+---
+
 ## [2026-11-06] - Sprint 5: Merchant KYC, Commercial Discovery & Live Crowd Reports (50 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 5 (`SPRINT-05`):

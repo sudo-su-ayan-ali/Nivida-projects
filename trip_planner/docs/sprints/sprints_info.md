@@ -34,8 +34,8 @@ flowchart TD
 | **Sprint 3** | AI Generation & Rules | M2 | 50 | ✅ **Complete** | LLM Edge Function proxy, JSON schema validation, sacred conflict engine, deterministic fallback templates, Flutter Trip Planner UI. |
 | **Sprint 4** | Offline Engine & Routing | M2 | 46 | ✅ **Complete** | Drift/SQLite & local JSON caching, FlutterMap route polylines & temple pins, SyncQueue offline mutations, WCAG AA accessibility. |
 | **Sprint 5** | Merchant KYC & Enquiries | M3 | 50 | ✅ **Complete** | Vendor onboarding, private storage bucket, lead enquiry forms, crowd reporting. |
-| **Sprint 6** | Bookings & Payments | M3 | 54 | ⏳ **Next Up** | Booking state machine, concurrency lock, Razorpay checkout & webhook reconciliation. |
-| **Sprint 7** | Hardening & Store Launch| M4 | 42 | ⏳ Queued | E2E Patrol/Maestro tests, DAST security review, ORR sign-off, Play/App Store submission. |
+| **Sprint 6** | Bookings & Payments | M3 | 54 | ✅ **Complete** | Booking state machine, concurrency lock, Razorpay checkout & webhook reconciliation, tiered refunds, customer dispute desk. |
+| **Sprint 7** | Hardening & Store Launch| M4 | 42 | ⏳ **Next Up** | E2E Patrol/Maestro tests, DAST security review, ORR sign-off, Play/App Store submission. |
 
 ---
 
