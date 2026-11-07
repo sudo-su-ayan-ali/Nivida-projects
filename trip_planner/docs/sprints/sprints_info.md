@@ -20,7 +20,8 @@ flowchart TD
     S3 --> S4["Sprint 4: Offline Engine & Routing (46 pts)"]
     S4 --> S5["Sprint 5: Merchant KYC & Lead Enquiries (50 pts)"]
     S5 --> S6["Sprint 6: Commercial Bookings & Payments (54 pts)"]
-    S6 --> S7["Sprint 7: Hardening, Quality Gates & Launch (42 pts)"]
+    S6 --> S7["Sprint 7: Hardening, Security & Launch (42 pts)"]
+    S7 --> S8["Sprint 8: Sacred Innovations & Yatra Mitra AI (55 pts)"]
 ```
 
 ---
@@ -36,6 +37,7 @@ flowchart TD
 | **Sprint 5** | Merchant KYC & Enquiries | M3 | 50 | ✅ **Complete** | Vendor onboarding, private storage bucket, lead enquiry forms, crowd reporting. |
 | **Sprint 6** | Bookings & Payments | M3 | 54 | ✅ **Complete** | Booking state machine, concurrency lock, Razorpay checkout & webhook reconciliation, tiered refunds, customer dispute desk. |
 | **Sprint 7** | Hardening & Store Launch| M4 | 42 | ⏳ **Next Up** | E2E Patrol/Maestro tests, DAST security review, ORR sign-off, Play/App Store submission. |
+| **Sprint 8** | Sacred Innovations & Yatra Mitra AI | M3+ | 55 | ⏳ **Queued** | Conversational AI Chatbot in planner, live Aarti countdown & Kapat closing tracker, Sugam Yatra Doli/Palki pre-booking, strict Jain Chauvihar radar, offline SMS SOS beacon. |
 
 ---
 
@@ -50,3 +52,4 @@ Each sprint has a dedicated subdirectory under `docs/sprints/` containing a `spr
 - [`sprint-05-merchant-kyc-discovery/sprint_tasks.md`](./sprint-05-merchant-kyc-discovery/sprint_tasks.md)
 - [`sprint-06-bookings-payments/sprint_tasks.md`](./sprint-06-bookings-payments/sprint_tasks.md)
 - [`sprint-07-hardening-launch/sprint_tasks.md`](./sprint-07-hardening-launch/sprint_tasks.md)
+- [`sprint-08-sacred-innovations/sprint_tasks.md`](./sprint-08-sacred-innovations/sprint_tasks.md)
