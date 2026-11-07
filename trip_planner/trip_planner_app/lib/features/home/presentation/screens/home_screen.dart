@@ -13,6 +13,7 @@ import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
 import '../../../map/presentation/screens/pilgrimage_map_screen.dart';
+import '../../../innovations/presentation/widgets/emergency_sos_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -39,8 +40,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           l10n.appTitle,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
-        actions: const [
-          Padding(
+        actions: [
+          IconButton(
+            tooltip: 'Pilgrim Emergency SOS',
+            icon: const Icon(Icons.emergency_outlined, color: AppColors.errorRed),
+            onPressed: () {
+              showDialog<void>(
+                context: context,
+                builder: (ctx) => const EmergencySosDialog(),
+              );
+            },
+          ),
+          const Padding(
             padding: EdgeInsets.only(right: 16.0),
             child: LanguageSelector(),
           ),
@@ -277,7 +288,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => context.push('/yatra-mitra'),
+                                  icon: const Icon(
+                                    Icons.chat_bubble_outline_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Yatra Mitra AI',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.marigoldSecondary,
+                                    foregroundColor: Colors.black87,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
                               Expanded(
                                 child: OutlinedButton.icon(
                                   onPressed: () {
@@ -292,6 +330,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                   label: Text(
                                     l10n.exploreTab,
                                     style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.saffronPrimary,
+                                    side: const BorderSide(
+                                      color: AppColors.saffronPrimary,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => context.push('/aarti-live'),
+                                  icon: const Icon(
+                                    Icons.notifications_active_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'Live Aarti Clock',
+                                    style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),

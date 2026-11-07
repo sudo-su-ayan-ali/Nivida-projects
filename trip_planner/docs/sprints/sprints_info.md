@@ -37,7 +37,7 @@ flowchart TD
 | **Sprint 5** | Merchant KYC & Enquiries | M3 | 50 | ✅ **Complete** | Vendor onboarding, private storage bucket, lead enquiry forms, crowd reporting. |
 | **Sprint 6** | Bookings & Payments | M3 | 54 | ✅ **Complete** | Booking state machine, concurrency lock, Razorpay checkout & webhook reconciliation, tiered refunds, customer dispute desk. |
 | **Sprint 7** | Hardening & Store Launch| M4 | 42 | ⏳ **Next Up** | E2E Patrol/Maestro tests, DAST security review, ORR sign-off, Play/App Store submission. |
-| **Sprint 8** | Sacred Innovations & Yatra Mitra AI | M3+ | 55 | ⏳ **Queued** | Conversational AI Chatbot in planner, live Aarti countdown & Kapat closing tracker, Sugam Yatra Doli/Palki pre-booking, strict Jain Chauvihar radar, offline SMS SOS beacon. |
+| **Sprint 8** | Sacred Innovations & Yatra Mitra AI | M3+ | 55 | ✅ **Complete** | Conversational AI Chatbot in planner, live Aarti countdown & Kapat closing tracker, Sugam Yatra Doli/Palki pre-booking, strict Jain Chauvihar radar, offline SMS SOS beacon. |
 
 ---
 
