@@ -17,6 +17,7 @@ The **Bharat Yatra** engineering backlog is organized around epics reflecting us
 - **EPIC-5**: Vernacular Multi-Language (Hindi, Gujarati, English) & Accessibility
 - **EPIC-6**: Trust, Safety, Grievance & Moderation
 - **EPIC-7**: Cloud Operations, CI/CD & Observability
+- **EPIC-8**: Differentiated Sacred Pilgrimage Innovations (Yatra Mitra AI, Ritual Trackers & Senior Concierge)
 
 ---
 
@@ -42,6 +43,13 @@ The **Bharat Yatra** engineering backlog is organized around epics reflecting us
 | **PB-0602** | EPIC-6 | Dispute ticket intake & Statutory Grievance Officer dashboard | Should | 5 | M3 (Commercial Pilot) | `dispute-resolution.md` |
 | **PB-0701** | EPIC-7 | GitHub Actions CI/CD with AAB signing & pgTAP migration gate | Must | 5 | M1 (Foundation) | `ci-cd.md` |
 | **PB-0702** | EPIC-7 | Sentry error monitoring & BetterUptime synthetic health probes | Should | 3 | M1 (Foundation) | `monitoring-and-alerting.md` |
+| **PB-0801** | EPIC-8 | Yatra Mitra: Conversational AI Pilgrimage Companion embedded in planner | Must | 13 | M3+ (Pilgrimage Innovations) | `pilgrimage-innovations-spec.md` |
+| **PB-0802** | EPIC-8 | Real-time Aarti & Kapat closing countdown engine with lunar calendar alerts | Must | 8 | M3+ (Pilgrimage Innovations) | `pilgrimage-innovations-spec.md` |
+| **PB-0803** | EPIC-8 | Sugam Yatra: Senior Citizen staircase profiler & Doli/Palki pre-booking | Should | 8 | M3+ (Pilgrimage Innovations) | `pilgrimage-innovations-spec.md` |
+| **PB-0804** | EPIC-8 | Certified Chauvihar, Pure Jain & Upvas (Farali) bhojan radar | Should | 5 | M3+ (Pilgrimage Innovations) | `pilgrimage-innovations-spec.md` |
+| **PB-0805** | EPIC-8 | Standardized Puja Samagri baskets & verified Shastri/Pandit booking | Could | 8 | M4 (Pan-India Scaling) | `pilgrimage-innovations-spec.md` |
+| **PB-0806** | EPIC-8 | Offline Geo-Audio Pilgrimage Guide with Devanagari & Gujarati Stotram | Should | 8 | M4 (Pan-India Scaling) | `pilgrimage-innovations-spec.md` |
+| **PB-0807** | EPIC-8 | Offline SMS Pilgrim SOS Beacon & designated crowd reunion meeting points | Must | 5 | M3+ (Pilgrimage Innovations) | `pilgrimage-innovations-spec.md` |
 
 ---
 

@@ -28,6 +28,12 @@ Mount Abu & Ambaji        Full Circuit Rollout      Braj / Char Dham          Na
   * Directory of verified hotels, dharamshalas, licensed guides, and cab drivers with lead dispatch.
   * Dual-language client support (English & Hindi, Gujarati UI copy ready).
   * Offline local caching of saved itineraries and emergency contacts.
+* **Differentiated Pilgrimage Innovations**:
+  * **Yatra Mitra Conversational AI Companion**: Natural language dialogue for custom family, elderly, and fasting needs.
+  * **Live Aarti & Kapat Closing Countdown Engine**: Lunar calendar-synchronized alerts before temple gates shut.
+  * **Sugam Yatra Accessibility Concierge**: Exact staircase/elevation graphs and verified Doli/Palki pre-booking.
+  * **Certified Satvik & Strict Jain Bhojan Radar**: Zero-onion/garlic and Chauvihar (pre-sunset) certified filters.
+  * **Offline SMS SOS Beacon & Reunion Points**: Family protection during cellular network jams in mountain shrines.
 
 ### Phase 2: Regional Interstate Expansion
 * **Goal**: Expand across the broader Western India tourism and pilgrimage belt.
