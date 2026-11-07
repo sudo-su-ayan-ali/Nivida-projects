@@ -196,12 +196,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
-                                  color: AppColors.peacockTeal.withAlpha(25),
+                                  color: AppColors.saffronPrimary.withAlpha(25),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
                                 child: const Icon(
                                   Icons.place_rounded,
-                                  color: AppColors.peacockTeal,
+                                  color: AppColors.saffronPrimary,
                                   size: 20,
                                 ),
                               ),
@@ -320,19 +320,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               icon: const Icon(
                                 Icons.map_rounded,
                                 size: 18,
-                                color: AppColors.peacockTeal,
+                                color: AppColors.saffronPrimary,
                               ),
                               label: const Text(
                                 'View Sacred Map & Ghat Routes',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.peacockTeal,
+                                  color: AppColors.saffronPrimary,
                                 ),
                               ),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.peacockTeal,
+                                foregroundColor: AppColors.saffronPrimary,
                                 side: const BorderSide(
-                                  color: AppColors.peacockTeal,
+                                  color: AppColors.saffronPrimary,
                                 ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(10),
@@ -398,7 +398,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     style: TextStyle(fontWeight: FontWeight.bold),
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.peacockTeal,
+                                    backgroundColor: AppColors.saffronPrimary,
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
@@ -416,8 +416,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     style: TextStyle(fontWeight: FontWeight.bold),
                                   ),
                                   style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppColors.peacockTeal,
-                                    side: const BorderSide(color: AppColors.peacockTeal),
+                                    foregroundColor: AppColors.saffronPrimary,
+                                    side: const BorderSide(color: AppColors.saffronPrimary),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                     ),

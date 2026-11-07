@@ -5,7 +5,6 @@ import 'package:trip_planner_app/features/booking/domain/models/booking_model.da
 import 'package:trip_planner_app/features/booking/domain/models/dispute_model.dart';
 import 'package:trip_planner_app/features/booking/domain/repositories/booking_repository.dart';
 import 'package:trip_planner_app/features/booking/data/repositories/booking_repository_impl.dart';
-import 'package:trip_planner_app/features/booking/presentation/controllers/booking_controller.dart';
 import 'package:trip_planner_app/features/booking/presentation/screens/booking_checkout_screen.dart';
 import 'package:trip_planner_app/features/booking/presentation/screens/my_bookings_screen.dart';
 
