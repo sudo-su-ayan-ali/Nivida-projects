@@ -239,24 +239,61 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                 )
               : state.filteredAttractions.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.search_off_rounded,
-                        size: 56,
-                        color: AppColors.subtleGrey,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        l10n.emptyState,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.subtleGrey,
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.travel_explore_rounded,
+                          size: 56,
+                          color: AppColors.peacockTeal,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        Text(
+                          state.searchQuery.isNotEmpty
+                              ? 'No local records found for "${state.searchQuery}"'
+                              : l10n.emptyState,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkSlate,
+                          ),
+                        ),
+                        if (state.searchQuery.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Tap below to search across all of India using live Google intelligence.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, color: AppColors.subtleGrey),
+                          ),
+                          const SizedBox(height: 18),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.saffronPrimary,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: state.isLiveSearching
+                                ? null
+                                : () => controller.searchPanIndiaLive(state.searchQuery),
+                            icon: state.isLiveSearching
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                  )
+                                : const Icon(Icons.travel_explore_rounded, size: 20),
+                            label: Text(
+                              state.isLiveSearching ? 'Searching India...' : 'Search Across India with Google',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 )
               : RefreshIndicator(
@@ -270,8 +307,23 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                     itemCount: state.filteredAttractions.length,
                     itemBuilder: (context, index) {
                       final attraction = state.filteredAttractions[index];
+                      final isBookmarked = state.bookmarkedIds.contains(attraction.id);
                       return AttractionCard(
                         attraction: attraction,
+                        isBookmarked: isBookmarked,
+                        onBookmarkToggle: () {
+                          controller.toggleBookmark(attraction.id);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                isBookmarked
+                                    ? 'Removed from your Yatra Plan'
+                                    : 'Saved to your Yatra Plan! Access in planner.',
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
                         onTap: () {
                           context.push('/attraction/${attraction.id}');
                         },
@@ -283,29 +335,36 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       ],
     );
 
-    if (!widget.showAppBar) {
-      return content;
-    }
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          l10n.exploreTab,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.map_outlined),
-            tooltip: 'View Pilgrimage Map',
-            onPressed: () => context.push('/map'),
-          ),
-          const Padding(
-            padding: EdgeInsets.only(right: 16.0),
-            child: LanguageSelector(),
-          ),
-        ],
+    final scaffold = Scaffold(
+      appBar: widget.showAppBar
+          ? AppBar(
+              title: Text(
+                l10n.exploreTab,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.map_outlined),
+                  tooltip: 'View Pilgrimage Map',
+                  onPressed: () => context.push('/map'),
+                ),
+                const Padding(
+                  padding: EdgeInsets.only(right: 16.0),
+                  child: LanguageSelector(),
+                ),
+              ],
+            )
+          : null,
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: AppColors.saffronPrimary,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.map_rounded),
+        label: const Text('Explore on Map', style: TextStyle(fontWeight: FontWeight.bold)),
+        onPressed: () => context.push('/map'),
       ),
       body: content,
     );
+
+    return scaffold;
   }
 }

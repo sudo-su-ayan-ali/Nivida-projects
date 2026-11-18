@@ -78,17 +78,18 @@ void main() {
 
   group('DiscoveryRepository Tests', () {
     test(
-      'Fallback repo returns 2 pilot destinations and 9 master attractions',
+      'Fallback repo returns pan-India destinations and master attractions',
       () async {
         final repo = DiscoveryRepositoryImpl();
 
         final destinations = await repo.getDestinations();
-        expect(destinations.length, 2);
+        expect(destinations.length, greaterThanOrEqualTo(10));
         expect(destinations.any((d) => d.nameEn == 'Mount Abu'), isTrue);
         expect(destinations.any((d) => d.nameEn == 'Ambaji'), isTrue);
+        expect(destinations.any((d) => d.nameEn == 'Varanasi'), isTrue);
 
         final allAttractions = await repo.getAttractions();
-        expect(allAttractions.length, 9);
+        expect(allAttractions.length, greaterThanOrEqualTo(15));
 
         // Mount Abu attractions (5)
         final mountAbuAttractions = await repo.getAttractions(
@@ -155,8 +156,8 @@ void main() {
 
       var state = container.read(discoveryControllerProvider);
       expect(state.isLoading, isFalse);
-      expect(state.attractions.length, 9);
-      expect(state.filteredAttractions.length, 9);
+      expect(state.attractions.length, greaterThanOrEqualTo(15));
+      expect(state.filteredAttractions.length, greaterThanOrEqualTo(15));
 
       // Filter by Ambaji destination
       final ambajiId = state.destinations

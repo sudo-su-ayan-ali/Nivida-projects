@@ -7,8 +7,16 @@ import '../../domain/models/attraction_model.dart';
 class AttractionCard extends StatelessWidget {
   final AttractionModel attraction;
   final VoidCallback? onTap;
+  final VoidCallback? onBookmarkToggle;
+  final bool isBookmarked;
 
-  const AttractionCard({super.key, required this.attraction, this.onTap});
+  const AttractionCard({
+    super.key,
+    required this.attraction,
+    this.onTap,
+    this.onBookmarkToggle,
+    this.isBookmarked = false,
+  });
 
   IconData _categoryIcon(String category) {
     switch (category.toLowerCase()) {
@@ -145,41 +153,68 @@ class AttractionCard extends StatelessWidget {
                   ),
                 ),
 
-                // Distance badge if calculated (Top-right)
-                if (attraction.distanceKm != null)
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withAlpha(160),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.near_me_rounded,
-                            color: Colors.white,
-                            size: 12,
+                // Bookmark Wishlist button & Distance badge (Top-right)
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (attraction.distanceKm != null) ...[
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${attraction.distanceKm} km',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(160),
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.near_me_rounded,
+                                color: Colors.white,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${attraction.distanceKm} km',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      InkWell(
+                        onTap: onBookmarkToggle,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(160),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            isBookmarked
+                                ? Icons.bookmark_rounded
+                                : Icons.bookmark_border_rounded,
+                            color: isBookmarked
+                                ? AppColors.marigoldSecondary
+                                : Colors.white,
+                            size: 18,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
+                ),
 
                 // Bottom title overlay
                 Positioned(
@@ -231,6 +266,71 @@ class AttractionCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
+                      // Best season & crowd indicator
+                      if (attraction.bestSeason != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.green.withAlpha(20),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.green.withAlpha(50)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.calendar_today_rounded,
+                                size: 12,
+                                color: Colors.green,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                attraction.bestSeason!,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.green,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
+                      if (attraction.isLiveGoogleResult)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.withAlpha(20),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: Colors.blue.withAlpha(50)),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.travel_explore_rounded,
+                                size: 12,
+                                color: Colors.blue,
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Google Verified Discovery',
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.blue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+
                       // Steps indicator
                       Container(
                         padding: const EdgeInsets.symmetric(

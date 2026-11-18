@@ -14,7 +14,9 @@ class DiscoveryState {
   final String? selectedCategory;
   final String searchQuery;
   final bool isLoading;
+  final bool isLiveSearching;
   final String? errorMessage;
+  final Set<String> bookmarkedIds;
 
   const DiscoveryState({
     this.destinations = const [],
@@ -23,7 +25,9 @@ class DiscoveryState {
     this.selectedCategory,
     this.searchQuery = '',
     this.isLoading = false,
+    this.isLiveSearching = false,
     this.errorMessage,
+    this.bookmarkedIds = const {},
   });
 
   List<AttractionModel> get filteredAttractions {
@@ -76,7 +80,9 @@ class DiscoveryState {
     String? Function()? selectedCategory,
     String? searchQuery,
     bool? isLoading,
+    bool? isLiveSearching,
     String? Function()? errorMessage,
+    Set<String>? bookmarkedIds,
   }) {
     return DiscoveryState(
       destinations: destinations ?? this.destinations,
@@ -89,7 +95,9 @@ class DiscoveryState {
           : this.selectedCategory,
       searchQuery: searchQuery ?? this.searchQuery,
       isLoading: isLoading ?? this.isLoading,
+      isLiveSearching: isLiveSearching ?? this.isLiveSearching,
       errorMessage: errorMessage != null ? errorMessage() : this.errorMessage,
+      bookmarkedIds: bookmarkedIds ?? this.bookmarkedIds,
     );
   }
 }
@@ -140,6 +148,37 @@ class DiscoveryController extends Notifier<DiscoveryState> {
 
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
+  }
+
+  void toggleBookmark(String attractionId) {
+    final current = Set<String>.from(state.bookmarkedIds);
+    if (current.contains(attractionId)) {
+      current.remove(attractionId);
+    } else {
+      current.add(attractionId);
+    }
+    state = state.copyWith(bookmarkedIds: current);
+  }
+
+  Future<void> searchPanIndiaLive(String query) async {
+    if (query.trim().isEmpty) return;
+    state = state.copyWith(isLiveSearching: true);
+    try {
+      final liveResults = await _repository.searchPanIndiaLive(query);
+      if (liveResults.isNotEmpty) {
+        // Prepend live results into attractions list without duplicates
+        final existingIds = state.attractions.map((a) => a.id).toSet();
+        final newItems = liveResults.where((a) => !existingIds.contains(a.id)).toList();
+        state = state.copyWith(
+          attractions: [...newItems, ...state.attractions],
+          isLiveSearching: false,
+        );
+      } else {
+        state = state.copyWith(isLiveSearching: false);
+      }
+    } catch (_) {
+      state = state.copyWith(isLiveSearching: false);
+    }
   }
 
   Future<void> refresh() async {

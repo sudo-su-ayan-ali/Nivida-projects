@@ -30,6 +30,10 @@ class AttractionModel {
   final String? descriptionGu;
   final double entryFeeInr;
   final double? distanceKm;
+  final String? bestSeason; // e.g. "Nov-Feb (Ideal)", "Peak Rush", "Year-round"
+  final String? crowdStatus; // e.g. "moderate", "high", "low"
+  final bool isBookmarked; // for Wishlist / Add to Plan
+  final bool isLiveGoogleResult; // fetched on-the-fly via Google intelligence
 
   const AttractionModel({
     required this.id,
@@ -58,6 +62,10 @@ class AttractionModel {
     this.descriptionGu,
     this.entryFeeInr = 0.0,
     this.distanceKm,
+    this.bestSeason,
+    this.crowdStatus,
+    this.isBookmarked = false,
+    this.isLiveGoogleResult = false,
   });
 
   factory AttractionModel.fromJson(Map<String, dynamic> json) {
@@ -99,6 +107,10 @@ class AttractionModel {
       descriptionGu: json['description_gu'] as String?,
       entryFeeInr: (json['entry_fee_inr'] as num?)?.toDouble() ?? 0.0,
       distanceKm: (json['distance_km'] as num?)?.toDouble(),
+      bestSeason: json['best_season'] as String?,
+      crowdStatus: json['crowd_status'] as String?,
+      isBookmarked: (json['is_bookmarked'] as bool?) ?? false,
+      isLiveGoogleResult: (json['is_live_google_result'] as bool?) ?? false,
     );
   }
 
@@ -130,6 +142,10 @@ class AttractionModel {
       'description_gu': descriptionGu,
       'entry_fee_inr': entryFeeInr,
       if (distanceKm != null) 'distance_km': distanceKm,
+      if (bestSeason != null) 'best_season': bestSeason,
+      if (crowdStatus != null) 'crowd_status': crowdStatus,
+      'is_bookmarked': isBookmarked,
+      'is_live_google_result': isLiveGoogleResult,
     };
   }
 
@@ -204,6 +220,10 @@ class AttractionModel {
     String? descriptionGu,
     double? entryFeeInr,
     double? distanceKm,
+    String? bestSeason,
+    String? crowdStatus,
+    bool? isBookmarked,
+    bool? isLiveGoogleResult,
   }) {
     return AttractionModel(
       id: id ?? this.id,
@@ -232,6 +252,10 @@ class AttractionModel {
       descriptionGu: descriptionGu ?? this.descriptionGu,
       entryFeeInr: entryFeeInr ?? this.entryFeeInr,
       distanceKm: distanceKm ?? this.distanceKm,
+      bestSeason: bestSeason ?? this.bestSeason,
+      crowdStatus: crowdStatus ?? this.crowdStatus,
+      isBookmarked: isBookmarked ?? this.isBookmarked,
+      isLiveGoogleResult: isLiveGoogleResult ?? this.isLiveGoogleResult,
     );
   }
 }

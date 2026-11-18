@@ -22,4 +22,8 @@ abstract class DiscoveryRepository {
 
   /// Fetches single attraction by unique identifier.
   Future<AttractionModel?> getAttractionById(String id);
+
+  /// Performs live Google / Gemini intelligence search across all of India
+  /// for destinations and attractions not found in the local catalog.
+  Future<List<AttractionModel>> searchPanIndiaLive(String query);
 }

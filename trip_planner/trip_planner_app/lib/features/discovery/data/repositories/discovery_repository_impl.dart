@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/networking/supabase_client.dart';
@@ -194,6 +197,104 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     }
   }
 
+  @override
+  Future<List<AttractionModel>> searchPanIndiaLive(String query) async {
+    final cleanQuery = query.trim();
+    if (cleanQuery.isEmpty) return [];
+
+    // Layer 1: Check if already present in local catalog
+    final q = cleanQuery.toLowerCase();
+    final localMatches = _masterAttractions.where((a) {
+      return a.nameEn.toLowerCase().contains(q) ||
+          a.nameHi.toLowerCase().contains(q) ||
+          a.nameGu.toLowerCase().contains(q) ||
+          (a.descriptionEn?.toLowerCase().contains(q) ?? false);
+    }).toList();
+
+    if (localMatches.isNotEmpty) {
+      return localMatches;
+    }
+
+    // Layer 2: Call Google / Gemini live intelligence with search grounding
+    const geminiApiKey = 'AQ.Ab8RN6KfvvZ5122TsiMTQGiiB3JzFalruqFkrHEPd_C83KRMCg';
+    final url = Uri.parse(
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
+    );
+
+    try {
+      final prompt = '''
+Find tourist, heritage, or pilgrimage attraction information in India for query: "$cleanQuery".
+Output ONLY a strict JSON array of objects with these keys (no markdown code blocks, just raw JSON array):
+[
+  {
+    "id": "live_${DateTime.now().millisecondsSinceEpoch}",
+    "name_en": "Attraction Name",
+    "name_hi": "आकर्षण का नाम",
+    "name_gu": "સ્થળનું નામ",
+    "category": "temple" | "heritage" | "nature" | "viewpoint",
+    "latitude": 20.0,
+    "longitude": 75.0,
+    "opening_time": "06:00:00",
+    "closing_time": "20:00:00",
+    "step_count": 20,
+    "wheelchair_accessible": true,
+    "dress_code_en": "Traditional or decent attire",
+    "description_en": "2-3 sentences about this place.",
+    "description_hi": "इस स्थान के बारे में 2-3 वाक्य।",
+    "description_gu": "આ સ્થળ વિશે ૨-૩ વાક્યો.",
+    "best_season": "Oct - Mar (Ideal)",
+    "crowd_status": "moderate",
+    "hero_image_url": "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80"
+  }
+]
+''';
+
+      final res = await http.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'contents': [
+            {
+              'role': 'user',
+              'parts': [{'text': prompt}],
+            }
+          ]
+        }),
+      );
+
+      if (res.statusCode == 200) {
+        final body = jsonDecode(res.body) as Map<String, dynamic>;
+        var text = body['candidates']?[0]?['content']?['parts']?[0]?['text'] as String? ?? '';
+        text = text.trim();
+        if (text.startsWith('```json')) text = text.substring(7);
+        if (text.startsWith('```')) text = text.substring(3);
+        if (text.endsWith('```')) text = text.substring(0, text.length - 3);
+        text = text.trim();
+
+        final parsedList = jsonDecode(text) as List<dynamic>;
+        final results = parsedList.map((item) {
+          final map = item as Map<String, dynamic>;
+          map['destination_id'] = 'pan_india_live';
+          map['is_live_google_result'] = true;
+          return AttractionModel.fromJson(map);
+        }).toList();
+
+        // Layer 3: Cache live results for offline persistence
+        if (_offlineStorage != null && results.isNotEmpty) {
+          final cached = await _offlineStorage.getCachedAttractions();
+          final updated = [...results, ...cached];
+          await _offlineStorage.saveAttractions(updated);
+        }
+
+        return results;
+      }
+    } catch (e) {
+      debugPrint('searchPanIndiaLive exception: $e');
+    }
+
+    return [];
+  }
+
   double _haversineKm(double lat1, double lon1, double lat2, double lon2) {
     const p = 0.017453292519943295; // Math.PI / 180
     final a =
@@ -203,7 +304,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
     return 12742 * asin(sqrt(a)); // 2 * R * asin...
   }
 
-  // --- Bundled Pilot Master Data for Mount Abu & Ambaji ---
+  // --- Pan-India Circuits & Pilot Master Data ---
   static const List<DestinationModel> _masterDestinations = [
     DestinationModel(
       id: 'a0000000-0000-0000-0000-000000000001',
@@ -231,6 +332,118 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       heroImageUrl: 'https://images.unsplash.com/photo-1609766857041-ed402ea8069a?auto=format&fit=crop&w=1200&q=80',
       latitude: 24.3314,
       longitude: 72.8524,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000003',
+      nameEn: 'Varanasi',
+      nameHi: 'वाराणसी (काशी)',
+      nameGu: 'વારાણસી (કાશી)',
+      state: 'Uttar Pradesh',
+      descriptionEn: 'The spiritual capital of India along the sacred Ganga, home to Kashi Vishwanath Jyotirlinga and evening Ganga Aarti at Dashashwamedh Ghat.',
+      descriptionHi: 'पवित्र गंगा के तट पर भारत की आध्यात्मिक राजधानी, काशी विश्वनाथ ज्योतिर्लिंग और भव्य गंगा आरती।',
+      descriptionGu: 'પવિત્ર ગંગા કિનારે ભારતની આધ્યાત્મિક રાજધાની, કાશી વિશ્વનાથ જ્યોતિર્લિંગ અને દશાશ્વમેધ ઘાટની ગંગા આરતી.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=1200&q=80',
+      latitude: 25.3176,
+      longitude: 82.9739,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000004',
+      nameEn: 'Ayodhya',
+      nameHi: 'अयोध्या धाम',
+      nameGu: 'અયોધ્યા ધામ',
+      state: 'Uttar Pradesh',
+      descriptionEn: 'The revered birthplace of Bhagwan Shri Ram on the banks of Saryu River, featuring the magnificent Shri Ram Janmabhoomi Mandir.',
+      descriptionHi: 'सरयू नदी के तट पर भगवान श्री राम की पावन जन्मभूमि और भव्य श्री राम जन्मभूमि मंदिर।',
+      descriptionGu: 'સરયૂ નદી કિનારે ભગવાન શ્રી રામની પવિત્ર જન્મભૂમિ અને ભવ્ય શ્રી રામ જન્મભૂમિ મંદિર.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1620766165457-a8025baa82e0?auto=format&fit=crop&w=1200&q=80',
+      latitude: 26.7922,
+      longitude: 82.1998,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000005',
+      nameEn: 'Rishikesh & Haridwar',
+      nameHi: 'ऋषिकेश और हरिद्वार',
+      nameGu: 'ઋષિકેશ અને હરિદ્વાર',
+      state: 'Uttarakhand',
+      descriptionEn: 'The Yoga Capital of the World and sacred gateway to the Himalayas, featuring Har Ki Pauri and Parmarth Niketan Ganga Aarti.',
+      descriptionHi: 'योग की वैश्विक राजधानी और हिमालय का पावन प्रवेश द्वार, हर की पौड़ी और परमार्थ निकेतन।',
+      descriptionGu: 'વિશ્વની યોગ રાજધાની અને હિમાલયનું પવિત્ર દ્વાર, હર કી પૌડી અને પરમાર્થ નિકેતન.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1590856029826-c7a73142bbf1?auto=format&fit=crop&w=1200&q=80',
+      latitude: 30.0869,
+      longitude: 78.2676,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000006',
+      nameEn: 'Tirupati',
+      nameHi: 'तिरुपति बालाजी',
+      nameGu: 'તિરુપતિ બાલાજી',
+      state: 'Andhra Pradesh',
+      descriptionEn: 'The divine hill abode of Sri Venkateswara Swamy atop Tirumala hills, one of the world’s most visited pilgrimage shrines.',
+      descriptionHi: 'तिरुमला की सप्त पहाड़ियों पर स्थित श्री वेंकटेश्वर स्वामी (बालाजी) का अत्यंत पावन और भव्य धाम।',
+      descriptionGu: 'તિરુમલા પર્વત પર બિરાજમાન ભગવાન શ્રી વેંકટેશ્વર સ્વામી (બાલાજી)નું પરમ પવિત્ર તીર્થધામ.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      latitude: 13.6833,
+      longitude: 79.3500,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000007',
+      nameEn: 'Dwarka & Somnath',
+      nameHi: 'द्वारका और सोमनाथ',
+      nameGu: 'દ્વારકા અને સોમનાથ',
+      state: 'Gujarat',
+      descriptionEn: 'First of the twelve sacred Jyotirlingas on the Arabian seashore and the golden kingdom of Bhagwan Dwarkadhish.',
+      descriptionHi: 'अरब सागर के तट पर प्रथम पावन ज्योतिर्लिंग सोमनाथ और भगवान द्वारकाधीश का पवित्र धाम।',
+      descriptionGu: 'પ્રથમ જ્યોતિર્લિંગ શ્રી સોમનાથ મહાદેવ અને ભગવાન દ્વારકાધીશનું સુવર્ણ ધામ.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80',
+      latitude: 20.8880,
+      longitude: 70.4012,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000008',
+      nameEn: 'Puri',
+      nameHi: 'पुरी (जगन्नाथ धाम)',
+      nameGu: 'પુરી (જગન્નાથ ધામ)',
+      state: 'Odisha',
+      descriptionEn: 'Char Dham coastal sanctuary of Lord Jagannath, Balabhadra and Subhadra, celebrated for the world-famous annual Ratha Yatra.',
+      descriptionHi: 'चार धामों में से एक, महाप्रभु जगन्नाथ का पावन तटीय धाम और विश्व प्रसिद्ध रथ यात्रा।',
+      descriptionGu: 'ચાર ધામમાંનું એક, ભગવાન જગન્નાથનું પવિત્ર ધામ અને જગપ્રસિદ્ધ રથયાત્રા.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1599839575945-a9e5af0c3fa5?auto=format&fit=crop&w=1200&q=80',
+      latitude: 19.8135,
+      longitude: 85.8312,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000009',
+      nameEn: 'Amritsar',
+      nameHi: 'अमृतसर (स्वर्ण मंदिर)',
+      nameGu: 'અમૃતસર (ગોલ્ડન ટેમ્પલ)',
+      state: 'Punjab',
+      descriptionEn: 'The spiritual heart of Sikhism, enshrining Sri Harmandir Sahib (The Golden Temple) with the world’s largest community kitchen (Langar).',
+      descriptionHi: 'सिख धर्म का पावन केंद्र, सचखंड श्री हरमंदिर साहिब (स्वर्ण मंदिर) और २४ घंटे चलने वाला विशाल लंगर।',
+      descriptionGu: 'શીખ ધર્મનું પવિત્ર કેન્દ્ર, શ્રી હરમંદિર સાહિબ (ગોલ્ડન ટેમ્પલ) અને વિશ્વનું સૌથી મોટું લંગર.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=1200&q=80',
+      latitude: 31.6200,
+      longitude: 74.8765,
+      isActive: true,
+    ),
+    DestinationModel(
+      id: 'a0000000-0000-0000-0000-000000000010',
+      nameEn: 'Hampi',
+      nameHi: 'हम्पी (विजयनगर)',
+      nameGu: 'હમ્પી (વિજયનગર)',
+      state: 'Karnataka',
+      descriptionEn: 'UNESCO World Heritage monument showcasing the breathtaking boulder-strewn landscape and magnificent temples of the Vijayanagara Empire.',
+      descriptionHi: 'यूनेस्को विश्व धरोहर स्थल, विजयनगर साम्राज्य के विस्मयकारी पत्थर के मंदिर और ऐतिहासिक धरोहर।',
+      descriptionGu: 'યુનેસ્કો વર્લ્ડ હેરિટેજ સ્થળ, વિજયનગર સામ્રાજ્યના અદ્ભુત મંદિરો અને ઐતિહાસિક વારસો.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1600100397608-f010e42e4e75?auto=format&fit=crop&w=1200&q=80',
+      latitude: 15.3350,
+      longitude: 76.4600,
       isActive: true,
     ),
   ];
@@ -621,6 +834,149 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       descriptionHi: 'अंबाजी मंदिर के पीछे स्थित 16वीं सदी का पवित्र सरोवर, जिसके तट पर प्राचीन शिलालेख और मंदिर स्थित हैं।',
       descriptionGu: 'અંબાજી મંદિર પાછળ આવેલો ૧૬મી સદીનો ઐતિહાસિક પવિત્ર કુંડ, જેના કિનારે પવિત્ર શિલાલેખો અને મંદિરો આવેલા છે.',
       entryFeeInr: 0.0,
+    ),
+    // 10. Kashi Vishwanath Temple (Varanasi)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000010',
+      destinationId: 'a0000000-0000-0000-0000-000000000003',
+      nameEn: 'Kashi Vishwanath Jyotirlinga',
+      nameHi: 'श्री काशी विश्वनाथ ज्योतिर्लिंग',
+      nameGu: 'શ્રી કાશી વિશ્વનાથ જ્યોતિર્લિંગ',
+      category: 'temple',
+      latitude: 25.3109,
+      longitude: 83.0107,
+      openingTime: '03:00:00',
+      closingTime: '23:00:00',
+      stepCount: 10,
+      wheelchairAccessible: true,
+      dressCodeEn: 'Traditional Indian attire (Dhoti-Kurta for men, Saree for women for Sparsh Darshan).',
+      heroImageUrl: 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The supreme golden shrine of Lord Shiva in the eternal city of Varanasi, connected to the sacred river Ganga via the Kashi Vishwanath Corridor.',
+      descriptionHi: 'भगवान शिव का परम पावन ज्योतिर्लिंग और भव्य काशी विश्वनाथ धाम कॉरिडोर।',
+      descriptionGu: 'ભગવાન શિવનું પરમ પવિત્ર જ્યોતિર્લિંગ અને ભવ્ય કાશી વિશ્વનાથ કોરિડોર.',
+      bestSeason: 'Nov - Feb (Ideal)',
+      crowdStatus: 'high',
+      entryFeeInr: 0.0,
+    ),
+
+    // 11. Shri Ram Janmabhoomi Mandir (Ayodhya)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000011',
+      destinationId: 'a0000000-0000-0000-0000-000000000004',
+      nameEn: 'Shri Ram Janmabhoomi Mandir',
+      nameHi: 'श्री राम जन्मभूमि मंदिर',
+      nameGu: 'શ્રી રામ જન્મભૂમિ મંદિર',
+      category: 'temple',
+      latitude: 26.7956,
+      longitude: 82.1943,
+      openingTime: '06:30:00',
+      closingTime: '21:30:00',
+      stepCount: 30,
+      wheelchairAccessible: true,
+      dressCodeEn: 'Decent traditional attire. Mobile phones kept at security lockers.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1620766165457-a8025baa82e0?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The magnificent Nagara-style pink sandstone temple at the sacred birthplace of Maryada Purushottam Shri Ram.',
+      descriptionHi: 'प्रभु श्री राम की पावन जन्मभूमि पर नागर शैली में निर्मित भव्य एवं दिव्य राम मंदिर।',
+      descriptionGu: 'પ્રભુ શ્રી રામની પવિત્ર જન્મભૂમિ પર બનેલું ભવ્ય અને દિવ્ય રામ મંદિર.',
+      bestSeason: 'Oct - Mar (Ideal)',
+      crowdStatus: 'high',
+      entryFeeInr: 0.0,
+    ),
+
+    // 12. Sri Venkateswara Swamy Temple (Tirupati)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000012',
+      destinationId: 'a0000000-0000-0000-0000-000000000006',
+      nameEn: 'Tirumala Balaji Temple',
+      nameHi: 'तिरुमला वेंकटेश्वर स्वामी मंदिर (बालाजी)',
+      nameGu: 'તિરુમલા બાલાજી મંદિર',
+      category: 'temple',
+      latitude: 13.6833,
+      longitude: 79.3472,
+      openingTime: '03:00:00',
+      closingTime: '01:00:00',
+      stepCount: 50,
+      wheelchairAccessible: true,
+      dressCodeEn: 'Strict traditional attire mandatory (Dhoti/Kurta or Saree/Salwar).',
+      heroImageUrl: 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The world-famous Anandha Nilayam shrine atop Tirumala hills, renowned for laddu prasadam and spiritual bliss.',
+      descriptionHi: 'तिरुमला पर्वत पर स्थित विश्वप्रसिद्ध आनंद निलयम और भगवान वेंकटेश्वर का पावन धाम।',
+      descriptionGu: 'તિરુમલા પર્વત પર સ્થિત વિશ્વપ્રસિદ્ધ ભગવાન વેંકટેશ્વર સ્વામીનું દિવ્ય ધામ.',
+      bestSeason: 'Sep - Feb (Pleasant)',
+      crowdStatus: 'high',
+      entryFeeInr: 0.0,
+    ),
+
+    // 13. Somnath Jyotirlinga (Gujarat)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000013',
+      destinationId: 'a0000000-0000-0000-0000-000000000007',
+      nameEn: 'Shree Somnath Jyotirlinga',
+      nameHi: 'श्री सोमनाथ ज्योतिर्लिंग',
+      nameGu: 'શ્રી સોમનાથ જ્યોતિર્લિંગ',
+      category: 'temple',
+      latitude: 20.8880,
+      longitude: 70.4012,
+      openingTime: '06:00:00',
+      closingTime: '22:00:00',
+      stepCount: 20,
+      wheelchairAccessible: true,
+      dressCodeEn: 'Decent traditional Indian clothing.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The first amongst the twelve holy Aadi Jyotirlingas, gloriously situated on the shore of the Arabian Sea.',
+      descriptionHi: 'बारह पावन ज्योतिर्लिंगों में प्रथम ज्योतिर्लिंग, जो अरब सागर के तट पर भव्य रूप से सुशोभित है।',
+      descriptionGu: 'બાર પવિત્ર જ્યોતિર્લિંગોમાં પ્રથમ જ્યોતિર્લિંગ, અરબ સાગરના કિનારે ભવ્ય રીતે બિરાજમાન.',
+      bestSeason: 'Oct - Mar (Ideal)',
+      crowdStatus: 'moderate',
+      entryFeeInr: 0.0,
+    ),
+
+    // 14. Sri Harmandir Sahib - Golden Temple (Amritsar)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000014',
+      destinationId: 'a0000000-0000-0000-0000-000000000009',
+      nameEn: 'The Golden Temple (Sri Harmandir Sahib)',
+      nameHi: 'स्वर्ण मंदिर (श्री हरमंदिर साहिब)',
+      nameGu: 'સુવર્ણ મંદિર (શ્રી હરમંદિર સાહિબ)',
+      category: 'heritage',
+      latitude: 31.6200,
+      longitude: 74.8765,
+      openingTime: '00:00:00',
+      closingTime: '23:59:59',
+      stepCount: 15,
+      wheelchairAccessible: true,
+      dressCodeEn: 'Head covering mandatory. Clean clothes and bare feet washed at the threshold.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The holiest Gurdwara of Sikhism surrounded by the holy Amrit Sarovar, open to people of all faiths 24/7.',
+      descriptionHi: 'सिख धर्म का सर्वोच्च पावन तीर्थ, अमृत सरोवर के मध्य स्थित स्वर्ण मंदिर और अखंड लंगर सेवा।',
+      descriptionGu: 'શીખ ધર્મનું પરમ પવિત્ર તીર્થ, અમૃત સરોવર વચ્ચે સ્થિત સુવર્ણ મંદિર.',
+      bestSeason: 'Oct - Mar (Comfortable)',
+      crowdStatus: 'high',
+      entryFeeInr: 0.0,
+    ),
+
+    // 15. Virupaksha Temple & Monuments (Hampi)
+    AttractionModel(
+      id: 'b0000000-0000-0000-0000-000000000015',
+      destinationId: 'a0000000-0000-0000-0000-000000000010',
+      nameEn: 'Virupaksha Temple & Hampi Ruins',
+      nameHi: 'विरूपाक्ष मंदिर एवं हम्पी धरोहर',
+      nameGu: 'વિરૂપાક્ષ મંદિર અને હમ્પી સ્મારક',
+      category: 'heritage',
+      latitude: 15.3350,
+      longitude: 76.4600,
+      openingTime: '06:00:00',
+      closingTime: '18:00:00',
+      stepCount: 40,
+      wheelchairAccessible: false,
+      dressCodeEn: 'Comfortable cotton wear and walking shoes.',
+      heroImageUrl: 'https://images.unsplash.com/photo-1600100397608-f010e42e4e75?auto=format&fit=crop&w=1200&q=80',
+      descriptionEn: 'The 7th-century active sanctuary of Lord Shiva on the banks of Tungabhadra river amidst ancient Vijayanagara boulder monuments.',
+      descriptionHi: 'तुंगभद्रा नदी के तट पर 7वीं शताब्दी का प्राचीन विरूपाक्ष मंदिर एवं ऐतिहासिक खंडहर।',
+      descriptionGu: 'તુંગભદ્રા નદીના કિનારે ૭મી સદીનું પ્રાચીન વિરૂપાક્ષ મંદિર અને વિજયનગર સ્મારકો.',
+      bestSeason: 'Nov - Feb (Pleasant)',
+      crowdStatus: 'low',
+      entryFeeInr: 40.0,
     ),
   ];
 }

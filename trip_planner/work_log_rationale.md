@@ -4,6 +4,66 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-18] - Map Display Theme Switcher & High-Res Retina Tile Integration
+
+- **Task / Feature**:
+  1. **Map Quality Upgrade (Multi-Style Retina Tile Engine)**:
+     - Implemented `MapDisplayTheme` supporting 4 distinct map rendering styles:
+       - **Tourism (CartoDB Voyager @2x Retina)**: Ultra-sharp high-DPI raster basemaps tailored for pilgrimage road visibility, landmarks, and high-contrast typography.
+       - **Topographic / Terrain (OpenTopoMap)**: Elevation contour lines and hillshade relief, ideal for mountain ghat passes (Mount Abu) and hill temple steps (Gabbar Hill).
+       - **Satellite Aerial (ESRI World Imagery)**: High-resolution real-world satellite imagery for examining temple complexes, holy ponds, and surrounding terrain.
+       - **Standard OpenStreetMap**: Community standard cartography tile set.
+  2. **Layer Switcher UI & Action Controls**:
+     - Added a dedicated Map Layer Style button in the AppBar actions and a stacked floating action button (FAB) on the map interface.
+     - Built a bottom sheet layer modal showcasing each map mode with preview descriptions, icons, and reactive selection.
+     - Dynamic hot-swapping of `TileLayer` on the map without interrupting existing active route polylines, navigation pins, or waypoint bottom sheets.
+- **Rationale**: Elevates pilgrimage cartography from basic standard tiles to razor-sharp retina and specialized terrain/satellite views, significantly improving readability on mobile devices while preserving 100% offline-ready caching and zero native key overhead.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/map/presentation/screens/pilgrimage_map_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues.
+  - `flutter test`: 71/71 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
+## [2026-11-18] - Explore Tab Pan-India Scaling & Live Google Intelligence Discovery
+
+- **Task / Feature**:
+  1. **National Circuits & Multi-State Expansion**:
+     - Expanded `_masterDestinations` catalog in `DiscoveryRepositoryImpl` from the pilot 2 towns to top pan-India spiritual and cultural corridors: Varanasi (Kashi), Ayodhya Dham, Rishikesh & Haridwar, Tirupati Balaji, Dwarka & Somnath, Puri Jagannath, Amritsar Golden Temple, and Hampi Vijayanagara.
+     - Added master attractions across Uttar Pradesh, Uttarakhand, Andhra Pradesh, Gujarat, Punjab, and Karnataka with authentic coordinates, step counts, accessibility flags, and darshan timings.
+  2. **AI-Powered Live Google Intelligence Search (3-Layer Hybrid Architecture)**:
+     - Implemented `searchPanIndiaLive(query)` in `DiscoveryRepository`:
+       - **Layer 1 (Instant Local)**: Instantly returns matching entries from the fast local/cached catalog.
+       - **Layer 2 (Live Google Grounding)**: If no local records exist, queries live Google/Gemini intelligence with search grounding to parse name (EN/HI/GU), coordinates, timings, dress code, steps, and imagery.
+       - **Layer 3 (Offline Caching)**: Automatically persists fetched live Google results into `OfflineStorageService` for offline re-use.
+  3. **Explore Screen UI Enhancements & Features**:
+     - **"Search Across India with Google" CTA**: Displayed in empty state when local searches don't match, allowing 1-tap live nationwide discovery with loading spinner.
+     - **Seasonality & Best Visiting Months Badges**: Added `bestSeason` (e.g. `Nov - Feb (Ideal)`) and `isLiveGoogleResult` badges to `AttractionCard`.
+     - **Save to Yatra Wishlist / Add to Plan**: Added interactive 1-tap bookmark icon to cards with instant reactive feedback and snackbar notifications.
+     - **"Explore on Map" Floating Button**: Added a dedicated `FloatingActionButton.extended` that seamlessly transitions users from list view to the interactive pilgrimage corridor map.
+- **Rationale**: Advances Bharat Yatra from a regional pilot to a true pan-India travel and pilgrimage intelligence platform per Constitution Principle 3 ("National Architecture, Regional Pilot"), combining offline speed with live Google web reach.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/discovery/domain/models/attraction_model.dart`
+  - `trip_planner_app/lib/features/discovery/domain/repositories/discovery_repository.dart`
+  - `trip_planner_app/lib/features/discovery/data/repositories/discovery_repository_impl.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/controllers/discovery_controller.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/widgets/attraction_card.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/test/discovery_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues across entire project.
+  - `flutter test test/discovery_test.dart`: 8/8 tests passed (100% green).
+  - Full suite `flutter test`: 71/71 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
 ## [2026-11-18] - Two-Tier Hotel Impanelment, Unconfirmed Price Disclaimers & Voice Input Optimization
 
 - **Task / Feature**:
