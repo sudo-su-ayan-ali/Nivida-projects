@@ -14,11 +14,19 @@ import '../../domain/models/circuit_route.dart';
 class PilgrimageMapScreen extends ConsumerStatefulWidget {
   final String? initialCircuit;
   final String? selectedAttractionId;
+  final double? targetLat;
+  final double? targetLng;
+  final String? targetTitle;
+  final String? targetCategory;
 
   const PilgrimageMapScreen({
     super.key,
     this.initialCircuit,
     this.selectedAttractionId,
+    this.targetLat,
+    this.targetLng,
+    this.targetTitle,
+    this.targetCategory,
   });
 
   @override
@@ -30,12 +38,26 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
   late final MapController _mapController;
   late String _selectedCircuit;
   RouteWaypoint? _selectedWaypoint;
+  bool _hasCenteredOnTarget = false;
 
   @override
   void initState() {
     super.initState();
     _mapController = MapController();
     _selectedCircuit = widget.initialCircuit ?? 'all';
+    
+    if (widget.targetLat != null && widget.targetLng != null) {
+      final title = widget.targetTitle ?? 'Destination Target';
+      _selectedWaypoint = RouteWaypoint(
+        id: 'target_${DateTime.now().millisecondsSinceEpoch}',
+        nameEn: title,
+        nameHi: title,
+        nameGu: title,
+        point: LatLng(widget.targetLat!, widget.targetLng!),
+        category: widget.targetCategory ?? 'place',
+        darshanSummary: 'Navigated via Yatra Mitra in-app map target.',
+      );
+    }
   }
 
   @override
@@ -77,12 +99,20 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
-              initialCenter: widget.initialCircuit == 'ambaji'
-                  ? const LatLng(24.3330, 72.8525)
-                  : const LatLng(24.5926, 72.7156),
-              initialZoom: 11.5,
+              initialCenter: widget.targetLat != null && widget.targetLng != null
+                  ? LatLng(widget.targetLat!, widget.targetLng!)
+                  : widget.initialCircuit == 'ambaji'
+                      ? const LatLng(24.3330, 72.8525)
+                      : const LatLng(24.5926, 72.7156),
+              initialZoom: widget.targetLat != null ? 14.5 : 11.5,
               minZoom: 8.0,
               maxZoom: 18.0,
+              onMapReady: () {
+                if (!_hasCenteredOnTarget && widget.targetLat != null && widget.targetLng != null) {
+                  _hasCenteredOnTarget = true;
+                  _moveToLocation(LatLng(widget.targetLat!, widget.targetLng!), 14.5);
+                }
+              },
               onTap: (tapPosition, point) {
                 if (_selectedWaypoint != null) {
                   setState(() => _selectedWaypoint = null);
@@ -112,52 +142,84 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
 
               // Waypoint Markers
               MarkerLayer(
-                markers: waypoints.map((w) {
-                  final isSelected = _selectedWaypoint?.id == w.id;
-                  return Marker(
-                    point: w.point,
-                    width: isSelected ? 48 : 40,
-                    height: isSelected ? 48 : 40,
-                    child: GestureDetector(
-                      onTap: () {
-                        setState(() => _selectedWaypoint = w);
-                      },
-                      child: Semantics(
-                        label: '${w.nameEn}, ${w.category}. Tap for pilgrimage details.',
-                        button: true,
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.saffronPrimary
-                                : Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(
+                markers: [
+                  ...waypoints.map((w) {
+                    final isSelected = _selectedWaypoint?.id == w.id;
+                    return Marker(
+                      point: w.point,
+                      width: isSelected ? 48 : 40,
+                      height: isSelected ? 48 : 40,
+                      child: GestureDetector(
+                        onTap: () {
+                          setState(() => _selectedWaypoint = w);
+                        },
+                        child: Semantics(
+                          label: '${w.nameEn}, ${w.category}. Tap for pilgrimage details.',
+                          button: true,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? AppColors.saffronPrimary
+                                  : Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppColors.saffronPrimary,
+                                width: 2.5,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.25),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Icon(
+                              _getIconForCategory(w.category),
                               color: isSelected
                                   ? Colors.white
                                   : AppColors.saffronPrimary,
-                              width: 2.5,
+                              size: isSelected ? 24 : 20,
                             ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  if (widget.targetLat != null && widget.targetLng != null && _selectedWaypoint != null && _selectedWaypoint!.id.startsWith('target_'))
+                    Marker(
+                      point: LatLng(widget.targetLat!, widget.targetLng!),
+                      width: 52,
+                      height: 52,
+                      child: GestureDetector(
+                        onTap: () {
+                          // Keep selected
+                        },
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: AppColors.saffronPrimary,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 3),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 6,
-                                offset: const Offset(0, 3),
+                                color: AppColors.saffronPrimary.withValues(alpha: 0.5),
+                                blurRadius: 10,
+                                spreadRadius: 2,
                               ),
                             ],
                           ),
                           child: Icon(
-                            _getIconForCategory(w.category),
-                            color: isSelected
-                                ? Colors.white
-                                : AppColors.saffronPrimary,
-                            size: isSelected ? 24 : 20,
+                            _getIconForCategory(widget.targetCategory ?? 'place'),
+                            color: Colors.white,
+                            size: 26,
                           ),
                         ),
                       ),
                     ),
-                  );
-                }).toList(),
+                ],
               ),
             ],
           ),
@@ -421,6 +483,11 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
         return Icons.wb_twilight;
       case 'transit':
         return Icons.directions_bus;
+      case 'hotel':
+        return Icons.hotel_rounded;
+      case 'dhaba':
+      case 'restaurant':
+        return Icons.restaurant_rounded;
       default:
         return Icons.place;
     }

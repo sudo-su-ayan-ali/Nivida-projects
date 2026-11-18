@@ -6,7 +6,6 @@ import 'package:trip_planner_app/features/innovations/domain/models/aarti_schedu
 import 'package:trip_planner_app/features/innovations/domain/models/accessibility_profile.dart';
 import 'package:trip_planner_app/features/innovations/domain/repositories/innovations_repository.dart';
 import 'package:trip_planner_app/features/innovations/data/repositories/innovations_repository_impl.dart';
-import 'package:trip_planner_app/features/innovations/presentation/controllers/innovations_controller.dart';
 import 'package:trip_planner_app/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart';
 import 'package:trip_planner_app/features/innovations/presentation/screens/live_aarti_screen.dart';
 import 'package:trip_planner_app/features/innovations/presentation/widgets/emergency_sos_dialog.dart';

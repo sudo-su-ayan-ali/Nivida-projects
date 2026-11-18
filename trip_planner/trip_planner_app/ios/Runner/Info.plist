@@ -51,6 +51,10 @@
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Bharat Yatra needs microphone access for Yatra Mitra voice inquiries and voice-assisted pilgrimage search.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Bharat Yatra uses speech recognition to convert your voice to text for Yatra Mitra guidance.</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
 	<key>UISupportedInterfaceOrientations</key>

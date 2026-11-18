@@ -4,6 +4,124 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-18] - Two-Tier Hotel Impanelment, Unconfirmed Price Disclaimers & Voice Input Optimization
+
+- **Task / Feature**:
+  1. **Two-Tier Partner Architecture (Impaneled vs. Non-Impaneled)**:
+     - Extended `RecommendedPlace` with `PartnerStatus` enum (`impaneledVerified` vs. `nonImpaneledPublic`), `isPriceConfirmed` boolean, and `reviewSource` tracking.
+     - Updated AI Place Cards in `YatraMitraChatScreen`:
+       - **Verified Yatra Partners**: Rendered with green verification badge, confirmed seasonal tariff label `(Confirmed)`, green boundary highlight, verified reviews label `(Verified Yatri)`, and an active **"In-App Enquiry"** button.
+       - **Non-Impaneled Public Listings**: Rendered with `Non-Impaneled • Public Listing` badge, `Est. Web Rate*` label, public web review attribution `(Google / Web)`, and a clear disclaimer: *"Price & ratings sourced from public web data. Actual counter rates may vary by season. Bharat Yatra does not guarantee non-partner pricing."*
+       - Restricts non-impaneled places to **"View on Map"** only, preventing unauthorized off-platform booking expectations.
+  2. **Android & iOS Voice Input Permission Hardening & Continuous Speech Session**:
+     - Configured `android.permission.RECORD_AUDIO`, `BLUETOOTH_CONNECT`, and `<queries>` intent filter for `android.speech.RecognitionService` in `AndroidManifest.xml`.
+     - Added `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription` in iOS `Info.plist`.
+     - Integrated dynamic re-initialization and informative error feedback in `_toggleVoiceInput`.
+     - Configured extended continuous dictation with `listenFor: Duration(seconds: 60)` and extended silence detection (`pauseFor: Duration(seconds: 12)`) so the microphone does not cut off prematurely during pauses in thought or speech.
+  3. **Yatra Mitra System Prompt Boundaries**:
+     - Explicitly instructed the model to separate verified partners from non-impaneled public listings and strictly disallow exposing private direct phone numbers.
+  4. **Dynamic Multi-Line Expanding Prompt Box**:
+     - Upgraded the prompt input `TextField` in `YatraMitraChatScreen` with `minLines: 1`, `maxLines: 5`, and `keyboardType: TextInputType.multiline`.
+     - Styled with dynamic vertical border radiuses (`borderRadius: BorderRadius.circular(20)`), bottom-aligned action buttons (`crossAxisAlignment: CrossAxisAlignment.end`), and comfortable padding so the box stretches gracefully as the user types or dictates multi-line queries.
+- **Rationale**: Complies with core rule "Never Invent Reality", protecting consumer expectations and brand integrity against fluctuating counter rates at non-partner hotels, while incentivizing hoteliers to join the verified network.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/android/app/src/main/AndroidManifest.xml`
+  - `trip_planner_app/ios/Runner/Info.plist`
+  - `trip_planner_app/lib/features/innovations/domain/models/recommended_place.dart`
+  - `trip_planner_app/lib/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart`
+  - `trip_planner_app/lib/features/innovations/data/repositories/innovations_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues across entire project.
+  - `flutter test test/sacred_innovations_test.dart`: 10/10 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
+## [2026-11-18] - Voice Typing, Interactive Map Place Cards & In-App Navigation Targets
+
+- **Task / Feature**:
+  1. **Voice Typing & Speech Recognition**:
+     - Added `speech_to_text` dependency to `trip_planner_app`.
+     - Integrated animated microphone button (`Icons.mic_none_rounded` / `Icons.mic` in red when listening) directly into the message input field of `YatraMitraChatScreen`.
+     - Live transcript updates user's text field with voice input and gracefully manages errors and platform constraints.
+  2. **Interactive Place Cards in Chat**:
+     - Created domain model `RecommendedPlace` with category (`hotel`, `dhaba`, `restaurant`, `temple`), GPS coordinates (`lat`, `lng`), rating, pure-veg / satvik indicators, price tiers, and optional `inAppBusinessId`.
+     - Extended `ChatMessage` with `recommendedPlaces` list.
+     - Implemented `_buildPlaceCard` widget within `YatraMitraChatScreen` rendering place badges, description, and dual in-app action buttons:
+       - **"View on Map"**: Direct in-app route button.
+       - **"In-App Enquiry"**: Deep link to `/services` (strictly preventing unauthorized off-platform direct contact / phone reveals).
+  3. **In-App Navigation Target Support on Map**:
+     - Updated `/map` route in `app_router.dart` to parse `lat`, `lng`, `title`, and `category` query parameters.
+     - Enhanced `PilgrimageMapScreen` to automatically drop a prominent targeted waypoint pin and auto-center/zoom the camera onto the recommended destination.
+  4. **Strict Merchant & Customer Privacy Policy Guardrail**:
+     - Updated Yatra Mitra system prompt with explicit boundaries: NEVER disclose direct personal phone numbers or direct contact channels. All reservations/inquiries stay securely within the Bharat Yatra platform.
+- **Rationale**: Elevates Yatra Mitra into a voice-first, highly practical pilgrimage and travel companion. Empowers travelers to find dhabas, satvik restaurants, and hotels and transition directly to the in-app interactive map with 1 tap, while strictly enforcing platform privacy policies.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/android/app/src/main/AndroidManifest.xml`
+  - `trip_planner_app/ios/Runner/Info.plist`
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/pubspec.lock`
+  - `trip_planner_app/lib/features/innovations/domain/models/recommended_place.dart`
+  - `trip_planner_app/lib/features/innovations/domain/models/chat_message.dart`
+  - `trip_planner_app/lib/features/innovations/data/repositories/innovations_repository_impl.dart`
+  - `trip_planner_app/lib/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart`
+  - `trip_planner_app/lib/features/map/presentation/screens/pilgrimage_map_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues across entire project.
+  - `flutter test test/sacred_innovations_test.dart`: 10/10 tests passed (100% green).
+  - Full suite `flutter test`: 71/71 tests passing without regressions.
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
+## [2026-11-18] - Yatra Mitra AI Rich Markdown Rendering & UI Formatting
+
+- **Task / Feature**:
+  1. Integrated `flutter_markdown_plus` in `YatraMitraChatScreen` to properly parse and render Markdown outputs generated by AI and local fallbacks.
+  2. Replaced raw `Text` widget in AI bubble with `MarkdownBody` styled with theme-aware typography and brand colors:
+     - Formatted headers (`#`, `##`, `###`), bold text (`**...**`), bulleted lists with saffron bullets, blockquotes, and inline code / codeblocks.
+     - Enabled text selection (`selectable: true`) for user convenience in copying suggestions and timings.
+     - Maintained compact, clean bubble layout for user messages while elevating bot responses to clean rich-text format.
+- **Rationale**: Previously, AI responses were rendered in a raw `Text` widget, exposing raw Markdown syntax characters such as `#`, `*`, `**`, and backticks. This caused poor visual aesthetics and reduced readability of itineraries, schedules, and recommendations.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/pubspec.lock`
+  - `trip_planner_app/lib/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues across entire project.
+  - `flutter test`: 71/71 tests passing (100% assertions green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
+## [2026-11-12] - Yatra Mitra AI Live Integration with Gemini 3.5 Flash-Lite
+
+- **Task / Feature**:
+  1. Connected `YatraMitraChatScreen` / `InnovationsRepositoryImpl` to live **Gemini 3.5 Flash-Lite** API (`gemini-3.5-flash-lite`), the most efficient, cost-effective, and fast Gemini model.
+  2. Implemented multi-turn conversational context forwarding (passing previous user and model messages).
+  3. Integrated customized domain system instruction prompt instructing the model to act as "Yatra Mitra" — offering tailored advice for families, group sizes, specific POIs (Nakki Lake, Dilwara Temples, Guru Shikhar, Sunset Point, Ambaji, etc.), senior citizens, and food preferences.
+  4. Preserved deterministic sacred offline fallback rules in case of network unavailability.
+- **Rationale**: Previously, Yatra Mitra was operating purely with hardcoded mock keyword matching, which returned repetitive static greetings whenever a user typed arbitrary queries such as mentioning family size or exploring Nakki Lake. Connecting live Gemini 3.5 Flash-Lite makes the AI dynamic, helpful, and conversational.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/innovations/data/repositories/innovations_repository_impl.dart`
+  - `trip_planner_app/test/sacred_innovations_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues across entire project.
+  - `flutter test`: 71/71 tests passing (100% assertions green).
+  - Verified live endpoint with Gemini 3.5 Flash-Lite API using custom family prompt.
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
 ## [2026-11-07] - Sprint 8: Sacred Innovations, Yatra Mitra AI & Emergency Beacon (55 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 8 (`SPRINT-08`):

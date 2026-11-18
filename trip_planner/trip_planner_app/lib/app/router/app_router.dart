@@ -81,9 +81,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) {
           final circuit = state.uri.queryParameters['circuit'];
           final attractionId = state.uri.queryParameters['attractionId'];
+          final latStr = state.uri.queryParameters['lat'];
+          final lngStr = state.uri.queryParameters['lng'];
+          final title = state.uri.queryParameters['title'];
+          final category = state.uri.queryParameters['category'];
+
           return PilgrimageMapScreen(
             initialCircuit: circuit,
             selectedAttractionId: attractionId,
+            targetLat: latStr != null ? double.tryParse(latStr) : null,
+            targetLng: lngStr != null ? double.tryParse(lngStr) : null,
+            targetTitle: title,
+            targetCategory: category,
           );
         },
       ),

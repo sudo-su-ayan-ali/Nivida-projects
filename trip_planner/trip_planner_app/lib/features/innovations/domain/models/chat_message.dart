@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'recommended_place.dart';
 
 enum MessageSender {
   user,
@@ -14,6 +15,7 @@ class ChatMessage {
   final DateTime timestamp;
   final Map<String, dynamic>? generatedItinerary;
   final List<String>? suggestedReplies;
+  final List<RecommendedPlace>? recommendedPlaces;
 
   const ChatMessage({
     required this.id,
@@ -22,6 +24,7 @@ class ChatMessage {
     required this.timestamp,
     this.generatedItinerary,
     this.suggestedReplies,
+    this.recommendedPlaces,
   });
 
   ChatMessage copyWith({
@@ -31,6 +34,7 @@ class ChatMessage {
     DateTime? timestamp,
     Map<String, dynamic>? generatedItinerary,
     List<String>? suggestedReplies,
+    List<RecommendedPlace>? recommendedPlaces,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -39,6 +43,7 @@ class ChatMessage {
       timestamp: timestamp ?? this.timestamp,
       generatedItinerary: generatedItinerary ?? this.generatedItinerary,
       suggestedReplies: suggestedReplies ?? this.suggestedReplies,
+      recommendedPlaces: recommendedPlaces ?? this.recommendedPlaces,
     );
   }
 }
