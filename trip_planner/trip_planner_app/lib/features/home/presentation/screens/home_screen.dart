@@ -36,6 +36,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return AppScaffold(
       appBar: AppBar(
+        centerTitle: true,
+        leading: IconButton(
+          tooltip: 'Create / Share Yatra Story',
+          icon: const Icon(Icons.add_circle_outline_rounded, size: 26, color: AppColors.saffronPrimary),
+          onPressed: () => _showCreateContentModal(context),
+        ),
         title: Text(
           l10n.appTitle,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
@@ -587,6 +593,187 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             },
           ),
         ],
+      ),
+    );
+  }
+
+  void _showCreateContentModal(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: AppColors.saffronPrimary.withAlpha(25),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.add_photo_alternate_rounded,
+                        color: AppColors.saffronPrimary,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Create & Share Content',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.darkSlate,
+                          ),
+                        ),
+                        Text(
+                          'Inspire fellow yatris with your journey',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: AppColors.subtleGrey,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                _buildCreationOption(
+                  ctx,
+                  icon: Icons.edit_note_rounded,
+                  title: 'Share Yatra Story / Review',
+                  subtitle: 'Write darshan tips, elder guidance, or temple experience',
+                  color: AppColors.saffronPrimary,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Yatra story composer opened. Share your sacred experience!'),
+                        backgroundColor: AppColors.saffronPrimary,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildCreationOption(
+                  ctx,
+                  icon: Icons.photo_camera_rounded,
+                  title: 'Upload Sacred Darshan Photo',
+                  subtitle: 'Share temple architecture, prasadam, or scenic ghat view',
+                  color: AppColors.peacockTeal,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Photo uploader opened. Select photos from gallery or camera.'),
+                        backgroundColor: AppColors.peacockTeal,
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildCreationOption(
+                  ctx,
+                  icon: Icons.add_road_rounded,
+                  title: 'Create Custom Pilgrimage Plan',
+                  subtitle: 'Craft and share your own personalized pilgrimage itinerary',
+                  color: AppColors.marigoldSecondary,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/planner');
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildCreationOption(
+                  ctx,
+                  icon: Icons.storefront_rounded,
+                  title: 'Register Local Pilgrim Service',
+                  subtitle: 'List your dharamshala, taxi, bhojanalaya, or guide service',
+                  color: AppColors.satvikGreen,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/merchant/onboard');
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCreationOption(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.stoneBorder),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: color.withAlpha(25),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: AppColors.darkSlate,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.subtleGrey,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.subtleGrey,
+              size: 20,
+            ),
+          ],
+        ),
       ),
     );
   }

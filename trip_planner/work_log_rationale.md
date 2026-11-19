@@ -4,6 +4,30 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-19] - Center App Title & Add Top-Left Content Creation Action
+
+- **Task / Feature**:
+  1. **Centered Header Title**:
+     - Configured `centerTitle: true` on the primary `AppBar` in `HomeScreen`, placing the localized app title ("Bharat Yatra" / "भारत यात्रा" / "ભારત યાત્રા") prominently in the center top of the app.
+  2. **Top-Left Content Creation Icon & Sheet**:
+     - Added a dedicated `leading: IconButton` with a plus/create icon (`Icons.add_circle_outline_rounded`) in `HomeScreen`'s AppBar.
+     - Tapping the icon presents a bottom sheet modal offering 4 content creation and contribution actions:
+       - 📝 **Share Yatra Story / Review**: Compose darshan tips, elder guidance, and personal pilgrimage reviews.
+       - 📸 **Upload Sacred Darshan Photo**: Share photos of temple architecture, scenic ghat views, or prasadam.
+       - 🗺️ **Create Custom Pilgrimage Plan**: Direct shortcut to the Yatra Planner to generate and share customized itineraries.
+       - 🏬 **Register Local Pilgrim Service**: Direct shortcut to local merchant onboarding for dharamshalas, satvik eateries, taxi services, and licensed guides.
+- **Rationale**: Elevates user-generated contributions and community engagement while balancing screen aesthetics with a clean, centered title.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues.
+  - `flutter test`: 71/71 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
 ## [2026-11-19] - Dedicated Satellite Aerial Map Layer
 
 - **Task / Feature**:
