@@ -4,6 +4,26 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-19] - Header UI Cleanup: Remove Top-Right Language Selector
+
+- **Task / Feature**:
+  1. **Top-Right Language Selector Removal**:
+     - Removed the `LanguageSelector` dropdown widget from the top-right `AppBar` actions in `HomeScreen`.
+     - Preserved the critical Pilgrim Emergency SOS action in the AppBar with balanced padding.
+  2. **Profile Tab Language Settings Integration**:
+     - Embedded the compact `LanguageSelector` row cleanly into the User Profile settings card alongside Dietary Preference and Home City. Yatris can still toggle effortlessly between English, हिन्दी, and ગુજરાતી.
+- **Rationale**: Removes visual clutter from the top header bar, achieving a symmetrical, minimal, and modern top bar with the creation button on the left, centered title, and SOS emergency beacon on the right.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues.
+  - `flutter test`: 71/71 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
 ## [2026-11-19] - Center App Title & Add Top-Left Content Creation Action
 
 - **Task / Feature**:

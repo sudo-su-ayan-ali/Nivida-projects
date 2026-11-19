@@ -57,10 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               );
             },
           ),
-          const Padding(
-            padding: EdgeInsets.only(right: 16.0),
-            child: LanguageSelector(),
-          ),
+          const SizedBox(width: 8),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -563,6 +560,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   _ProfileInfoRow(
                     label: 'Dietary Preference',
                     value: user?.dietaryPreference ?? 'general',
+                  ),
+                  const Divider(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.selectLanguage,
+                        style: const TextStyle(fontSize: 14, color: AppColors.subtleGrey),
+                      ),
+                      const LanguageSelector(isCompact: true),
+                    ],
                   ),
                   const Divider(height: 24),
                   SizedBox(
