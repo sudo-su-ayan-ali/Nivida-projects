@@ -11,19 +11,6 @@ import '../../domain/models/circuit_route.dart';
 
 /// PilgrimageMapScreen provides interactive offline-ready vector & raster map rendering
 /// with sacred circuits, temple markers, ghat pass polylines, and POI inspection.
-enum MapDisplayTheme {
-  voyager('Tourism (CartoDB)', 'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png', Icons.explore_rounded),
-  topographic('Topographic / Terrain', 'https://tile.opentopomap.org/{z}/{x}/{y}.png', Icons.terrain_rounded),
-  satellite('Satellite Aerial', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', Icons.satellite_alt_rounded),
-  standard('OpenStreetMap', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', Icons.map_rounded);
-
-  final String label;
-  final String urlTemplate;
-  final IconData icon;
-
-  const MapDisplayTheme(this.label, this.urlTemplate, this.icon);
-}
-
 class PilgrimageMapScreen extends ConsumerStatefulWidget {
   final String? initialCircuit;
   final String? selectedAttractionId;
@@ -52,7 +39,6 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
   late String _selectedCircuit;
   RouteWaypoint? _selectedWaypoint;
   bool _hasCenteredOnTarget = false;
-  MapDisplayTheme _currentTheme = MapDisplayTheme.voyager;
 
   @override
   void initState() {
@@ -98,11 +84,6 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Map Layer Style',
-            icon: const Icon(Icons.layers_rounded),
-            onPressed: _showLayerThemeSelector,
-          ),
-          IconButton(
             tooltip: 'Fit Full Corridor',
             icon: const Icon(Icons.crop_free_rounded),
             onPressed: () {
@@ -139,9 +120,9 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
               },
             ),
             children: [
-              // High-resolution tile layer with theme switching
+              // High-resolution ESRI Aerial Satellite tile layer
               TileLayer(
-                urlTemplate: _currentTheme.urlTemplate,
+                urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
                 userAgentPackageName: 'io.supabase.bharatyatra',
               ),
 
@@ -272,22 +253,13 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
             ),
           ),
 
-          // 4. Quick Location Quick Jump FABs & Style switcher
+          // 4. Quick Location Quick Jump FABs
           Positioned(
             right: 16,
             bottom: _selectedWaypoint != null ? 220 : 24,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FloatingActionButton.small(
-                  heroTag: 'fab_map_layer',
-                  tooltip: 'Change Map Style',
-                  backgroundColor: Colors.white,
-                  foregroundColor: AppColors.darkSlate,
-                  onPressed: _showLayerThemeSelector,
-                  child: Icon(_currentTheme.icon),
-                ),
-                const SizedBox(height: 8),
                 FloatingActionButton.small(
                   heroTag: 'fab_mount_abu',
                   tooltip: 'Jump to Mount Abu',
@@ -498,161 +470,6 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  void _showLayerThemeSelector() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (BuildContext ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.saffronPrimary.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.layers_rounded,
-                        color: AppColors.saffronPrimary,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Map Layer Style',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkSlate,
-                          ),
-                        ),
-                        Text(
-                          'Select high-res pilgrimage viewing style',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.subtleGrey,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                ...MapDisplayTheme.values.map((theme) {
-                  final isSelected = _currentTheme == theme;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      setState(() => _currentTheme = theme);
-                      Navigator.pop(ctx);
-                    },
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 4),
-                      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? AppColors.saffronPrimary.withValues(alpha: 0.08)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: isSelected
-                              ? AppColors.saffronPrimary
-                              : AppColors.stoneBorder,
-                          width: isSelected ? 1.8 : 1.0,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            theme.icon,
-                            color: isSelected
-                                ? AppColors.saffronPrimary
-                                : AppColors.darkSlate,
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  theme.label,
-                                  style: TextStyle(
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.w600,
-                                    color: isSelected
-                                        ? AppColors.saffronPrimary
-                                        : AppColors.darkSlate,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                                if (theme == MapDisplayTheme.voyager)
-                                  const Text(
-                                    'Ultra-sharp @2x Retina with pilgrimage roads & clarity',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.subtleGrey,
-                                    ),
-                                  )
-                                else if (theme == MapDisplayTheme.topographic)
-                                  const Text(
-                                    'Elevation contour lines ideal for ghat passes & peaks',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.subtleGrey,
-                                    ),
-                                  )
-                                else if (theme == MapDisplayTheme.satellite)
-                                  const Text(
-                                    'High-res ESRI aerial satellite view of temples & terrain',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.subtleGrey,
-                                    ),
-                                  )
-                                else
-                                  const Text(
-                                    'Standard open community street map tiles',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: AppColors.subtleGrey,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (isSelected)
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              color: AppColors.saffronPrimary,
-                              size: 20,
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-              ],
-            ),
-          ),
-        );
-      },
     );
   }
 

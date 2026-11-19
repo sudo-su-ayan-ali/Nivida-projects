@@ -4,6 +4,25 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-19] - Dedicated Satellite Aerial Map Layer
+
+- **Task / Feature**:
+  1. **Lock Map Layer Exclusively to Satellite Aerial**:
+     - Configured `PilgrimageMapScreen` to render directly and exclusively with ESRI World Imagery high-resolution satellite tiles (`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}`).
+     - Streamlined UI by removing redundant style selector actions and popups, providing a clean, distraction-free aerial view of pilgrimage routes, temple complexes, ghat passes, and geography.
+     - Preserved all interactive overlay features: polyline routes, waypoint markers, navigation destination pins, and darshan detail sheets.
+- **Rationale**: User requested a clean, dedicated satellite aerial view for all pilgrimage corridor exploration.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/map/presentation/screens/pilgrimage_map_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues.
+  - `flutter test`: 71/71 tests passed (100% green).
+- **Next Actions / Open Questions**:
+  - None.
+
+---
+
 ## [2026-11-18] - Map Display Theme Switcher & High-Res Retina Tile Integration
 
 - **Task / Feature**:
