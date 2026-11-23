@@ -18,6 +18,9 @@ import '../../features/booking/presentation/screens/my_bookings_screen.dart';
 import '../../features/booking/presentation/screens/booking_checkout_screen.dart';
 import '../../features/innovations/presentation/screens/yatra_mitra_chat_screen.dart';
 import '../../features/innovations/presentation/screens/live_aarti_screen.dart';
+import '../../features/community/presentation/screens/community_feed_screen.dart';
+import '../../features/community/presentation/screens/story_composer_screen.dart';
+import '../../features/community/presentation/screens/photo_uploader_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -148,6 +151,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/aarti-live',
         builder: (context, state) => const LiveAartiScreen(),
+      ),
+      GoRoute(
+        path: '/community',
+        builder: (context, state) => const CommunityFeedScreen(),
+      ),
+      GoRoute(
+        path: '/community/compose',
+        builder: (context, state) {
+          final dest = state.uri.queryParameters['dest'];
+          final category = state.uri.queryParameters['category'];
+          return StoryComposerScreen(
+            initialDestination: dest,
+            initialCategory: category,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/community/upload-photo',
+        builder: (context, state) {
+          final dest = state.uri.queryParameters['dest'];
+          return PhotoUploaderScreen(
+            initialDestination: dest,
+          );
+        },
       ),
     ],
   );

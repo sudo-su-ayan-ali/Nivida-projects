@@ -515,6 +515,99 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 20),
+
+                  // Community Yatra Stories & Darshan Moments Card
+                  Card(
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: AppColors.saffronPrimary.withAlpha(25),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: const Icon(
+                                  Icons.auto_stories_rounded,
+                                  color: AppColors.saffronPrimary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Text(
+                                  'Community Yatra Stories & Tips',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.darkSlate,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Real experiences, darshan photos, accessibility insights, and elder care tips contributed by verified yatris across India.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: AppColors.darkSlate,
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () => context.push('/community'),
+                                  icon: const Icon(Icons.explore_rounded, size: 18),
+                                  label: const Text(
+                                    'Read Stories',
+                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: AppColors.saffronPrimary,
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => context.push('/community/compose'),
+                                  icon: const Icon(Icons.edit_note_rounded, size: 18),
+                                  label: const Text(
+                                    'Write Story',
+                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: AppColors.saffronPrimary,
+                                    side: const BorderSide(color: AppColors.saffronPrimary),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             );
@@ -667,12 +760,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   color: AppColors.saffronPrimary,
                   onTap: () {
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Yatra story composer opened. Share your sacred experience!'),
-                        backgroundColor: AppColors.saffronPrimary,
-                      ),
-                    );
+                    context.push('/community/compose');
                   },
                 ),
                 const SizedBox(height: 12),
@@ -684,12 +772,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   color: AppColors.peacockTeal,
                   onTap: () {
                     Navigator.pop(ctx);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Photo uploader opened. Select photos from gallery or camera.'),
-                        backgroundColor: AppColors.peacockTeal,
-                      ),
-                    );
+                    context.push('/community/upload-photo');
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildCreationOption(
+                  ctx,
+                  icon: Icons.auto_stories_rounded,
+                  title: 'Explore Community Yatra Stories',
+                  subtitle: 'Browse reviews, darshan photos, and tips from fellow pilgrims',
+                  color: AppColors.saffronPrimary,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/community');
                   },
                 ),
                 const SizedBox(height: 12),
