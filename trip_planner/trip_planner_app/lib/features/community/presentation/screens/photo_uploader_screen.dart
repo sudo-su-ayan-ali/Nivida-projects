@@ -6,10 +6,12 @@ import '../controllers/community_controller.dart';
 
 class PhotoUploaderScreen extends ConsumerStatefulWidget {
   final String? initialDestination;
+  final String? initialMediaType;
 
   const PhotoUploaderScreen({
     super.key,
     this.initialDestination,
+    this.initialMediaType,
   });
 
   @override
@@ -21,8 +23,10 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   late final TextEditingController _photoUrlController;
   late final TextEditingController _captionController;
   late final TextEditingController _darshanTipController;
+  late final TextEditingController _audioTitleController;
 
   late String _selectedDestination;
+  late String _selectedMediaType;
   bool _isUploading = false;
 
   final List<String> _destinations = [
@@ -38,27 +42,42 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
     'Puri Jagannath',
   ];
 
-  // Curated pilgrimage photo samples that yatris can pick immediately
+  // Curated pilgrimage photo & video captures that yatris can pick immediately
   final List<Map<String, String>> _sampleDarshanMoments = [
     {
-      'title': 'Ambaji Temple Gopuram & Chhatra',
+      'title': 'Ambaji Temple Mangla Aarti & Shankhnaad',
       'url': 'https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=800&q=80',
       'dest': 'Ambaji',
+      'type': 'reel',
+      'audio': 'Ambaji Temple Shankhnaad & Mangla Aarti (Official Audio)',
     },
     {
       'title': 'Dilwara Jain Temple Carved Marble',
       'url': 'https://images.unsplash.com/photo-1590050752117-238cb0fb12b1?auto=format&fit=crop&w=800&q=80',
       'dest': 'Mount Abu',
+      'type': 'snap',
+      'audio': 'Serene Flute Raga Bhairavi',
     },
     {
-      'title': 'Ganga Aarti Ghat at Sunset',
+      'title': 'Ganga Maha Aarti Ghat at Sunset',
       'url': 'https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=800&q=80',
       'dest': 'Varanasi',
+      'type': 'reel',
+      'audio': 'Har Har Gange • Shiv Stuti',
     },
     {
-      'title': 'Somnath Sea-Facing Temple',
+      'title': 'Somnath Sea-Facing Temple Shikhara',
       'url': 'https://images.unsplash.com/photo-1598890777032-bde835ba27c2?auto=format&fit=crop&w=800&q=80',
       'dest': 'Somnath',
+      'type': 'snap',
+      'audio': 'Om Namah Shivaya Soundscape',
+    },
+    {
+      'title': 'Golden Temple Amrit Sarovar Reflections',
+      'url': 'https://images.unsplash.com/photo-1609342122563-a43ac8917a3a?auto=format&fit=crop&w=800&q=80',
+      'dest': 'Amritsar',
+      'type': 'reel',
+      'audio': 'Gurbani Kirtan Live',
     },
   ];
 
@@ -66,12 +85,11 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   void initState() {
     super.initState();
     _selectedDestination = widget.initialDestination ?? 'Ambaji';
-    _photoUrlController = TextEditingController(
-      text: _sampleDarshanMoments.first['url'],
-    );
-    _captionController = TextEditingController(
-      text: _sampleDarshanMoments.first['title'],
-    );
+    _selectedMediaType = widget.initialMediaType ?? 'reel';
+    final initialSample = _sampleDarshanMoments.first;
+    _photoUrlController = TextEditingController(text: initialSample['url']);
+    _captionController = TextEditingController(text: initialSample['title']);
+    _audioTitleController = TextEditingController(text: initialSample['audio']);
     _darshanTipController = TextEditingController();
   }
 
@@ -79,6 +97,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   void dispose() {
     _photoUrlController.dispose();
     _captionController.dispose();
+    _audioTitleController.dispose();
     _darshanTipController.dispose();
     super.dispose();
   }
@@ -99,6 +118,10 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
           destination: _selectedDestination,
           photoUrl: _photoUrlController.text.trim(),
           caption: _captionController.text.trim(),
+          mediaType: _selectedMediaType,
+          reelAudioTitle: _audioTitleController.text.trim().isNotEmpty
+              ? _audioTitleController.text.trim()
+              : null,
           darshanTip: _darshanTipController.text.trim().isNotEmpty
               ? _darshanTipController.text.trim()
               : null,
@@ -109,8 +132,12 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
 
     if (mounted && success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('📸 Sacred darshan photo published to the community feed!'),
+        SnackBar(
+          content: Text(
+            _selectedMediaType == 'reel'
+                ? '🎬 Sacred Yatra Reel published to Explore & Community feed!'
+                : '📸 Sacred darshan photo published to Explore & Community feed!',
+          ),
           backgroundColor: AppColors.peacockTeal,
         ),
       );
@@ -143,11 +170,11 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.camera_alt_outlined, color: AppColors.peacockTeal),
+                    Icon(Icons.video_camera_back_outlined, color: AppColors.peacockTeal),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Preserve shrine dignity: only share public courtyard, temple complex, mountain viewpoints, or prasadam photos. Respect photography restrictions in inner sanctums.',
+                        'Upload short devotional reels, aarti moments, temple courtyard architecture, and snaps to inspire fellow pilgrims across India.',
                         style: TextStyle(fontSize: 13, color: AppColors.darkSlate, height: 1.3),
                       ),
                     ),
@@ -156,8 +183,65 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 20),
 
+              // Media Type Selector (Reel / Snap / Photo)
+              const Text('Format / Media Type',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: ChoiceChip(
+                      avatar: const Icon(Icons.play_circle_fill_rounded, size: 16),
+                      label: const Text('🎬 Yatra Reel'),
+                      selected: _selectedMediaType == 'reel',
+                      selectedColor: Colors.redAccent,
+                      labelStyle: TextStyle(
+                        color: _selectedMediaType == 'reel' ? Colors.white : AppColors.darkSlate,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedMediaType = 'reel');
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      avatar: const Icon(Icons.camera_alt_rounded, size: 16),
+                      label: const Text('⚡ Sacred Snap'),
+                      selected: _selectedMediaType == 'snap',
+                      selectedColor: AppColors.peacockTeal,
+                      labelStyle: TextStyle(
+                        color: _selectedMediaType == 'snap' ? Colors.white : AppColors.darkSlate,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedMediaType = 'snap');
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ChoiceChip(
+                      avatar: const Icon(Icons.photo_library_rounded, size: 16),
+                      label: const Text('📸 Photo'),
+                      selected: _selectedMediaType == 'photo',
+                      selectedColor: AppColors.saffronPrimary,
+                      labelStyle: TextStyle(
+                        color: _selectedMediaType == 'photo' ? Colors.white : AppColors.darkSlate,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      onSelected: (val) {
+                        if (val) setState(() => _selectedMediaType = 'photo');
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+
               // Destination Selection
-              const Text('Pilgrimage Destination',
+              const Text('Pilgrimage Destination / Shrine',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
@@ -176,23 +260,26 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               const SizedBox(height: 18),
 
               // Quick Pick Sample Darshan Moments
-              const Text('Or Select from Sacred Circuit Captures:',
+              const Text('Or Select from Viral Sacred Circuit Captures:',
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.subtleGrey)),
               const SizedBox(height: 8),
               SizedBox(
-                height: 90,
+                height: 95,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: _sampleDarshanMoments.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (ctx, index) {
                     final item = _sampleDarshanMoments[index];
+                    final isSelected = _photoUrlController.text == item['url'];
                     return InkWell(
                       onTap: () {
                         setState(() {
                           _photoUrlController.text = item['url']!;
                           _captionController.text = item['title']!;
                           _selectedDestination = item['dest']!;
+                          _selectedMediaType = item['type']!;
+                          _audioTitleController.text = item['audio']!;
                         });
                       },
                       child: Container(
@@ -200,7 +287,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: _photoUrlController.text == item['url']
+                            color: isSelected
                                 ? AppColors.peacockTeal
                                 : Colors.grey.shade300,
                             width: 2,
@@ -231,6 +318,17 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                                 ),
                               ),
                             ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: Icon(
+                                item['type'] == 'reel'
+                                    ? Icons.play_circle_fill_rounded
+                                    : Icons.camera_alt_rounded,
+                                color: Colors.white,
+                                size: 14,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -241,7 +339,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               const SizedBox(height: 18),
 
               // Photo URL Input
-              const Text('Photo Web / Cloud Storage URL',
+              const Text('Photo / Video Cover Web URL',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
               const SizedBox(height: 8),
               TextFormField(
@@ -252,7 +350,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                   prefixIcon: const Icon(Icons.link_rounded),
                 ),
                 validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Please provide an image URL';
+                  if (val == null || val.trim().isEmpty) return 'Please provide an image or video cover URL';
                   if (!val.trim().startsWith('http://') && !val.trim().startsWith('https://')) {
                     return 'URL must start with http:// or https://';
                   }
@@ -262,7 +360,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Live Image Preview
+              // Live Image / Video Preview
               if (_photoUrlController.text.trim().isNotEmpty) ...[
                 const Text('Preview',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
@@ -274,12 +372,28 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                     border: Border.all(color: Colors.grey.shade300),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: Image.network(
-                    _photoUrlController.text.trim(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const Center(
-                      child: Text('Unable to load photo preview from URL'),
-                    ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.network(
+                        _photoUrlController.text.trim(),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        errorBuilder: (context, error, stackTrace) => const Center(
+                          child: Text('Unable to load photo preview from URL'),
+                        ),
+                      ),
+                      if (_selectedMediaType == 'reel')
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: const BoxDecoration(
+                            color: Colors.black54,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 36),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 18),
@@ -292,7 +406,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               TextFormField(
                 controller: _captionController,
                 decoration: InputDecoration(
-                  hintText: 'e.g., Akhand Jyoti lamp at Gabbar Hill peak',
+                  hintText: 'e.g., Akhand Jyoti lamp at Gabbar Hill #AmbajiYatra',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   prefixIcon: const Icon(Icons.title_rounded),
                 ),
@@ -300,6 +414,20 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                   if (val == null || val.trim().isEmpty) return 'Please enter a caption';
                   return null;
                 },
+              ),
+              const SizedBox(height: 18),
+
+              // Background Audio / Bhajan Track
+              const Text('Background Mantra / Audio Track (Optional)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _audioTitleController,
+                decoration: InputDecoration(
+                  hintText: 'e.g., Ambaji Temple Shankhnaad & Mangla Aarti',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Icons.music_note_rounded),
+                ),
               ),
               const SizedBox(height: 18),
 
@@ -311,7 +439,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                 controller: _darshanTipController,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  hintText: 'e.g., Captured before 8 AM when morning sunlight illuminates the shrine.',
+                  hintText: 'e.g., Captured right before 8 AM when the morning aarti concludes.',
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 ),
               ),
@@ -326,13 +454,24 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                         width: 20,
                         child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                       )
-                    : const Icon(Icons.cloud_upload_rounded, color: Colors.white),
+                    : Icon(
+                        _selectedMediaType == 'reel'
+                            ? Icons.video_collection_rounded
+                            : Icons.cloud_upload_rounded,
+                        color: Colors.white,
+                      ),
                 label: Text(
-                  _isUploading ? 'Uploading...' : 'Publish Darshan Photo',
+                  _isUploading
+                      ? 'Publishing...'
+                      : _selectedMediaType == 'reel'
+                          ? 'Publish Sacred Reel'
+                          : _selectedMediaType == 'snap'
+                              ? 'Publish Darshan Snap'
+                              : 'Publish Darshan Photo',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.peacockTeal,
+                  backgroundColor: _selectedMediaType == 'reel' ? Colors.redAccent : AppColors.peacockTeal,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),

@@ -4,6 +4,45 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-23] - Merged Community Feed & Reels into Explore Tab + Place-Specific Reels & Snaps
+
+- **Task / Feature**:
+  1. **Merged Explore & Community Feed**:
+     - Upgraded the Explore screen (`DiscoveryScreen`) to feature a top `TabBar` with two unified sub-views:
+       - **Sacred Places**: Circuit pills, category filters, search bar, and master attraction cards.
+       - **Community & Reels**: Devotee feed with trending reels, sacred snaps carousel, media filter chips ('🌟 All Posts', '🎬 Reels & Videos', '⚡ Sacred Snaps', '📖 Yatra Stories'), and contribution actions.
+     - Updated the `HomeScreen` create bottom sheet option "Explore Community Yatra Stories & Reels" to directly activate the Explore Tab with the Community sub-tab selected.
+  2. **Place-Specific Reels, Snaps & Devotee Posts**:
+     - Enhanced `AttractionDetailScreen` with an interactive "Devotee Reels & Sacred Snaps" section (`_buildCommunityMediaShowcase`).
+     - Devotees can tap horizontal thumbnail cards to watch vertical full-screen reels/snaps in `ReelPlayerSheet`, complete with play/pause toggles, audio track title, verified author badges, likes, comments, and share actions.
+     - Added related yatri reviews and direct "Add Reel / Review" quick-action button pre-bound to that sacred attraction.
+  3. **Domain & Data Upgrades**:
+     - Enhanced `YatraStoryModel` and repository to support `attractionId`, `mediaType` ('photo', 'reel', 'snap'), `videoUrl`, `reelAudioTitle`, and `viewsCount`.
+     - Seeded rich real-world reels and snaps for Ambaji Gabbar Parikrama, Dilwara Temples, Varanasi Dashashwamedh Ghat, Somnath Jyotirlinga, and Amritsar Golden Temple.
+     - Upgraded `PhotoUploaderScreen` to support toggling between photo, reel, and snap modes with audio titles and preset previews.
+- **Rationale**: Eliminates redundant entry points by unifying discovery of physical places with real-time community media (Instagram-style reels & snaps), allowing pilgrims to witness current temple atmosphere, crowd vibes, and aarti rituals before and during their visit.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/community/domain/models/yatra_story_model.dart`
+  - `trip_planner_app/lib/features/community/domain/repositories/community_repository.dart`
+  - `trip_planner_app/lib/features/community/data/repositories/community_repository_impl.dart`
+  - `trip_planner_app/lib/features/community/presentation/controllers/community_controller.dart`
+  - `trip_planner_app/lib/features/community/presentation/widgets/reel_player_sheet.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/community_feed_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/photo_uploader_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/attraction_detail_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/test/community_yatra_test.dart`
+  - `trip_planner_app/test/discovery_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze`: 0 errors, 0 warnings, 0 issues.
+  - `flutter test`: 76/76 unit and widget tests passing across all features (100% green).
+- **Next Actions / Open Questions**:
+  - Optional integration with camera video recording package if native hardware capture is requested.
+
+---
+
 ## [2026-11-23] - Fully Functional Create Action: Yatra Stories, Darshan Photos & Community Feed
 
 - **Task / Feature**:

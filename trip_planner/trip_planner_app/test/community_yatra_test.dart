@@ -41,12 +41,20 @@ class MockCommunityRepository implements CommunityRepository {
   ];
 
   @override
-  Future<List<YatraStoryModel>> getStories({String? destination, String? category}) async {
+  Future<List<YatraStoryModel>> getStories({
+    String? destination,
+    String? attractionId,
+    String? category,
+    String? mediaType,
+  }) async {
     return _stories.where((s) {
       if (destination != null && destination != 'All' && !s.targetDestination.contains(destination)) {
         return false;
       }
       if (category != null && category != 'all' && s.category != category) {
+        return false;
+      }
+      if (mediaType != null && mediaType != 'all' && s.mediaType != mediaType) {
         return false;
       }
       return true;
@@ -57,11 +65,15 @@ class MockCommunityRepository implements CommunityRepository {
   Future<YatraStoryModel> createStory({
     required String title,
     required String destination,
+    String? attractionId,
     required String category,
+    String mediaType = 'photo',
     required String content,
     required int rating,
     String? photoUrl,
     String? photoCaption,
+    String? videoUrl,
+    String? reelAudioTitle,
     String? authorName,
     String? authorCity,
   }) async {
@@ -71,11 +83,15 @@ class MockCommunityRepository implements CommunityRepository {
       authorCity: authorCity,
       title: title,
       targetDestination: destination,
+      attractionId: attractionId,
       category: category,
+      mediaType: mediaType,
       content: content,
       rating: rating,
       photoUrl: photoUrl,
       photoCaption: photoCaption,
+      videoUrl: videoUrl,
+      reelAudioTitle: reelAudioTitle,
       isVerified: true,
       likesCount: 0,
       createdAt: DateTime.now(),
@@ -87,19 +103,27 @@ class MockCommunityRepository implements CommunityRepository {
   @override
   Future<YatraStoryModel> uploadDarshanPhoto({
     required String destination,
+    String? attractionId,
     required String photoUrl,
     required String caption,
+    String mediaType = 'photo',
+    String? videoUrl,
+    String? reelAudioTitle,
     String? darshanTip,
     String? authorName,
   }) async {
     return createStory(
       title: 'Sacred Darshan Moments at $destination',
       destination: destination,
+      attractionId: attractionId,
       category: 'story',
+      mediaType: mediaType,
       content: darshanTip ?? caption,
       rating: 5,
       photoUrl: photoUrl,
       photoCaption: caption,
+      videoUrl: videoUrl,
+      reelAudioTitle: reelAudioTitle,
       authorName: authorName,
     );
   }
@@ -208,7 +232,7 @@ void main() {
             communityRepositoryProvider.overrideWithValue(MockCommunityRepository()),
           ],
           child: const MaterialApp(
-            home: PhotoUploaderScreen(),
+            home: PhotoUploaderScreen(initialMediaType: 'photo'),
           ),
         ),
       );

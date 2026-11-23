@@ -569,7 +569,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             children: [
                               Expanded(
                                 child: ElevatedButton.icon(
-                                  onPressed: () => context.push('/community'),
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedTabIndex = 1; // Direct jump to merged Explore Tab
+                                    });
+                                  },
                                   icon: const Icon(Icons.explore_rounded, size: 18),
                                   label: const Text(
                                     'Read Stories',
@@ -767,8 +771,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 _buildCreationOption(
                   ctx,
                   icon: Icons.photo_camera_rounded,
-                  title: 'Upload Sacred Darshan Photo',
-                  subtitle: 'Share temple architecture, prasadam, or scenic ghat view',
+                  title: 'Upload Sacred Darshan Photo or Reel',
+                  subtitle: 'Share temple architecture, Instagram-style reels, or sacred snaps',
                   color: AppColors.peacockTeal,
                   onTap: () {
                     Navigator.pop(ctx);
@@ -778,13 +782,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 12),
                 _buildCreationOption(
                   ctx,
-                  icon: Icons.auto_stories_rounded,
-                  title: 'Explore Community Yatra Stories',
-                  subtitle: 'Browse reviews, darshan photos, and tips from fellow pilgrims',
+                  icon: Icons.video_library_rounded,
+                  title: 'Explore Community Yatra Stories & Reels',
+                  subtitle: 'Browse reels, snaps, and reviews directly in the Explore Tab',
                   color: AppColors.saffronPrimary,
                   onTap: () {
                     Navigator.pop(ctx);
-                    context.push('/community');
+                    setState(() {
+                      _selectedTabIndex = 1; // Direct jump to merged Explore Tab
+                    });
                   },
                 ),
                 const SizedBox(height: 12),

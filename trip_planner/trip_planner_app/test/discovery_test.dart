@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:trip_planner_app/app/localization/generated/app_localizations.dart';
+import 'package:trip_planner_app/features/community/data/repositories/community_repository_impl.dart';
+import 'package:trip_planner_app/features/community/presentation/controllers/community_controller.dart';
 import 'package:trip_planner_app/features/discovery/data/repositories/discovery_repository_impl.dart';
 import 'package:trip_planner_app/features/discovery/domain/models/attraction_model.dart';
 import 'package:trip_planner_app/features/discovery/domain/models/destination_model.dart';
@@ -184,11 +187,18 @@ void main() {
   });
 
   group('Discovery Presentation Widget Tests', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
     Widget buildTestApp(Widget child) {
       return ProviderScope(
         overrides: [
           discoveryRepositoryProvider.overrideWithValue(
             DiscoveryRepositoryImpl(),
+          ),
+          communityRepositoryProvider.overrideWithValue(
+            CommunityRepositoryImpl(),
           ),
         ],
         child: MaterialApp(

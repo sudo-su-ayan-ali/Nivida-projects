@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../community/domain/models/yatra_story_model.dart';
+import '../../../community/presentation/controllers/community_controller.dart';
+import '../../../community/presentation/widgets/reel_player_sheet.dart';
 import '../../data/repositories/discovery_repository_impl.dart';
 import '../../domain/models/attraction_model.dart';
 import '../widgets/crowd_report_dialog.dart';
@@ -22,6 +25,7 @@ class AttractionDetailScreen extends ConsumerStatefulWidget {
 class _AttractionDetailScreenState
     extends ConsumerState<AttractionDetailScreen> {
   AttractionModel? _attraction;
+  List<YatraStoryModel> _relatedStories = [];
   bool _isLoading = true;
 
   @override
@@ -32,10 +36,34 @@ class _AttractionDetailScreenState
 
   Future<void> _loadAttraction() async {
     final repo = ref.read(discoveryRepositoryProvider);
+    final communityRepo = ref.read(communityRepositoryProvider);
+
     final attraction = await repo.getAttractionById(widget.attractionId);
+    List<YatraStoryModel> stories = [];
+    if (attraction != null) {
+      try {
+        stories = await communityRepo.getStories(
+          destination: attraction.nameEn,
+          attractionId: attraction.id,
+        );
+        if (stories.isEmpty) {
+          stories = await communityRepo.getStories(
+            destination: attraction.destinationId == 'dest-001'
+                ? 'Mount Abu'
+                : attraction.destinationId == 'dest-002'
+                ? 'Ambaji'
+                : 'All',
+          );
+        }
+      } catch (_) {
+        stories = [];
+      }
+    }
+
     if (mounted) {
       setState(() {
         _attraction = attraction;
+        _relatedStories = stories;
         _isLoading = false;
       });
     }
@@ -558,7 +586,11 @@ class _AttractionDetailScreenState
                     const SizedBox(height: 24),
                   ],
 
-                  // 6. Action Buttons: Directions & Official Portal Booking
+                  // 6. Devotee Reels, Snaps & Stories Showcase
+                  _buildCommunityMediaShowcase(context, attraction),
+                  const SizedBox(height: 24),
+
+                  // 7. Action Buttons: Directions & Official Portal Booking
                   Row(
                     children: [
                       Expanded(
@@ -624,6 +656,284 @@ class _AttractionDetailScreenState
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommunityMediaShowcase(BuildContext context, AttractionModel attraction) {
+    final relatedReels = _relatedStories
+        .where((s) => s.mediaType == 'reel' || s.mediaType == 'snap')
+        .toList();
+    final relatedPosts = _relatedStories
+        .where((s) => s.mediaType == 'photo' || s.mediaType == 'story')
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.saffronPrimary.withAlpha(15),
+            AppColors.peacockTeal.withAlpha(15),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.saffronPrimary.withAlpha(40)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.video_library_rounded,
+                color: AppColors.saffronPrimary,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Devotee Reels & Sacred Snaps',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkSlate,
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => context.push(
+                  '/community/upload-photo?dest=${Uri.encodeComponent(attraction.nameEn)}',
+                ),
+                icon: const Icon(Icons.add_a_photo_rounded, size: 14),
+                label: const Text(
+                  'Add Reel',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  side: const BorderSide(color: AppColors.saffronPrimary),
+                  foregroundColor: AppColors.saffronPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Short video moments, Instagram-style darshan reels, and community stories uploaded at this shrine.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.subtleGrey,
+              height: 1.3,
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Horizontal Reels Cards
+          if (relatedReels.isNotEmpty) ...[
+            SizedBox(
+              height: 150,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: relatedReels.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (ctx, index) {
+                  final reel = relatedReels[index];
+                  return InkWell(
+                    onTap: () {
+                      showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (c) => ReelPlayerSheet(story: reel),
+                      );
+                    },
+                    child: Container(
+                      width: 100,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withAlpha(25),
+                            blurRadius: 4,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (reel.photoUrl != null)
+                            Image.network(
+                              reel.photoUrl!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  Container(color: Colors.black87),
+                            )
+                          else
+                            Container(color: Colors.black87),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withAlpha(220),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const Center(
+                            child: Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: Colors.white,
+                              size: 30,
+                            ),
+                          ),
+                          Positioned(
+                            top: 6,
+                            left: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: reel.mediaType == 'reel'
+                                    ? Colors.redAccent
+                                    : AppColors.peacockTeal,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                reel.mediaType.toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            bottom: 6,
+                            left: 6,
+                            right: 6,
+                            child: Text(
+                              reel.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
+
+          // Related Written Posts / Reviews
+          if (relatedPosts.isNotEmpty) ...[
+            const Text(
+              'Yatri Reviews & Tips:',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.darkSlate,
+              ),
+            ),
+            const SizedBox(height: 6),
+            ...relatedPosts.map((post) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: AppColors.saffronPrimary.withAlpha(30),
+                      child: Text(
+                        post.authorName.isNotEmpty
+                            ? post.authorName[0].toUpperCase()
+                            : 'Y',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.saffronPrimary,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                post.authorName,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    size: 14,
+                                    color: AppColors.marigoldSecondary,
+                                  ),
+                                  Text(
+                                    '${post.rating}.0',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            post.content,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF444444),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );

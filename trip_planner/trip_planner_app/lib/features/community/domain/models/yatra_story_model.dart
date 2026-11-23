@@ -5,11 +5,16 @@ class YatraStoryModel {
   final String? authorCity;
   final String title;
   final String targetDestination;
+  final String? attractionId; // Optional link to specific attraction (e.g. 'attraction-001')
   final String category; // 'story', 'darshan_tip', 'elder_guidance', 'ritual_review'
+  final String mediaType; // 'photo', 'reel', 'snap'
   final String content;
   final int rating; // 1 to 5
   final String? photoUrl;
   final String? photoCaption;
+  final String? videoUrl; // Video/Reel streaming link or asset
+  final String? reelAudioTitle; // e.g. 'Ambaji Temple Shankhnaad & Mangla Aarti'
+  final int viewsCount;
   final bool isVerified;
   final int likesCount;
   final DateTime createdAt;
@@ -21,11 +26,16 @@ class YatraStoryModel {
     this.authorCity,
     required this.title,
     required this.targetDestination,
+    this.attractionId,
     required this.category,
+    this.mediaType = 'photo',
     required this.content,
     this.rating = 5,
     this.photoUrl,
     this.photoCaption,
+    this.videoUrl,
+    this.reelAudioTitle,
+    this.viewsCount = 120,
     this.isVerified = true,
     this.likesCount = 0,
     required this.createdAt,
@@ -39,11 +49,16 @@ class YatraStoryModel {
       authorCity: json['author_city'] as String?,
       title: json['title'] as String? ?? '',
       targetDestination: json['target_destination'] as String? ?? 'All India',
+      attractionId: json['attraction_id'] as String?,
       category: json['category'] as String? ?? 'story',
+      mediaType: json['media_type'] as String? ?? 'photo',
       content: json['content'] as String? ?? '',
       rating: (json['rating'] as num?)?.toInt() ?? 5,
       photoUrl: json['photo_url'] as String?,
       photoCaption: json['photo_caption'] as String?,
+      videoUrl: json['video_url'] as String?,
+      reelAudioTitle: json['reel_audio_title'] as String?,
+      viewsCount: (json['views_count'] as num?)?.toInt() ?? 120,
       isVerified: json['is_verified'] as bool? ?? true,
       likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
       createdAt: json['created_at'] != null
@@ -60,11 +75,16 @@ class YatraStoryModel {
       'author_city': authorCity,
       'title': title,
       'target_destination': targetDestination,
+      'attraction_id': attractionId,
       'category': category,
+      'media_type': mediaType,
       'content': content,
       'rating': rating,
       'photo_url': photoUrl,
       'photo_caption': photoCaption,
+      'video_url': videoUrl,
+      'reel_audio_title': reelAudioTitle,
+      'views_count': viewsCount,
       'is_verified': isVerified,
       'likes_count': likesCount,
       'created_at': createdAt.toIso8601String(),
@@ -78,11 +98,16 @@ class YatraStoryModel {
     String? authorCity,
     String? title,
     String? targetDestination,
+    String? attractionId,
     String? category,
+    String? mediaType,
     String? content,
     int? rating,
     String? photoUrl,
     String? photoCaption,
+    String? videoUrl,
+    String? reelAudioTitle,
+    int? viewsCount,
     bool? isVerified,
     int? likesCount,
     DateTime? createdAt,
@@ -94,11 +119,16 @@ class YatraStoryModel {
       authorCity: authorCity ?? this.authorCity,
       title: title ?? this.title,
       targetDestination: targetDestination ?? this.targetDestination,
+      attractionId: attractionId ?? this.attractionId,
       category: category ?? this.category,
+      mediaType: mediaType ?? this.mediaType,
       content: content ?? this.content,
       rating: rating ?? this.rating,
       photoUrl: photoUrl ?? this.photoUrl,
       photoCaption: photoCaption ?? this.photoCaption,
+      videoUrl: videoUrl ?? this.videoUrl,
+      reelAudioTitle: reelAudioTitle ?? this.reelAudioTitle,
+      viewsCount: viewsCount ?? this.viewsCount,
       isVerified: isVerified ?? this.isVerified,
       likesCount: likesCount ?? this.likesCount,
       createdAt: createdAt ?? this.createdAt,

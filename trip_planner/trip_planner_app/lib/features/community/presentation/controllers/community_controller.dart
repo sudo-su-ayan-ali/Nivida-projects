@@ -15,6 +15,7 @@ class CommunityState {
   final List<YatraStoryModel> stories;
   final String selectedDestination;
   final String selectedCategory;
+  final String selectedMediaType; // 'all', 'photo', 'reel', 'snap'
   final String? errorMessage;
   final Set<String> likedStoryIds;
 
@@ -23,6 +24,7 @@ class CommunityState {
     this.stories = const [],
     this.selectedDestination = 'All',
     this.selectedCategory = 'all',
+    this.selectedMediaType = 'all',
     this.errorMessage,
     this.likedStoryIds = const {},
   });
@@ -32,6 +34,7 @@ class CommunityState {
     List<YatraStoryModel>? stories,
     String? selectedDestination,
     String? selectedCategory,
+    String? selectedMediaType,
     String? errorMessage,
     Set<String>? likedStoryIds,
   }) {
@@ -40,6 +43,7 @@ class CommunityState {
       stories: stories ?? this.stories,
       selectedDestination: selectedDestination ?? this.selectedDestination,
       selectedCategory: selectedCategory ?? this.selectedCategory,
+      selectedMediaType: selectedMediaType ?? this.selectedMediaType,
       errorMessage: errorMessage,
       likedStoryIds: likedStoryIds ?? this.likedStoryIds,
     );
@@ -67,6 +71,7 @@ class CommunityController extends Notifier<CommunityState> {
       final stories = await _repository.getStories(
         destination: state.selectedDestination,
         category: state.selectedCategory,
+        mediaType: state.selectedMediaType,
       );
       state = state.copyWith(isLoading: false, stories: stories);
     } catch (e) {
@@ -87,14 +92,23 @@ class CommunityController extends Notifier<CommunityState> {
     loadStories();
   }
 
+  void filterByMediaType(String mediaType) {
+    state = state.copyWith(selectedMediaType: mediaType);
+    loadStories();
+  }
+
   Future<bool> submitStory({
     required String title,
     required String destination,
+    String? attractionId,
     required String category,
+    String mediaType = 'photo',
     required String content,
     required int rating,
     String? photoUrl,
     String? photoCaption,
+    String? videoUrl,
+    String? reelAudioTitle,
     String? authorName,
     String? authorCity,
   }) async {
@@ -102,11 +116,15 @@ class CommunityController extends Notifier<CommunityState> {
       final newStory = await _repository.createStory(
         title: title,
         destination: destination,
+        attractionId: attractionId,
         category: category,
+        mediaType: mediaType,
         content: content,
         rating: rating,
         photoUrl: photoUrl,
         photoCaption: photoCaption,
+        videoUrl: videoUrl,
+        reelAudioTitle: reelAudioTitle,
         authorName: authorName,
         authorCity: authorCity,
       );
@@ -124,16 +142,24 @@ class CommunityController extends Notifier<CommunityState> {
 
   Future<bool> submitDarshanPhoto({
     required String destination,
+    String? attractionId,
     required String photoUrl,
     required String caption,
+    String mediaType = 'photo',
+    String? videoUrl,
+    String? reelAudioTitle,
     String? darshanTip,
     String? authorName,
   }) async {
     try {
       final newStory = await _repository.uploadDarshanPhoto(
         destination: destination,
+        attractionId: attractionId,
         photoUrl: photoUrl,
         caption: caption,
+        mediaType: mediaType,
+        videoUrl: videoUrl,
+        reelAudioTitle: reelAudioTitle,
         darshanTip: darshanTip,
         authorName: authorName,
       );

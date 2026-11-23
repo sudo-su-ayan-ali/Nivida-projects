@@ -6,6 +6,7 @@ import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/offline_banner.dart';
+import '../../../community/presentation/screens/community_feed_screen.dart';
 import '../controllers/discovery_controller.dart';
 import '../widgets/attraction_card.dart';
 
@@ -18,12 +19,21 @@ class DiscoveryScreen extends ConsumerStatefulWidget {
   ConsumerState<DiscoveryScreen> createState() => _DiscoveryScreenState();
 }
 
-class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
+class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
+  late final TabController _tabController;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+  }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _tabController.dispose();
     super.dispose();
   }
 
@@ -62,9 +72,9 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       },
     ];
 
-    final content = Column(
+    // Places & Attractions list view
+    final placesView = Column(
       children: [
-        const OfflineBanner(),
         // 1. Search Bar
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -353,16 +363,70 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                   child: LanguageSelector(),
                 ),
               ],
+              bottom: TabBar(
+                controller: _tabController,
+                indicatorColor: AppColors.saffronPrimary,
+                indicatorWeight: 3,
+                labelColor: AppColors.saffronPrimary,
+                unselectedLabelColor: AppColors.subtleGrey,
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                tabs: const [
+                  Tab(
+                    icon: Icon(Icons.place_rounded, size: 18),
+                    text: 'Sacred Places',
+                  ),
+                  Tab(
+                    icon: Icon(Icons.video_library_rounded, size: 18),
+                    text: 'Community & Reels',
+                  ),
+                ],
+              ),
             )
           : null,
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.saffronPrimary,
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.map_rounded),
-        label: const Text('Explore on Map', style: TextStyle(fontWeight: FontWeight.bold)),
-        onPressed: () => context.push('/map'),
+        icon: const Icon(Icons.add_a_photo_rounded),
+        label: const Text('Post Story / Reel', style: TextStyle(fontWeight: FontWeight.bold)),
+        onPressed: () => context.push('/community/upload-photo'),
       ),
-      body: content,
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          if (!widget.showAppBar) ...[
+            Container(
+              color: Colors.white,
+              child: TabBar(
+                controller: _tabController,
+                indicatorColor: AppColors.saffronPrimary,
+                indicatorWeight: 3,
+                labelColor: AppColors.saffronPrimary,
+                unselectedLabelColor: AppColors.subtleGrey,
+                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                tabs: const [
+                  Tab(
+                    icon: Icon(Icons.place_rounded, size: 18),
+                    text: 'Sacred Places',
+                  ),
+                  Tab(
+                    icon: Icon(Icons.video_library_rounded, size: 18),
+                    text: 'Community & Reels',
+                  ),
+                ],
+              ),
+            ),
+          ],
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                placesView,
+                const CommunityFeedScreen(showAppBar: false),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
 
     return scaffold;
