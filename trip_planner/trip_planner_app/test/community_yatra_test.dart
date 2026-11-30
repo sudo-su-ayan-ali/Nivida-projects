@@ -246,7 +246,7 @@ void main() {
       expect(find.text('Please enter a title'), findsOneWidget);
     });
 
-    testWidgets('PhotoUploaderScreen renders sample darshan moments and photo preview input', (tester) async {
+    testWidgets('PhotoUploaderScreen renders sample darshan moments and camera capture buttons', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -260,8 +260,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('Upload Sacred Darshan Photo'), findsOneWidget);
-      expect(find.text('Sacred Moment Caption'), findsOneWidget);
+      expect(find.text('Capture & Upload Sacred Moments'), findsOneWidget);
+      expect(find.text('Record Video / Reel'), findsOneWidget);
+      expect(find.text('Snap Darshan Photo'), findsOneWidget);
       expect(find.text('Publish Darshan Photo'), findsOneWidget);
     });
 

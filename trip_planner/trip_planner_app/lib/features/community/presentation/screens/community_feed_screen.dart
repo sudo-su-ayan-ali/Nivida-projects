@@ -622,6 +622,15 @@ class CommunityFeedScreen extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
+                leading: const Icon(Icons.videocam_rounded, color: Colors.redAccent),
+                title: const Text('Record Sacred Reel / Snap Photo'),
+                subtitle: const Text('Open camera to record a devotional reel, click photo, or select from gallery'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  context.push('/community/upload-photo');
+                },
+              ),
+              ListTile(
                 leading: const Icon(Icons.edit_note_rounded, color: AppColors.saffronPrimary),
                 title: const Text('Share Yatra Story / Review'),
                 subtitle: const Text('Write personal experiences, darshan tips, and elder care insights'),
@@ -631,7 +640,7 @@ class CommunityFeedScreen extends ConsumerWidget {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.photo_camera_rounded, color: AppColors.peacockTeal),
+                leading: const Icon(Icons.photo_library_rounded, color: AppColors.peacockTeal),
                 title: const Text('Upload Sacred Darshan Photo or Reel'),
                 subtitle: const Text('Share beautiful shrine architecture, reels, and snaps'),
                 onTap: () {

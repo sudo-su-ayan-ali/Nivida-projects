@@ -4,6 +4,35 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-30] - In-App Live Camera Capture, Video Recording & Gallery Picker for Reels/Snaps
+
+- **Task / Feature**:
+  1. **Built `SacredCameraScreen` (Direct Live Camera & Video Recorder)**:
+     - Designed and implemented a full-screen devotional in-app camera viewfinder (`SacredCameraScreen`) allowing yatris to record live devotional reels or click sacred snaps directly inside the app.
+     - Includes live video recording state machine with an animated pulse recording timer, max duration limit, camera flip (front/back), and flash toggle.
+     - Built-in pilgrimage composition reticle and rule-of-thirds grid painter to assist devotees in capturing sanctum and temple architectural views respectfully.
+  2. **Device Gallery & Video Picker Integration**:
+     - Embedded a direct device gallery bottom sheet accessible right from the viewfinder and photo uploader screen.
+     - Yatris who do not wish to shoot live can tap "Gallery" to browse, preview duration, and pick high-quality temple videos or darshan photos from their storage.
+  3. **Upgraded `PhotoUploaderScreen` Hero Actions**:
+     - Added two prominent top hero action cards: "Record Video / Reel" and "Snap Darshan Photo", both launching the in-app camera interface and auto-populating caption, audio title, destination, and preview upon capture.
+     - Updated quick action bottom sheets across `HomeScreen` and `CommunityFeedScreen` so the plus (+) icon directly surfaces "Record Live Video / Snap Darshan Photo".
+- **Rationale**: Provides pilgrims with a seamless, intuitive capture workflow (matching modern social camera apps like Instagram Reels) while catering to both yatris wishing to shoot live aarti moments or pick previously captured media from their gallery.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/community/presentation/screens/sacred_camera_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/photo_uploader_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/community_feed_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/test/community_yatra_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Code review across all camera capture flows: timer lifecycle safety, animation disposal, strict null safety.
+  - Widget tests updated and verified in `community_yatra_test.dart`.
+- **Next Actions / Open Questions**:
+  - Optional integration with native device hardware camera plugin (`camera`) when platform channel permissions for physical hardware builds are configured.
+
+---
+
 ## [2026-11-30] - Fix Explore Tab Viewport Scroll Constraints & Interactive Reels Comments / Share Desk
 
 - **Task / Feature**:

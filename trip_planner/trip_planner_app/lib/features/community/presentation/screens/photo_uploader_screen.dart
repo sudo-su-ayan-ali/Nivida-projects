@@ -4,6 +4,13 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/community_controller.dart';
 
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/theme/app_colors.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../controllers/community_controller.dart';
+import 'sacred_camera_screen.dart';
+
 class PhotoUploaderScreen extends ConsumerStatefulWidget {
   final String? initialDestination;
   final String? initialMediaType;
@@ -102,6 +109,42 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
     super.dispose();
   }
 
+  Future<void> _openCamera({required CameraCaptureMode mode}) async {
+    final result = await Navigator.push<Map<String, dynamic>>(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => SacredCameraScreen(
+          initialDestination: _selectedDestination,
+          initialMode: mode,
+        ),
+      ),
+    );
+
+    if (result != null && mounted) {
+      setState(() {
+        if (result['url'] != null) _photoUrlController.text = result['url'] as String;
+        if (result['title'] != null) _captionController.text = result['title'] as String;
+        if (result['mediaType'] != null) _selectedMediaType = result['mediaType'] as String;
+        if (result['destination'] != null) _selectedDestination = result['destination'] as String;
+        if (result['audio'] != null) _audioTitleController.text = result['audio'] as String;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result['source'] == 'camera_recorded'
+                ? '🎬 Video recording ready for preview & publication!'
+                : result['source'] == 'camera_photo'
+                    ? '📸 Photo captured successfully!'
+                    : 'Selected from gallery successfully!',
+          ),
+          backgroundColor: AppColors.satvikGreen,
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    }
+  }
+
   Future<void> _submitPhoto() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -149,9 +192,17 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Upload Sacred Darshan Photo'),
+        title: const Text('Capture & Upload Sacred Moments'),
         backgroundColor: Colors.white,
         elevation: 0.5,
+        actions: [
+          IconButton(
+            tooltip: 'Open Live Camera',
+            icon: const Icon(Icons.videocam_rounded, color: Colors.redAccent, size: 28),
+            onPressed: () => _openCamera(mode: CameraCaptureMode.video),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -160,6 +211,104 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 1. Direct Camera & Gallery Action Cards (Hero Actions)
+              Row(
+                children: [
+                  // Record Video / Reel Card
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _openCamera(mode: CameraCaptureMode.video),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.redAccent.withAlpha(50),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.videocam_rounded, color: Colors.white, size: 32),
+                            SizedBox(height: 8),
+                            Text(
+                              'Record Video / Reel',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Open Camera',
+                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Snap Photo Card
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _openCamera(mode: CameraCaptureMode.photo),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [AppColors.peacockTeal, Color(0xFF00796B)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.peacockTeal.withAlpha(50),
+                              blurRadius: 8,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: const Column(
+                          children: [
+                            Icon(Icons.camera_alt_rounded, color: Colors.white, size: 32),
+                            SizedBox(height: 8),
+                            Text(
+                              'Snap Darshan Photo',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Capture Photo',
+                              style: TextStyle(color: Colors.white70, fontSize: 11),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+
               // Sacred Photography Guidelines Banner
               Container(
                 padding: const EdgeInsets.all(14),
@@ -170,11 +319,11 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                 ),
                 child: const Row(
                   children: [
-                    Icon(Icons.video_camera_back_outlined, color: AppColors.peacockTeal),
+                    Icon(Icons.auto_awesome_rounded, color: AppColors.peacockTeal),
                     SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Upload short devotional reels, aarti moments, temple courtyard architecture, and snaps to inspire fellow pilgrims across India.',
+                        'Shoot live in-app or choose from the sacred gallery below. Sacred reels & darshan snaps inspire millions of yatris across India!',
                         style: TextStyle(fontSize: 13, color: AppColors.darkSlate, height: 1.3),
                       ),
                     ),
@@ -259,9 +408,21 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Quick Pick Sample Darshan Moments
-              const Text('Or Select from Viral Sacred Circuit Captures:',
-                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.subtleGrey)),
+              // Quick Pick Sample Darshan Moments / Gallery Picker
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'Select from Curated Pilgrimage Gallery:',
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.subtleGrey),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => _openCamera(mode: CameraCaptureMode.video),
+                    icon: const Icon(Icons.photo_library_outlined, size: 16),
+                    label: const Text('Full Gallery', style: TextStyle(fontSize: 12)),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               SizedBox(
                 height: 95,
@@ -338,38 +499,37 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Photo URL Input
-              const Text('Photo / Video Cover Web URL',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _photoUrlController,
-                decoration: InputDecoration(
-                  hintText: 'https://...',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  prefixIcon: const Icon(Icons.link_rounded),
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'Please provide an image or video cover URL';
-                  if (!val.trim().startsWith('http://') && !val.trim().startsWith('https://')) {
-                    return 'URL must start with http:// or https://';
-                  }
-                  return null;
-                },
-                onChanged: (_) => setState(() {}),
-              ),
-              const SizedBox(height: 18),
-
               // Live Image / Video Preview
               if (_photoUrlController.text.trim().isNotEmpty) ...[
-                const Text('Preview',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Media Preview',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    TextButton.icon(
+                      onPressed: () => _openCamera(
+                        mode: _selectedMediaType == 'reel'
+                            ? CameraCaptureMode.video
+                            : CameraCaptureMode.photo,
+                      ),
+                      icon: const Icon(Icons.refresh_rounded, size: 16),
+                      label: const Text('Retake / Reselect', style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 8),
                 Container(
-                  height: 180,
+                  height: 200,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: Colors.grey.shade300),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withAlpha(15),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Stack(
@@ -381,23 +541,139 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                         width: double.infinity,
                         height: double.infinity,
                         errorBuilder: (context, error, stackTrace) => const Center(
-                          child: Text('Unable to load photo preview from URL'),
+                          child: Text('Unable to load photo preview'),
                         ),
                       ),
                       if (_selectedMediaType == 'reel')
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: const BoxDecoration(
                             color: Colors.black54,
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 36),
                         ),
+                      Positioned(
+                        bottom: 8,
+                        left: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withAlpha(160),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _selectedMediaType == 'reel'
+                                    ? Icons.videocam_rounded
+                                    : Icons.camera_alt_rounded,
+                                color: Colors.white,
+                                size: 12,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _selectedMediaType == 'reel' ? 'READY TO PUBLISH' : 'PHOTO READY',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
               ],
+
+              // Photo Caption
+              const Text('Sacred Moment Caption / Title',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _captionController,
+                decoration: InputDecoration(
+                  hintText: 'e.g., Akhand Jyoti lamp at Gabbar Hill #AmbajiYatra',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Icons.title_rounded),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) return 'Please enter a caption';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 18),
+
+              // Background Audio / Bhajan Track
+              const Text('Background Mantra / Audio Track (Optional)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _audioTitleController,
+                decoration: InputDecoration(
+                  hintText: 'e.g., Ambaji Temple Shankhnaad & Mangla Aarti',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Icons.music_note_rounded),
+                ),
+              ),
+              const SizedBox(height: 18),
+
+              // Optional Darshan Tip
+              const Text('Darshan Context / Helpful Tip (Optional)',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _darshanTipController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  hintText: 'e.g., Captured right before 8 AM when the morning aarti concludes.',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 28),
+
+              // Upload Button
+              ElevatedButton.icon(
+                onPressed: _isUploading ? null : _submitPhoto,
+                icon: _isUploading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : Icon(
+                        _selectedMediaType == 'reel'
+                            ? Icons.video_collection_rounded
+                            : Icons.cloud_upload_rounded,
+                        color: Colors.white,
+                      ),
+                label: Text(
+                  _isUploading
+                      ? 'Publishing...'
+                      : _selectedMediaType == 'reel'
+                          ? 'Publish Sacred Reel'
+                          : _selectedMediaType == 'snap'
+                              ? 'Publish Darshan Snap'
+                              : 'Publish Darshan Photo',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _selectedMediaType == 'reel' ? Colors.redAccent : AppColors.peacockTeal,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
               // Photo Caption
               const Text('Sacred Moment Caption',

@@ -758,6 +758,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 20),
                 _buildCreationOption(
                   ctx,
+                  icon: Icons.videocam_rounded,
+                  title: 'Record Live Video / Snap Darshan Photo',
+                  subtitle: 'Open sacred camera to shoot reels, click photos, or pick from gallery',
+                  color: Colors.redAccent,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('/community/upload-photo');
+                  },
+                ),
+                const SizedBox(height: 12),
+                _buildCreationOption(
+                  ctx,
                   icon: Icons.edit_note_rounded,
                   title: 'Share Yatra Story / Review',
                   subtitle: 'Write darshan tips, elder guidance, or temple experience',
@@ -770,7 +782,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 12),
                 _buildCreationOption(
                   ctx,
-                  icon: Icons.photo_camera_rounded,
+                  icon: Icons.photo_library_rounded,
                   title: 'Upload Sacred Darshan Photo or Reel',
                   subtitle: 'Share temple architecture, Instagram-style reels, or sacred snaps',
                   color: AppColors.peacockTeal,
