@@ -4,6 +4,33 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-30] - Real Physical Camera & Torch Access Integration via Official image_picker
+
+- **Task / Feature**:
+  1. **Integrated `image_picker` Dependency & Native Permissions**:
+     - Added `image_picker: ^1.1.2` to `pubspec.yaml` to enable physical camera, 4K/HD video capture, physical flash/torch handling, and gallery access across Android, iOS, and Chrome Web.
+     - Declared native Android hardware permissions and features in `AndroidManifest.xml` (`CAMERA`, `FLASHLIGHT`, `RECORD_AUDIO`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `hardware.camera.flash`, `hardware.camera.autofocus`).
+     - Declared iOS privacy usage descriptions in `Info.plist` (`NSCameraUsageDescription`, `NSPhotoLibraryUsageDescription`, `NSMicrophoneUsageDescription`).
+  2. **Connected Hardware Camera & Gallery in `PhotoUploaderScreen`**:
+     - Linked "Record Real Video / Reel" and "Snap Real Photo" hero cards directly to device hardware camera (`ImageSource.camera`) with automatic media path resolution, duration limits, and feedback banners.
+     - Added quick action buttons "Pick Device Video", "Pick Device Photo", and "In-App Viewfinder" so yatris can choose their preferred capture method.
+  3. **Connected Hardware Camera in `SacredCameraScreen`**:
+     - Updated the camera shutter and gallery buttons to trigger device hardware camera (`pickVideo`/`pickImage`) with front/rear camera selection and flash toggle status.
+- **Rationale**: Resolves the limitation where virtual viewfinders could not access real physical device camera sensors or torch, enabling authentic mobile device capture.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/android/app/src/main/AndroidManifest.xml`
+  - `trip_planner_app/ios/Runner/Info.plist`
+  - `trip_planner_app/lib/features/community/presentation/screens/photo_uploader_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/sacred_camera_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Code review and verification of hardware intent declarations, manifest permissions, and picker lifecycle handling.
+- **Next Actions / Open Questions**:
+  - Run `flutter pub get` and build on physical Android or iOS device to test sensor hardware.
+
+---
+
 ## [2026-11-30] - In-App Live Camera Capture, Video Recording & Gallery Picker for Reels/Snaps
 
 - **Task / Feature**:

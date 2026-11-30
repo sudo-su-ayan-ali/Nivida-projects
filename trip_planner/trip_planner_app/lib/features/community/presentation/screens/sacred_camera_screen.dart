@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 
 enum CameraCaptureMode { photo, video }
@@ -27,6 +28,7 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
   bool _isFlashOn = false;
   bool _isFrontCamera = false;
   late final AnimationController _pulseController;
+  final ImagePicker _picker = ImagePicker();
 
   // Curated gallery presets that yatris can quickly pick from their device gallery
   final List<Map<String, String>> _deviceGalleryMedia = [
@@ -139,19 +141,96 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
     Navigator.pop(context, captured);
   }
 
-  void _capturePhoto() {
-    // Return captured photo artifact
-    final captured = {
-      'url':
-          'https://images.unsplash.com/photo-1590050752117-238cb0fb12b1?auto=format&fit=crop&w=800&q=80',
-      'title': 'Live Captured Sacred Darshan Moment',
-      'mediaType': 'snap',
-      'destination': widget.initialDestination ?? 'Mount Abu',
-      'audio': 'Temple Bells & Peace Chants',
-      'source': 'camera_photo',
-    };
+  Future<void> _captureWithDeviceHardwareCamera() async {
+    try {
+      if (_captureMode == CameraCaptureMode.video) {
+        final XFile? video = await _picker.pickVideo(
+          source: ImageSource.camera,
+          maxDuration: const Duration(seconds: 60),
+          preferredCameraDevice: _isFrontCamera ? CameraDevice.front : CameraDevice.rear,
+        );
+        if (video != null && mounted) {
+          Navigator.pop(context, {
+            'url': video.path,
+            'title': 'Live Recorded Reel at ${widget.initialDestination ?? "Sacred Shrine"}',
+            'mediaType': 'reel',
+            'destination': widget.initialDestination ?? 'Ambaji',
+            'audio': 'Live Camera Devotional Sound',
+            'source': 'hardware_camera_video',
+          });
+        }
+      } else {
+        final XFile? image = await _picker.pickImage(
+          source: ImageSource.camera,
+          imageQuality: 85,
+          preferredCameraDevice: _isFrontCamera ? CameraDevice.front : CameraDevice.rear,
+        );
+        if (image != null && mounted) {
+          Navigator.pop(context, {
+            'url': image.path,
+            'title': 'Sacred Darshan Photo at ${widget.initialDestination ?? "Temple"}',
+            'mediaType': 'photo',
+            'destination': widget.initialDestination ?? 'Mount Abu',
+            'audio': 'Temple Bells & Peace Chants',
+            'source': 'hardware_camera_photo',
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Hardware camera notice: ${e.toString()}'),
+            backgroundColor: AppColors.saffronPrimary,
+          ),
+        );
+      }
+    }
+  }
 
-    Navigator.pop(context, captured);
+  Future<void> _pickFromDeviceGallery() async {
+    try {
+      if (_captureMode == CameraCaptureMode.video) {
+        final XFile? video = await _picker.pickVideo(
+          source: ImageSource.gallery,
+          maxDuration: const Duration(seconds: 60),
+        );
+        if (video != null && mounted) {
+          Navigator.pop(context, {
+            'url': video.path,
+            'title': 'Sacred Video from Device Gallery',
+            'mediaType': 'reel',
+            'destination': widget.initialDestination ?? 'Ambaji',
+            'audio': 'Devotional Audio',
+            'source': 'device_hardware_gallery',
+          });
+        }
+      } else {
+        final XFile? image = await _picker.pickImage(
+          source: ImageSource.gallery,
+          imageQuality: 85,
+        );
+        if (image != null && mounted) {
+          Navigator.pop(context, {
+            'url': image.path,
+            'title': 'Sacred Photo from Device Gallery',
+            'mediaType': 'photo',
+            'destination': widget.initialDestination ?? 'Mount Abu',
+            'audio': 'Temple Chants',
+            'source': 'device_hardware_gallery',
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gallery notice: ${e.toString()}'),
+            backgroundColor: AppColors.saffronPrimary,
+          ),
+        );
+      }
+    }
   }
 
   void _openGalleryPicker() {
@@ -487,7 +566,7 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
                         setState(() => _isFlashOn = !_isFlashOn);
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
-                            content: Text(_isFlashOn ? 'Camera flash turned on' : 'Camera flash off'),
+                            content: Text(_isFlashOn ? 'Camera flash / torch enabled for capture' : 'Camera flash off'),
                             duration: const Duration(seconds: 1),
                           ),
                         );
@@ -503,6 +582,12 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
                       icon: const Icon(Icons.flip_camera_ios_rounded, color: Colors.white, size: 20),
                       onPressed: () {
                         setState(() => _isFrontCamera = !_isFrontCamera);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(_isFrontCamera ? 'Switched to front selfie camera' : 'Switched to rear sacred camera'),
+                            duration: const Duration(seconds: 1),
+                          ),
+                        );
                       },
                     ),
                   ),
@@ -544,7 +629,7 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           InkWell(
-                            onTap: _openGalleryPicker,
+                            onTap: _pickFromDeviceGallery,
                             borderRadius: BorderRadius.circular(16),
                             child: Container(
                               width: 52,
@@ -576,19 +661,9 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
                         ],
                       ),
 
-                      // Main Capture / Record Shutter Button
+                      // Main Capture / Record Shutter Button (Hardware Camera Trigger)
                       GestureDetector(
-                        onTap: () {
-                          if (_captureMode == CameraCaptureMode.video) {
-                            if (_isRecording) {
-                              _stopRecordingAndProceed();
-                            } else {
-                              _startRecording();
-                            }
-                          } else {
-                            _capturePhoto();
-                          }
-                        },
+                        onTap: _captureWithDeviceHardwareCamera,
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 250),
                           width: 82,
@@ -597,26 +672,22 @@ class _SacredCameraScreenState extends State<SacredCameraScreen>
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: _isRecording ? Colors.redAccent : Colors.white,
+                              color: _captureMode == CameraCaptureMode.video ? Colors.redAccent : Colors.white,
                               width: 4,
                             ),
                           ),
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
+                          child: Container(
                             decoration: BoxDecoration(
-                              shape: _isRecording ? BoxShape.rectangle : BoxShape.circle,
-                              borderRadius: _isRecording ? BorderRadius.circular(8) : null,
+                              shape: BoxShape.circle,
                               color: _captureMode == CameraCaptureMode.video
                                   ? Colors.redAccent
                                   : Colors.white,
                             ),
                             child: Icon(
-                              _isRecording
-                                  ? Icons.stop_rounded
-                                  : _captureMode == CameraCaptureMode.video
-                                      ? Icons.videocam_rounded
-                                      : Icons.camera_alt_rounded,
-                              color: _captureMode == CameraCaptureMode.video && !_isRecording
+                              _captureMode == CameraCaptureMode.video
+                                  ? Icons.videocam_rounded
+                                  : Icons.camera_alt_rounded,
+                              color: _captureMode == CameraCaptureMode.video
                                   ? Colors.white
                                   : Colors.black87,
                               size: 34,

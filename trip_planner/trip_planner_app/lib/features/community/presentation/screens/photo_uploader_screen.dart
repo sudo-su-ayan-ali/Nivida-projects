@@ -6,6 +6,7 @@ import '../controllers/community_controller.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/community_controller.dart';
@@ -31,6 +32,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   late final TextEditingController _captionController;
   late final TextEditingController _darshanTipController;
   late final TextEditingController _audioTitleController;
+  final ImagePicker _picker = ImagePicker();
 
   late String _selectedDestination;
   late String _selectedMediaType;
@@ -107,6 +109,64 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
     _audioTitleController.dispose();
     _darshanTipController.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickWithNativeImagePicker({
+    required ImageSource source,
+    required bool isVideo,
+  }) async {
+    try {
+      if (isVideo) {
+        final XFile? video = await _picker.pickVideo(
+          source: source,
+          maxDuration: const Duration(seconds: 60),
+        );
+        if (video != null && mounted) {
+          setState(() {
+            _photoUrlController.text = video.path;
+            _selectedMediaType = 'reel';
+            if (_captionController.text.isEmpty) {
+              _captionController.text = 'Devotional Video at $_selectedDestination';
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('🎬 Video loaded from ${source == ImageSource.camera ? "Hardware Camera" : "Gallery"}!'),
+              backgroundColor: AppColors.satvikGreen,
+            ),
+          );
+        }
+      } else {
+        final XFile? image = await _picker.pickImage(
+          source: source,
+          imageQuality: 85,
+        );
+        if (image != null && mounted) {
+          setState(() {
+            _photoUrlController.text = image.path;
+            _selectedMediaType = 'photo';
+            if (_captionController.text.isEmpty) {
+              _captionController.text = 'Sacred Darshan Moment at $_selectedDestination';
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('📸 Photo loaded from ${source == ImageSource.camera ? "Hardware Camera" : "Gallery"}!'),
+              backgroundColor: AppColors.satvikGreen,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Camera/Picker access notice: ${e.toString()}'),
+            backgroundColor: AppColors.saffronPrimary,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _openCamera({required CameraCaptureMode mode}) async {
@@ -217,7 +277,10 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                   // Record Video / Reel Card
                   Expanded(
                     child: InkWell(
-                      onTap: () => _openCamera(mode: CameraCaptureMode.video),
+                      onTap: () => _pickWithNativeImagePicker(
+                        source: ImageSource.camera,
+                        isVideo: true,
+                      ),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
@@ -241,7 +304,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                             Icon(Icons.videocam_rounded, color: Colors.white, size: 32),
                             SizedBox(height: 8),
                             Text(
-                              'Record Video / Reel',
+                              'Record Real Video / Reel',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white,
@@ -251,7 +314,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Open Camera',
+                              'Hardware Camera',
                               style: TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],
@@ -263,7 +326,10 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                   // Snap Photo Card
                   Expanded(
                     child: InkWell(
-                      onTap: () => _openCamera(mode: CameraCaptureMode.photo),
+                      onTap: () => _pickWithNativeImagePicker(
+                        source: ImageSource.camera,
+                        isVideo: false,
+                      ),
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
@@ -287,7 +353,7 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                             Icon(Icons.camera_alt_rounded, color: Colors.white, size: 32),
                             SizedBox(height: 8),
                             Text(
-                              'Snap Darshan Photo',
+                              'Snap Real Photo',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white,
@@ -297,11 +363,58 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
                             ),
                             SizedBox(height: 2),
                             Text(
-                              'Capture Photo',
+                              'Hardware Camera',
                               style: TextStyle(color: Colors.white70, fontSize: 11),
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // Secondary Quick Action Row: Choose From Device Gallery vs In-App Viewfinder
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: AppColors.peacockTeal),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => _pickWithNativeImagePicker(
+                        source: ImageSource.gallery,
+                        isVideo: _selectedMediaType == 'reel',
+                      ),
+                      icon: const Icon(Icons.photo_library_rounded, color: AppColors.peacockTeal, size: 18),
+                      label: Text(
+                        _selectedMediaType == 'reel'
+                            ? 'Pick Device Video'
+                            : 'Pick Device Photo',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.peacockTeal, fontSize: 12),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: AppColors.saffronPrimary),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      onPressed: () => _openCamera(
+                        mode: _selectedMediaType == 'reel'
+                            ? CameraCaptureMode.video
+                            : CameraCaptureMode.photo,
+                      ),
+                      icon: const Icon(Icons.view_in_ar_rounded, color: AppColors.saffronPrimary, size: 18),
+                      label: const Text(
+                        'In-App Viewfinder',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.saffronPrimary, fontSize: 12),
                       ),
                     ),
                   ),

@@ -51,8 +51,12 @@
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Bharat Yatra needs camera access to record reels, take darshan photos, and capture temple architecture.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Bharat Yatra needs photo library access so you can select and upload sacred yatra photos and videos from your gallery.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Bharat Yatra needs microphone access for Yatra Mitra voice inquiries and voice-assisted pilgrimage search.</string>
+	<string>Bharat Yatra needs microphone access for recording video reels with audio, Yatra Mitra voice inquiries, and voice-assisted pilgrimage search.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Bharat Yatra uses speech recognition to convert your voice to text for Yatra Mitra guidance.</string>
 	<key>UIMainStoryboardFile</key>
