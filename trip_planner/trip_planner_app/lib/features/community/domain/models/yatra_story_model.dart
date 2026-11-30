@@ -1,3 +1,37 @@
+class YatraComment {
+  final String id;
+  final String authorName;
+  final String text;
+  final DateTime createdAt;
+
+  const YatraComment({
+    required this.id,
+    required this.authorName,
+    required this.text,
+    required this.createdAt,
+  });
+
+  factory YatraComment.fromJson(Map<String, dynamic> json) {
+    return YatraComment(
+      id: json['id'] as String? ?? 'cmt-${DateTime.now().millisecondsSinceEpoch}',
+      authorName: json['author_name'] as String? ?? 'Devotee Yatri',
+      text: json['text'] as String? ?? '',
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'author_name': authorName,
+      'text': text,
+      'created_at': createdAt.toIso8601String(),
+    };
+  }
+}
+
 class YatraStoryModel {
   final String id;
   final String? userId;
@@ -17,6 +51,7 @@ class YatraStoryModel {
   final int viewsCount;
   final bool isVerified;
   final int likesCount;
+  final List<YatraComment> comments;
   final DateTime createdAt;
 
   const YatraStoryModel({
@@ -38,10 +73,19 @@ class YatraStoryModel {
     this.viewsCount = 120,
     this.isVerified = true,
     this.likesCount = 0,
+    this.comments = const [],
     required this.createdAt,
   });
 
   factory YatraStoryModel.fromJson(Map<String, dynamic> json) {
+    var rawComments = json['comments'];
+    List<YatraComment> parsedComments = [];
+    if (rawComments is List) {
+      parsedComments = rawComments
+          .map((c) => YatraComment.fromJson(Map<String, dynamic>.from(c as Map)))
+          .toList();
+    }
+
     return YatraStoryModel(
       id: json['id'] as String,
       userId: json['user_id'] as String?,
@@ -61,6 +105,7 @@ class YatraStoryModel {
       viewsCount: (json['views_count'] as num?)?.toInt() ?? 120,
       isVerified: json['is_verified'] as bool? ?? true,
       likesCount: (json['likes_count'] as num?)?.toInt() ?? 0,
+      comments: parsedComments,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
@@ -87,6 +132,7 @@ class YatraStoryModel {
       'views_count': viewsCount,
       'is_verified': isVerified,
       'likes_count': likesCount,
+      'comments': comments.map((c) => c.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -110,6 +156,7 @@ class YatraStoryModel {
     int? viewsCount,
     bool? isVerified,
     int? likesCount,
+    List<YatraComment>? comments,
     DateTime? createdAt,
   }) {
     return YatraStoryModel(
@@ -131,6 +178,7 @@ class YatraStoryModel {
       viewsCount: viewsCount ?? this.viewsCount,
       isVerified: isVerified ?? this.isVerified,
       likesCount: likesCount ?? this.likesCount,
+      comments: comments ?? this.comments,
       createdAt: createdAt ?? this.createdAt,
     );
   }

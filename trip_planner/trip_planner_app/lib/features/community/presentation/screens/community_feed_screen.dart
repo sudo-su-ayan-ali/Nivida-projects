@@ -110,7 +110,7 @@ class CommunityFeedScreen extends ConsumerWidget {
 
         // 3. Reels & Snaps Horizontal Showcase Carousel
         if (state.stories.any((s) => s.mediaType == 'reel' || s.mediaType == 'snap')) ...[
-          _buildReelsTray(context, state.stories),
+          _buildReelsTray(context, state.stories, controller),
           const Divider(height: 1),
         ],
 
@@ -189,7 +189,7 @@ class CommunityFeedScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildReelsTray(BuildContext context, List<YatraStoryModel> stories) {
+  Widget _buildReelsTray(BuildContext context, List<YatraStoryModel> stories, CommunityController controller) {
     final reelsAndSnaps = stories.where((s) => s.mediaType == 'reel' || s.mediaType == 'snap').toList();
     if (reelsAndSnaps.isEmpty) return const SizedBox.shrink();
 
@@ -233,7 +233,19 @@ class CommunityFeedScreen extends ConsumerWidget {
                       context: context,
                       isScrollControlled: true,
                       backgroundColor: Colors.transparent,
-                      builder: (c) => ReelPlayerSheet(story: item),
+                      builder: (c) => ReelPlayerSheet(
+                        story: item,
+                        onAddComment: (storyId, authorName, text) {
+                          controller.addComment(
+                            storyId: storyId,
+                            authorName: authorName,
+                            text: text,
+                          );
+                        },
+                        onLikeToggle: () {
+                          controller.toggleLike(item.id);
+                        },
+                      ),
                     );
                   },
                   child: Container(
@@ -431,7 +443,19 @@ class CommunityFeedScreen extends ConsumerWidget {
                     context: context,
                     isScrollControlled: true,
                     backgroundColor: Colors.transparent,
-                    builder: (c) => ReelPlayerSheet(story: story),
+                    builder: (c) => ReelPlayerSheet(
+                      story: story,
+                      onAddComment: (storyId, authorName, text) {
+                        controller.addComment(
+                          storyId: storyId,
+                          authorName: authorName,
+                          text: text,
+                        );
+                      },
+                      onLikeToggle: () {
+                        controller.toggleLike(story.id);
+                      },
+                    ),
                   );
                 }
               },

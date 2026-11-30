@@ -750,7 +750,19 @@ class _AttractionDetailScreenState
                         context: context,
                         isScrollControlled: true,
                         backgroundColor: Colors.transparent,
-                        builder: (c) => ReelPlayerSheet(story: reel),
+                        builder: (c) => ReelPlayerSheet(
+                          story: reel,
+                          onAddComment: (storyId, authorName, text) {
+                            ref.read(communityControllerProvider.notifier).addComment(
+                                  storyId: storyId,
+                                  authorName: authorName,
+                                  text: text,
+                                );
+                          },
+                          onLikeToggle: () {
+                            ref.read(communityControllerProvider.notifier).toggleLike(reel.id);
+                          },
+                        ),
                       );
                     },
                     child: Container(

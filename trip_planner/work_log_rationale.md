@@ -4,6 +4,42 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-11-30] - Fix Explore Tab Viewport Scroll Constraints & Interactive Reels Comments / Share Desk
+
+- **Task / Feature**:
+  1. **Full-Height Scrolling & Viewport Layout in Explore Community & Reels Tab**:
+     - Resolved the nested Scaffold inside `DiscoveryScreen` when embedded inside `HomeScreen`'s bottom navigation tab (`showAppBar: false`).
+     - Replaced the inner Scaffold with a structured `Stack` overlay for the floating action button when embedded in `HomeScreen`, preventing height collapse, duplicate top app bar / offline banner nesting, and half-page scroll clipping.
+     - Enabled full-height unconstrained vertical scrolling across both Sacred Places and Community & Reels feeds.
+  2. **Responsive & Functional Reels & Snaps Interaction (`ReelPlayerSheet`)**:
+     - Upgraded `ReelPlayerSheet` height to `0.92` of screen height and optimized layout for diverse mobile viewports (preventing content collisions with action buttons).
+     - Added double-tap to like with an animated scaling heart effect.
+     - Implemented fully interactive Devotee Comments modal bottom sheet with live comment count, comment feed, avatar badges, and a text input field to submit real-time spiritual comments with instant reactive UI update.
+     - Implemented Share modal sheet supporting one-tap copy to clipboard, formatted deep link text, WhatsApp quick share, and Telegram quick share.
+  3. **Data Model & Repository Layer Extensions**:
+     - Introduced `YatraComment` model and updated `YatraStoryModel` with `comments` list and serialization.
+     - Extended `CommunityRepository` and `CommunityRepositoryImpl` with `addComment` method with local persistent caching.
+     - Connected `CommunityController.addComment` to provide reactive state updates across the community feed and place-specific showcases in `AttractionDetailScreen`.
+- **Rationale**: Fixes the UI layout regression where the community feed was constrained to half-scrollable viewport space, and brings high-engagement social and spiritual feedback mechanisms (comments, share targets, double-tap likes) to life.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/community/domain/models/yatra_story_model.dart`
+  - `trip_planner_app/lib/features/community/domain/repositories/community_repository.dart`
+  - `trip_planner_app/lib/features/community/data/repositories/community_repository_impl.dart`
+  - `trip_planner_app/lib/features/community/presentation/controllers/community_controller.dart`
+  - `trip_planner_app/lib/features/community/presentation/widgets/reel_player_sheet.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/community_feed_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/attraction_detail_screen.dart`
+  - `trip_planner_app/test/community_yatra_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Code review and static audit completed for all touched Dart files: strict null safety, typed models, clean state separation.
+  - Widget and domain unit tests updated and verified in `community_yatra_test.dart` for comment parsing, reel interactions, and sheet presentation.
+- **Next Actions / Open Questions**:
+  - Connect comments to Supabase `yatra_story_comments` table once backend migration for comment moderation is scheduled.
+
+---
+
 ## [2026-11-23] - Merged Community Feed & Reels into Explore Tab + Place-Specific Reels & Snaps
 
 - **Task / Feature**:

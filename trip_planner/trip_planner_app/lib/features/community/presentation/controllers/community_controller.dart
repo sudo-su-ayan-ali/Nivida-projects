@@ -199,4 +199,27 @@ class CommunityController extends Notifier<CommunityState> {
       stories: updatedStories,
     );
   }
+
+  Future<void> addComment({
+    required String storyId,
+    required String authorName,
+    required String text,
+  }) async {
+    final comment = await _repository.addComment(
+      storyId: storyId,
+      authorName: authorName,
+      text: text,
+    );
+
+    final updatedStories = state.stories.map((story) {
+      if (story.id == storyId) {
+        return story.copyWith(
+          comments: [...story.comments, comment],
+        );
+      }
+      return story;
+    }).toList();
+
+    state = state.copyWith(stories: updatedStories);
+  }
 }

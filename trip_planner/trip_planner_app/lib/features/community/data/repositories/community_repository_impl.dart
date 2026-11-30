@@ -33,6 +33,20 @@ class CommunityRepositoryImpl implements CommunityRepository {
       viewsCount: 1420,
       isVerified: true,
       likesCount: 384,
+      comments: [
+        YatraComment(
+          id: 'c-001',
+          authorName: 'Priyesh Mehta',
+          text: 'Har Har Mahadev! The Gabbar ropeway was very quick and smooth.',
+          createdAt: DateTime.now().subtract(const Duration(days: 1)),
+        ),
+        YatraComment(
+          id: 'c-002',
+          authorName: 'Kavita Joshi',
+          text: 'Bolo Ambey Maat ki Jai! Mangla aarti is blissful 🙏',
+          createdAt: DateTime.now().subtract(const Duration(hours: 12)),
+        ),
+      ],
       createdAt: DateTime.now().subtract(const Duration(days: 2)),
     ),
     // 2. Snap at Dilwara Temples (Mount Abu)
@@ -99,6 +113,14 @@ class CommunityRepositoryImpl implements CommunityRepository {
       viewsCount: 3820,
       isVerified: true,
       likesCount: 940,
+      comments: [
+        YatraComment(
+          id: 'c-003',
+          authorName: 'Sunil Pandey',
+          text: 'Har Har Gange! Truly divine experience at Dashashwamedh Ghat.',
+          createdAt: DateTime.now().subtract(const Duration(hours: 5)),
+        ),
+      ],
       createdAt: DateTime.now().subtract(const Duration(days: 1)),
     ),
     // 5. Sunset Snap at Somnath Jyotirlinga
@@ -300,6 +322,38 @@ class CommunityRepositoryImpl implements CommunityRepository {
       likedList.add(storyId);
       await prefs.setStringList('liked_yatra_story_ids', likedList);
     }
+  }
+
+  @override
+  Future<YatraComment> addComment({
+    required String storyId,
+    required String authorName,
+    required String text,
+  }) async {
+    final comment = YatraComment(
+      id: 'cmt-${DateTime.now().millisecondsSinceEpoch}',
+      authorName: authorName,
+      text: text,
+      createdAt: DateTime.now(),
+    );
+
+    // Save to local cache
+    try {
+      final current = await _loadLocalStories();
+      final index = current.indexWhere((s) => s.id == storyId);
+      if (index != -1) {
+        final story = current[index];
+        final updatedStory = story.copyWith(
+          comments: [...story.comments, comment],
+        );
+        current[index] = updatedStory;
+        final prefs = await SharedPreferences.getInstance();
+        final jsonStr = jsonEncode(current.map((s) => s.toJson()).toList());
+        await prefs.setString(_kLocalStoriesKey, jsonStr);
+      }
+    } catch (_) {}
+
+    return comment;
   }
 
   Future<List<YatraStoryModel>> _loadLocalStories() async {

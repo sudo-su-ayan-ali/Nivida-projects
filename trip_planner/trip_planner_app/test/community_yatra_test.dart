@@ -130,6 +130,27 @@ class MockCommunityRepository implements CommunityRepository {
 
   @override
   Future<void> likeStory(String storyId) async {}
+
+  @override
+  Future<YatraComment> addComment({
+    required String storyId,
+    required String authorName,
+    required String text,
+  }) async {
+    final comment = YatraComment(
+      id: 'cmt-mock-${DateTime.now().millisecondsSinceEpoch}',
+      authorName: authorName,
+      text: text,
+      createdAt: DateTime.now(),
+    );
+    final idx = _stories.indexWhere((s) => s.id == storyId);
+    if (idx != -1) {
+      _stories[idx] = _stories[idx].copyWith(
+        comments: [..._stories[idx].comments, comment],
+      );
+    }
+    return comment;
+  }
 }
 
 void main() {
@@ -242,6 +263,52 @@ void main() {
       expect(find.text('Upload Sacred Darshan Photo'), findsOneWidget);
       expect(find.text('Sacred Moment Caption'), findsOneWidget);
       expect(find.text('Publish Darshan Photo'), findsOneWidget);
+    });
+
+    testWidgets('ReelPlayerSheet renders controls and opens comments sheet', (tester) async {
+      final testStory = YatraStoryModel(
+        id: 'test-reel-01',
+        authorName: 'Aarav Devotee',
+        authorCity: 'Ambaji',
+        title: 'Divine Aarti Moments',
+        targetDestination: 'Ambaji',
+        category: 'ritual_review',
+        mediaType: 'reel',
+        content: 'Blissful aarti experience.',
+        rating: 5,
+        likesCount: 15,
+        comments: [
+          YatraComment(
+            id: 'c1',
+            authorName: 'Priyesh',
+            text: 'Jai Mata Di!',
+            createdAt: DateTime.now(),
+          ),
+        ],
+        createdAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ReelPlayerSheet(story: testStory),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      expect(find.text('YATRA REEL'), findsOneWidget);
+      expect(find.text('Divine Aarti Moments'), findsOneWidget);
+      expect(find.text('15'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget); // comment count
+
+      // Open comments
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Darshan Comments (1)'), findsOneWidget);
+      expect(find.text('Jai Mata Di!'), findsOneWidget);
     });
   });
 }

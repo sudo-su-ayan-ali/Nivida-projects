@@ -345,44 +345,99 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
       ],
     );
 
-    final scaffold = Scaffold(
-      appBar: widget.showAppBar
-          ? AppBar(
-              title: Text(
-                l10n.exploreTab,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
-              ),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.map_outlined),
-                  tooltip: 'View Pilgrimage Map',
-                  onPressed: () => context.push('/map'),
+    Widget bodyContent = Column(
+      children: [
+        if (widget.showAppBar) const OfflineBanner(),
+        if (!widget.showAppBar) ...[
+          Container(
+            color: Colors.white,
+            child: TabBar(
+              controller: _tabController,
+              indicatorColor: AppColors.saffronPrimary,
+              indicatorWeight: 3,
+              labelColor: AppColors.saffronPrimary,
+              unselectedLabelColor: AppColors.subtleGrey,
+              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              tabs: const [
+                Tab(
+                  icon: Icon(Icons.place_rounded, size: 18),
+                  text: 'Sacred Places',
                 ),
-                const Padding(
-                  padding: EdgeInsets.only(right: 16.0),
-                  child: LanguageSelector(),
+                Tab(
+                  icon: Icon(Icons.video_library_rounded, size: 18),
+                  text: 'Community & Reels',
                 ),
               ],
-              bottom: TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.saffronPrimary,
-                indicatorWeight: 3,
-                labelColor: AppColors.saffronPrimary,
-                unselectedLabelColor: AppColors.subtleGrey,
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                tabs: const [
-                  Tab(
-                    icon: Icon(Icons.place_rounded, size: 18),
-                    text: 'Sacred Places',
-                  ),
-                  Tab(
-                    icon: Icon(Icons.video_library_rounded, size: 18),
-                    text: 'Community & Reels',
-                  ),
-                ],
-              ),
-            )
-          : null,
+            ),
+          ),
+        ],
+        Expanded(
+          child: TabBarView(
+            controller: _tabController,
+            children: [
+              placesView,
+              const CommunityFeedScreen(showAppBar: false),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    if (!widget.showAppBar) {
+      return Stack(
+        children: [
+          bodyContent,
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              backgroundColor: AppColors.saffronPrimary,
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.add_a_photo_rounded),
+              label: const Text('Post Story / Reel', style: TextStyle(fontWeight: FontWeight.bold)),
+              onPressed: () => context.push('/community/upload-photo'),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final scaffold = Scaffold(
+      appBar: AppBar(
+        title: Text(
+          l10n.exploreTab,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.map_outlined),
+            tooltip: 'View Pilgrimage Map',
+            onPressed: () => context.push('/map'),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(right: 16.0),
+            child: LanguageSelector(),
+          ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          indicatorColor: AppColors.saffronPrimary,
+          indicatorWeight: 3,
+          labelColor: AppColors.saffronPrimary,
+          unselectedLabelColor: AppColors.subtleGrey,
+          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          tabs: const [
+            Tab(
+              icon: Icon(Icons.place_rounded, size: 18),
+              text: 'Sacred Places',
+            ),
+            Tab(
+              icon: Icon(Icons.video_library_rounded, size: 18),
+              text: 'Community & Reels',
+            ),
+          ],
+        ),
+      ),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppColors.saffronPrimary,
         foregroundColor: Colors.white,
@@ -390,43 +445,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
         label: const Text('Post Story / Reel', style: TextStyle(fontWeight: FontWeight.bold)),
         onPressed: () => context.push('/community/upload-photo'),
       ),
-      body: Column(
-        children: [
-          const OfflineBanner(),
-          if (!widget.showAppBar) ...[
-            Container(
-              color: Colors.white,
-              child: TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.saffronPrimary,
-                indicatorWeight: 3,
-                labelColor: AppColors.saffronPrimary,
-                unselectedLabelColor: AppColors.subtleGrey,
-                labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                tabs: const [
-                  Tab(
-                    icon: Icon(Icons.place_rounded, size: 18),
-                    text: 'Sacred Places',
-                  ),
-                  Tab(
-                    icon: Icon(Icons.video_library_rounded, size: 18),
-                    text: 'Community & Reels',
-                  ),
-                ],
-              ),
-            ),
-          ],
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                placesView,
-                const CommunityFeedScreen(showAppBar: false),
-              ],
-            ),
-          ),
-        ],
-      ),
+      body: bodyContent,
     );
 
     return scaffold;

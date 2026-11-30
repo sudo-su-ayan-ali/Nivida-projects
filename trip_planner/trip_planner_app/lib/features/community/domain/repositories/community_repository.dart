@@ -41,4 +41,11 @@ abstract class CommunityRepository {
 
   /// Like a story to foster community support
   Future<void> likeStory(String storyId);
+
+  /// Add a devotee comment on a story/reel
+  Future<YatraComment> addComment({
+    required String storyId,
+    required String authorName,
+    required String text,
+  });
 }
