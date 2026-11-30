@@ -7,16 +7,19 @@ This document serves as the chronological audit trail and engineering decision r
 ## [2026-11-30] - Fix Explore Tab Viewport Scroll Constraints & Interactive Reels Comments / Share Desk
 
 - **Task / Feature**:
-  1. **Full-Height Scrolling & Viewport Layout in Explore Community & Reels Tab**:
+  1. **Full-Height CustomScrollView Scrolling in Community & Reels Tab**:
+     - Converted `CommunityFeedScreen` from an outer fixed-height `Column` containing horizontal containers and an inner `Expanded(ListView)` to a unified `CustomScrollView` with `SliverToBoxAdapter` and `SliverList`.
+     - This allows the entire screen—destination chips, media filters, trending reels carousel, and the vertical stories/reels list—to scroll together smoothly without getting trapped in a half-screen nested scroll viewport.
+     - Added `SliverPadding` with bottom clearance for comfortable viewing above bottom navigation.
+  2. **Viewport Layout in Explore Tab**:
      - Resolved the nested Scaffold inside `DiscoveryScreen` when embedded inside `HomeScreen`'s bottom navigation tab (`showAppBar: false`).
      - Replaced the inner Scaffold with a structured `Stack` overlay for the floating action button when embedded in `HomeScreen`, preventing height collapse, duplicate top app bar / offline banner nesting, and half-page scroll clipping.
-     - Enabled full-height unconstrained vertical scrolling across both Sacred Places and Community & Reels feeds.
-  2. **Responsive & Functional Reels & Snaps Interaction (`ReelPlayerSheet`)**:
-     - Upgraded `ReelPlayerSheet` height to `0.92` of screen height and optimized layout for diverse mobile viewports (preventing content collisions with action buttons).
+  3. **Responsive & Functional Reels & Snaps Interaction (`ReelPlayerSheet`)**:
+     - Upgraded `ReelPlayerSheet` height to `0.92` of screen height and optimized layout for diverse mobile viewports.
      - Added double-tap to like with an animated scaling heart effect.
      - Implemented fully interactive Devotee Comments modal bottom sheet with live comment count, comment feed, avatar badges, and a text input field to submit real-time spiritual comments with instant reactive UI update.
      - Implemented Share modal sheet supporting one-tap copy to clipboard, formatted deep link text, WhatsApp quick share, and Telegram quick share.
-  3. **Data Model & Repository Layer Extensions**:
+  4. **Data Model & Repository Layer Extensions**:
      - Introduced `YatraComment` model and updated `YatraStoryModel` with `comments` list and serialization.
      - Extended `CommunityRepository` and `CommunityRepositoryImpl` with `addComment` method with local persistent caching.
      - Connected `CommunityController.addComment` to provide reactive state updates across the community feed and place-specific showcases in `AttractionDetailScreen`.

@@ -39,122 +39,144 @@ class CommunityFeedScreen extends ConsumerWidget {
       {'key': 'photo', 'label': '📖 Yatra Stories', 'icon': Icons.menu_book_rounded},
     ];
 
-    final content = Column(
-      children: [
-        // 1. Destination filter horizontal list
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          height: 48,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: destinations.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (ctx, index) {
-              final dest = destinations[index];
-              final isSelected = state.selectedDestination == dest;
-              return ChoiceChip(
-                label: Text(dest),
-                selected: isSelected,
-                selectedColor: AppColors.saffronPrimary,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.darkSlate,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-                onSelected: (_) => controller.filterByDestination(dest),
-              );
-            },
-          ),
-        ),
-
-        // 2. Media Type filter chips (Reels, Snaps, Stories)
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.only(bottom: 6),
-          height: 44,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: mediaFilters.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 8),
-            itemBuilder: (ctx, index) {
-              final item = mediaFilters[index];
-              final key = item['key'] as String;
-              final label = item['label'] as String;
-              final icon = item['icon'] as IconData;
-              final isSelected = state.selectedMediaType == key;
-
-              return FilterChip(
-                avatar: Icon(
-                  icon,
-                  size: 14,
-                  color: isSelected ? Colors.white : AppColors.peacockTeal,
-                ),
-                label: Text(label),
-                selected: isSelected,
-                selectedColor: AppColors.peacockTeal,
-                checkmarkColor: Colors.white,
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.darkSlate,
-                  fontWeight: FontWeight.w500,
-                  fontSize: 11,
-                ),
-                onSelected: (_) => controller.filterByMediaType(key),
-              );
-            },
-          ),
-        ),
-        const Divider(height: 1),
-
-        // 3. Reels & Snaps Horizontal Showcase Carousel
-        if (state.stories.any((s) => s.mediaType == 'reel' || s.mediaType == 'snap')) ...[
-          _buildReelsTray(context, state.stories, controller),
-          const Divider(height: 1),
-        ],
-
-        // 4. Story Feed List
-        Expanded(
-          child: state.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : state.stories.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.auto_stories_outlined, size: 48, color: Colors.grey),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'No community stories or reels yet for this filter.',
-                            style: TextStyle(color: Colors.grey, fontSize: 15),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: () => context.push('/community/compose'),
-                            icon: const Icon(Icons.edit_note_rounded),
-                            label: const Text('Be First to Share a Story or Reel'),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppColors.saffronPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: () => controller.loadStories(),
-                      child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: state.stories.length,
-                        itemBuilder: (ctx, index) {
-                          final story = state.stories[index];
-                          final isLiked = state.likedStoryIds.contains(story.id);
-                          return _buildStoryCard(context, story, isLiked, controller);
-                        },
-                      ),
+    final content = RefreshIndicator(
+      onRefresh: () => controller.loadStories(),
+      color: AppColors.saffronPrimary,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          // 1. Destination filter horizontal list
+          SliverToBoxAdapter(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              height: 48,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: destinations.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (ctx, index) {
+                  final dest = destinations[index];
+                  final isSelected = state.selectedDestination == dest;
+                  return ChoiceChip(
+                    label: Text(dest),
+                    selected: isSelected,
+                    selectedColor: AppColors.saffronPrimary,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : AppColors.darkSlate,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
                     ),
-        ),
-      ],
+                    onSelected: (_) => controller.filterByDestination(dest),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          // 2. Media Type filter chips (Reels, Snaps, Stories)
+          SliverToBoxAdapter(
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.only(bottom: 6),
+              height: 44,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: mediaFilters.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (ctx, index) {
+                  final item = mediaFilters[index];
+                  final key = item['key'] as String;
+                  final label = item['label'] as String;
+                  final icon = item['icon'] as IconData;
+                  final isSelected = state.selectedMediaType == key;
+
+                  return FilterChip(
+                    avatar: Icon(
+                      icon,
+                      size: 14,
+                      color: isSelected ? Colors.white : AppColors.peacockTeal,
+                    ),
+                    label: Text(label),
+                    selected: isSelected,
+                    selectedColor: AppColors.peacockTeal,
+                    checkmarkColor: Colors.white,
+                    labelStyle: TextStyle(
+                      color: isSelected ? Colors.white : AppColors.darkSlate,
+                      fontWeight: FontWeight.w500,
+                      fontSize: 11,
+                    ),
+                    onSelected: (_) => controller.filterByMediaType(key),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          const SliverToBoxAdapter(child: Divider(height: 1)),
+
+          // 3. Reels & Snaps Horizontal Showcase Carousel
+          if (state.stories.any((s) => s.mediaType == 'reel' || s.mediaType == 'snap')) ...[
+            SliverToBoxAdapter(
+              child: _buildReelsTray(context, state.stories, controller),
+            ),
+            const SliverToBoxAdapter(child: Divider(height: 1)),
+          ],
+
+          // 4. Story Feed List / Loading / Empty
+          if (state.isLoading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (state.stories.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.auto_stories_outlined, size: 48, color: Colors.grey),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'No community stories or reels yet for this filter.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey, fontSize: 15),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: () => context.push('/community/compose'),
+                        icon: const Icon(Icons.edit_note_rounded),
+                        label: const Text('Be First to Share a Story or Reel'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.saffronPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (ctx, index) {
+                    final story = state.stories[index];
+                    final isLiked = state.likedStoryIds.contains(story.id);
+                    return _buildStoryCard(context, story, isLiked, controller);
+                  },
+                  childCount: state.stories.length,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
 
     if (!showAppBar) {
