@@ -346,6 +346,30 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 18),
 
+              // Photo / Video Cover Web URL Input
+              const Text('Photo / Video Cover Web URL',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _photoUrlController,
+                decoration: InputDecoration(
+                  hintText: 'https://...',
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  prefixIcon: const Icon(Icons.link_rounded),
+                ),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please provide an image or video cover URL';
+                  }
+                  if (!val.trim().startsWith('http://') && !val.trim().startsWith('https://')) {
+                    return 'URL must start with http:// or https://';
+                  }
+                  return null;
+                },
+                onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 18),
+
               // Live Image / Video Preview
               if (_photoUrlController.text.trim().isNotEmpty) ...[
                 const Text('Media Preview',
