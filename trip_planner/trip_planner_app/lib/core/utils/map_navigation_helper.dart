@@ -22,19 +22,30 @@ class MapNavigationHelper {
       final nativeNavUri = Uri.parse(
         'google.navigation:q=$latitude,$longitude&mode=d',
       );
-      if (await canLaunchUrl(nativeNavUri)) {
-        await launchUrl(nativeNavUri, mode: LaunchMode.externalApplication);
-        return;
-      }
+      try {
+        if (await launchUrl(nativeNavUri, mode: LaunchMode.externalApplication)) {
+          return;
+        }
+      } catch (_) {}
+
+      final geoUri = Uri.parse(
+        'geo:$latitude,$longitude?q=$latitude,$longitude(${Uri.encodeComponent(destinationLabel ?? "Destination")})',
+      );
+      try {
+        if (await launchUrl(geoUri, mode: LaunchMode.externalApplication)) {
+          return;
+        }
+      } catch (_) {}
     }
 
-    if (await canLaunchUrl(universalGoogleMapsUri)) {
-      await launchUrl(
+    try {
+      if (await launchUrl(
         universalGoogleMapsUri,
         mode: LaunchMode.externalApplication,
-      );
-      return;
-    }
+      )) {
+        return;
+      }
+    } catch (_) {}
 
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
