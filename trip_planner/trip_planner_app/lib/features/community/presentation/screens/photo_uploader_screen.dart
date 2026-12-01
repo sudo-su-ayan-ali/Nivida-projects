@@ -10,7 +10,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/community_controller.dart';
-import 'sacred_camera_screen.dart';
 
 class PhotoUploaderScreen extends ConsumerStatefulWidget {
   final String? initialDestination;
@@ -169,42 +168,6 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
     }
   }
 
-  Future<void> _openCamera({required CameraCaptureMode mode}) async {
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (ctx) => SacredCameraScreen(
-          initialDestination: _selectedDestination,
-          initialMode: mode,
-        ),
-      ),
-    );
-
-    if (result != null && mounted) {
-      setState(() {
-        if (result['url'] != null) _photoUrlController.text = result['url'] as String;
-        if (result['title'] != null) _captionController.text = result['title'] as String;
-        if (result['mediaType'] != null) _selectedMediaType = result['mediaType'] as String;
-        if (result['destination'] != null) _selectedDestination = result['destination'] as String;
-        if (result['audio'] != null) _audioTitleController.text = result['audio'] as String;
-      });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result['source'] == 'camera_recorded'
-                ? '🎬 Video recording ready for preview & publication!'
-                : result['source'] == 'camera_photo'
-                    ? '📸 Photo captured successfully!'
-                    : 'Selected from gallery successfully!',
-          ),
-          backgroundColor: AppColors.satvikGreen,
-          duration: const Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
   Future<void> _submitPhoto() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -255,14 +218,6 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
         title: const Text('Capture & Upload Sacred Moments'),
         backgroundColor: Colors.white,
         elevation: 0.5,
-        actions: [
-          IconButton(
-            tooltip: 'Open Live Camera',
-            icon: const Icon(Icons.videocam_rounded, color: Colors.redAccent, size: 28),
-            onPressed: () => _openCamera(mode: CameraCaptureMode.video),
-          ),
-          const SizedBox(width: 8),
-        ],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -375,50 +330,24 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               ),
               const SizedBox(height: 12),
 
-              // Secondary Quick Action Row: Choose From Device Gallery vs In-App Viewfinder
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.peacockTeal),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () => _pickWithNativeImagePicker(
-                        source: ImageSource.gallery,
-                        isVideo: _selectedMediaType == 'reel',
-                      ),
-                      icon: const Icon(Icons.photo_library_rounded, color: AppColors.peacockTeal, size: 18),
-                      label: Text(
-                        _selectedMediaType == 'reel'
-                            ? 'Pick Device Video'
-                            : 'Pick Device Photo',
-                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.peacockTeal, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        side: const BorderSide(color: AppColors.saffronPrimary),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () => _openCamera(
-                        mode: _selectedMediaType == 'reel'
-                            ? CameraCaptureMode.video
-                            : CameraCaptureMode.photo,
-                      ),
-                      icon: const Icon(Icons.view_in_ar_rounded, color: AppColors.saffronPrimary, size: 18),
-                      label: const Text(
-                        'In-App Viewfinder',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.saffronPrimary, fontSize: 12),
-                      ),
-                    ),
-                  ),
-                ],
+              // Secondary Quick Action Row: Choose From Device Gallery
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  side: const BorderSide(color: AppColors.peacockTeal),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _pickWithNativeImagePicker(
+                  source: ImageSource.gallery,
+                  isVideo: _selectedMediaType == 'reel',
+                ),
+                icon: const Icon(Icons.photo_library_rounded, color: AppColors.peacockTeal, size: 18),
+                label: Text(
+                  _selectedMediaType == 'reel'
+                      ? 'Pick Device Video'
+                      : 'Pick Device Photo',
+                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.peacockTeal, fontSize: 12),
+                ),
               ),
               const SizedBox(height: 20),
 
@@ -522,19 +451,9 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
               const SizedBox(height: 18),
 
               // Quick Pick Sample Darshan Moments / Gallery Picker
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Select from Curated Pilgrimage Gallery:',
-                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.subtleGrey),
-                  ),
-                  TextButton.icon(
-                    onPressed: () => _openCamera(mode: CameraCaptureMode.video),
-                    icon: const Icon(Icons.photo_library_outlined, size: 16),
-                    label: const Text('Full Gallery', style: TextStyle(fontSize: 12)),
-                  ),
-                ],
+              const Text(
+                'Select from Curated Pilgrimage Gallery:',
+                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: AppColors.subtleGrey),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -614,22 +533,8 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
 
               // Live Image / Video Preview
               if (_photoUrlController.text.trim().isNotEmpty) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Media Preview',
-                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                    TextButton.icon(
-                      onPressed: () => _openCamera(
-                        mode: _selectedMediaType == 'reel'
-                            ? CameraCaptureMode.video
-                            : CameraCaptureMode.photo,
-                      ),
-                      icon: const Icon(Icons.refresh_rounded, size: 16),
-                      label: const Text('Retake / Reselect', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
+                const Text('Media Preview',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                 const SizedBox(height: 8),
                 Container(
                   height: 200,

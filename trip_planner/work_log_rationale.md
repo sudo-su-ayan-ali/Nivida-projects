@@ -4,6 +4,56 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-01] - Remove Custom In-App Camera Screen & In-App Map Route
+
+- **Task / Feature**:
+  1. **Removed Custom In-App Camera Viewfinder (`SacredCameraScreen`)**:
+     - Deleted `lib/features/community/presentation/screens/sacred_camera_screen.dart`.
+     - Removed all `_openCamera` / `SacredCameraScreen` references from `PhotoUploaderScreen`, keeping native `image_picker` for hardware camera & gallery access.
+  2. **Removed In-App Map (`PilgrimageMapScreen` / `/map` route)**:
+     - Removed `/map` route and `PilgrimageMapScreen` import from `app_router.dart`.
+     - Replaced `PilgrimageMapScreen()` in `HomeScreen` Tab 2 (`l10n.plannerTab`) with `TripPlannerFormScreen()`.
+     - Removed the map icon button from `DiscoveryScreen` AppBar.
+     - Navigation is now handled via Google Maps redirection (`MapNavigationHelper.launchGoogleMaps`).
+- **Rationale**: Simplifies the app by removing the custom simulated camera viewfinder and redundant in-app map, relying on native `image_picker` for media capture and Google Maps redirection for navigation.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/community/presentation/screens/sacred_camera_screen.dart` (deleted)
+  - `trip_planner_app/lib/features/community/presentation/screens/photo_uploader_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Verified all references to `SacredCameraScreen` and `/map` in `HomeScreen`, `DiscoveryScreen`, `PhotoUploaderScreen`, and `app_router.dart` are cleaned up.
+- **Next Actions / Open Questions**:
+  - Run `flutter pub get` and `flutter analyze` to confirm zero unused imports.
+
+---
+
+## [2026-12-01] - Option C Hybrid Navigation: Google Maps Redirection to Destination Coordinates
+
+- **Task / Feature**:
+  1. **Added `MapNavigationHelper`** (`lib/core/utils/map_navigation_helper.dart`):
+     - Implemented `launchGoogleMaps` using `url_launcher` to redirect directly to the native Google Maps app (`google.navigation:q=lat,lng&mode=d`) on mobile, with universal web fallback (`https://www.google.com/maps/dir/?api=1&destination=lat,lng&travelmode=driving`) for Chrome Web and devices without the native app.
+  2. **Wired Google Maps Redirection in Discovery & Map Screens**:
+     - Updated `AttractionDetailScreen` "Get Directions" button to launch Google Maps with the attraction's exact coordinates instead of only showing a SnackBar.
+     - Updated `PilgrimageMapScreen` waypoint inspection card to include a dedicated **"Google Maps"** navigation button alongside **"Darshan Guide"**.
+  3. **Dependencies**:
+     - Added `url_launcher: ^6.3.1` explicitly to `pubspec.yaml`.
+- **Rationale**: Implements Option C (Hybrid Architecture)—keeping `flutter_map` for in-app pilgrimage circuits and offline caching while delegating turn-by-turn driving navigation to Google Maps at ₹0 API cost.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/lib/core/utils/map_navigation_helper.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/attraction_detail_screen.dart`
+  - `trip_planner_app/lib/features/map/presentation/screens/pilgrimage_map_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Verified `url_launcher` dependency declaration, `MapNavigationHelper` fallback logic for mobile and web, and call sites in `AttractionDetailScreen` and `PilgrimageMapScreen`.
+- **Next Actions / Open Questions**:
+  - Run `flutter pub get` and test on Chrome / Android / iOS devices.
+
+---
+
 ## [2026-11-30] - Real Physical Camera & Torch Access Integration via Official image_picker
 
 - **Task / Feature**:

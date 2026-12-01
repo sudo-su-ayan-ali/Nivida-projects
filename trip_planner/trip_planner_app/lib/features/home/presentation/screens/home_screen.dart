@@ -12,7 +12,7 @@ import '../../../../core/widgets/offline_banner.dart';
 import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
-import '../../../map/presentation/screens/pilgrimage_map_screen.dart';
+import '../../../planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../../innovations/presentation/widgets/emergency_sos_dialog.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -110,7 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       case 1:
         return const DiscoveryScreen(showAppBar: false);
       case 2:
-        return const PilgrimageMapScreen();
+        return const TripPlannerFormScreen();
       case 3:
         return _buildProfileTab(user, l10n);
       default:

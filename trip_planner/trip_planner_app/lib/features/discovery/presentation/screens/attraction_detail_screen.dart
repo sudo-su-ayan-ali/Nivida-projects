@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/map_navigation_helper.dart';
 import '../../../community/domain/models/yatra_story_model.dart';
 import '../../../community/presentation/controllers/community_controller.dart';
 import '../../../community/presentation/widgets/reel_player_sheet.dart';
@@ -596,13 +597,11 @@ class _AttractionDetailScreenState
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'GPS Coordinates: ${attraction.latitude}, ${attraction.longitude}',
-                                ),
-                                backgroundColor: AppColors.peacockTeal,
-                              ),
+                            MapNavigationHelper.launchGoogleMaps(
+                              context,
+                              latitude: attraction.latitude,
+                              longitude: attraction.longitude,
+                              destinationLabel: attraction.localizedName(currentLang),
                             );
                           },
                           icon: const Icon(Icons.directions_rounded),

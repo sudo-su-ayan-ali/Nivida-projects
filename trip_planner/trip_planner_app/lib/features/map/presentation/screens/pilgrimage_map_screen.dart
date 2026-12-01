@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/map_navigation_helper.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../data/repositories/map_routing_repository.dart';
 import '../../domain/models/circuit_route.dart';
@@ -448,23 +449,48 @@ class _PilgrimageMapScreenState extends ConsumerState<PilgrimageMapScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.saffronPrimary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.peacockTeal,
+                        side: const BorderSide(color: AppColors.peacockTeal),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        MapNavigationHelper.launchGoogleMaps(
+                          context,
+                          latitude: waypoint.latitude,
+                          longitude: waypoint.longitude,
+                          destinationLabel: waypoint.name,
+                        );
+                      },
+                      icon: const Icon(Icons.directions_rounded, size: 18),
+                      label: const Text('Google Maps'),
                     ),
                   ),
-                  onPressed: () {
-                    // Try to navigate to attraction detail if present in discovery
-                    context.push('/attraction/${waypoint.id}');
-                  },
-                  icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                  label: const Text('View Full Darshan Guidance'),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.saffronPrimary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        // Try to navigate to attraction detail if present in discovery
+                        context.push('/attraction/${waypoint.id}');
+                      },
+                      icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                      label: const Text('Darshan Guide'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

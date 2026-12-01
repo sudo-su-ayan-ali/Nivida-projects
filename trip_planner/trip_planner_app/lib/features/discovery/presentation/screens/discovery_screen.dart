@@ -409,11 +409,6 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.map_outlined),
-            tooltip: 'View Pilgrimage Map',
-            onPressed: () => context.push('/map'),
-          ),
           const Padding(
             padding: EdgeInsets.only(right: 16.0),
             child: LanguageSelector(),

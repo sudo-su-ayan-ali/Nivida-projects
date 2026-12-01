@@ -10,7 +10,6 @@ import '../../features/discovery/presentation/screens/attraction_detail_screen.d
 import '../../features/discovery/presentation/screens/discovery_screen.dart';
 import '../../features/planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../features/planner/presentation/screens/itinerary_view_screen.dart';
-import '../../features/map/presentation/screens/pilgrimage_map_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_directory_screen.dart';
 import '../../features/merchant/presentation/screens/business_detail_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_onboarding_screen.dart';
@@ -78,26 +77,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/planner/itinerary',
         builder: (context, state) => const ItineraryViewScreen(),
-      ),
-      GoRoute(
-        path: '/map',
-        builder: (context, state) {
-          final circuit = state.uri.queryParameters['circuit'];
-          final attractionId = state.uri.queryParameters['attractionId'];
-          final latStr = state.uri.queryParameters['lat'];
-          final lngStr = state.uri.queryParameters['lng'];
-          final title = state.uri.queryParameters['title'];
-          final category = state.uri.queryParameters['category'];
-
-          return PilgrimageMapScreen(
-            initialCircuit: circuit,
-            selectedAttractionId: attractionId,
-            targetLat: latStr != null ? double.tryParse(latStr) : null,
-            targetLng: lngStr != null ? double.tryParse(lngStr) : null,
-            targetTitle: title,
-            targetCategory: category,
-          );
-        },
       ),
       GoRoute(
         path: '/attraction/:id',
