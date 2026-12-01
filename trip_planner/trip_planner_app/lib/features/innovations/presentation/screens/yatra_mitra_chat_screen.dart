@@ -7,6 +7,7 @@ import '../../domain/models/chat_message.dart';
 import '../../domain/models/recommended_place.dart';
 import '../controllers/innovations_controller.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/utils/map_navigation_helper.dart';
 
 class YatraMitraChatScreen extends ConsumerStatefulWidget {
   const YatraMitraChatScreen({super.key});
@@ -674,20 +675,15 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 6),
                   ),
                   onPressed: () {
-                    // Navigate to in-app map with target coordinates & name
-                    final uri = Uri(
-                      path: '/map',
-                      queryParameters: {
-                        'lat': place.latitude.toString(),
-                        'lng': place.longitude.toString(),
-                        'title': place.name,
-                        'category': place.category.name,
-                      },
+                    MapNavigationHelper.launchGoogleMaps(
+                      context,
+                      latitude: place.latitude,
+                      longitude: place.longitude,
+                      destinationLabel: place.name,
                     );
-                    context.push(uri.toString());
                   },
                   icon: const Icon(Icons.navigation_rounded, size: 14),
-                  label: const Text('View on Map', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                  label: const Text('Google Maps', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
                 ),
               ),
               if (isImpaneled && place.inAppBusinessId != null) ...[

@@ -79,16 +79,6 @@ class _ItineraryViewScreenState extends ConsumerState<ItineraryViewScreen>
             },
           ),
           IconButton(
-            icon: const Icon(Icons.map_outlined),
-            tooltip: 'View Route Map',
-            onPressed: () {
-              final circuit = plan.circuitName.toLowerCase().contains('ambaji')
-                  ? 'ambaji'
-                  : 'mount_abu';
-              context.push('/map?circuit=$circuit');
-            },
-          ),
-          IconButton(
             icon: const Icon(Icons.share),
             tooltip: 'Share Plan',
             onPressed: () {
