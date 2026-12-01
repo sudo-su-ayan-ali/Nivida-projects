@@ -6,7 +6,6 @@ import '../controllers/community_controller.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../controllers/community_controller.dart';
@@ -31,7 +30,6 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
   late final TextEditingController _captionController;
   late final TextEditingController _darshanTipController;
   late final TextEditingController _audioTitleController;
-  final ImagePicker _picker = ImagePicker();
 
   late String _selectedDestination;
   late String _selectedMediaType;
@@ -110,64 +108,6 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
     super.dispose();
   }
 
-  Future<void> _pickWithNativeImagePicker({
-    required ImageSource source,
-    required bool isVideo,
-  }) async {
-    try {
-      if (isVideo) {
-        final XFile? video = await _picker.pickVideo(
-          source: source,
-          maxDuration: const Duration(seconds: 60),
-        );
-        if (video != null && mounted) {
-          setState(() {
-            _photoUrlController.text = video.path;
-            _selectedMediaType = 'reel';
-            if (_captionController.text.isEmpty) {
-              _captionController.text = 'Devotional Video at $_selectedDestination';
-            }
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('🎬 Video loaded from ${source == ImageSource.camera ? "Hardware Camera" : "Gallery"}!'),
-              backgroundColor: AppColors.satvikGreen,
-            ),
-          );
-        }
-      } else {
-        final XFile? image = await _picker.pickImage(
-          source: source,
-          imageQuality: 85,
-        );
-        if (image != null && mounted) {
-          setState(() {
-            _photoUrlController.text = image.path;
-            _selectedMediaType = 'photo';
-            if (_captionController.text.isEmpty) {
-              _captionController.text = 'Sacred Darshan Moment at $_selectedDestination';
-            }
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('📸 Photo loaded from ${source == ImageSource.camera ? "Hardware Camera" : "Gallery"}!'),
-              backgroundColor: AppColors.satvikGreen,
-            ),
-          );
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Camera/Picker access notice: ${e.toString()}'),
-            backgroundColor: AppColors.saffronPrimary,
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _submitPhoto() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -226,131 +166,6 @@ class _PhotoUploaderScreenState extends ConsumerState<PhotoUploaderScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Direct Camera & Gallery Action Cards (Hero Actions)
-              Row(
-                children: [
-                  // Record Video / Reel Card
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _pickWithNativeImagePicker(
-                        source: ImageSource.camera,
-                        isVideo: true,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFF416C), Color(0xFFFF4B2B)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.redAccent.withAlpha(50),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(Icons.videocam_rounded, color: Colors.white, size: 32),
-                            SizedBox(height: 8),
-                            Text(
-                              'Record Real Video / Reel',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Hardware Camera',
-                              style: TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  // Snap Photo Card
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _pickWithNativeImagePicker(
-                        source: ImageSource.camera,
-                        isVideo: false,
-                      ),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.peacockTeal, Color(0xFF00796B)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.peacockTeal.withAlpha(50),
-                              blurRadius: 8,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(Icons.camera_alt_rounded, color: Colors.white, size: 32),
-                            SizedBox(height: 8),
-                            Text(
-                              'Snap Real Photo',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                              ),
-                            ),
-                            SizedBox(height: 2),
-                            Text(
-                              'Hardware Camera',
-                              style: TextStyle(color: Colors.white70, fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-
-              // Secondary Quick Action Row: Choose From Device Gallery
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  side: const BorderSide(color: AppColors.peacockTeal),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: () => _pickWithNativeImagePicker(
-                  source: ImageSource.gallery,
-                  isVideo: _selectedMediaType == 'reel',
-                ),
-                icon: const Icon(Icons.photo_library_rounded, color: AppColors.peacockTeal, size: 18),
-                label: Text(
-                  _selectedMediaType == 'reel'
-                      ? 'Pick Device Video'
-                      : 'Pick Device Photo',
-                  style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.peacockTeal, fontSize: 12),
-                ),
-              ),
-              const SizedBox(height: 20),
-
               // Sacred Photography Guidelines Banner
               Container(
                 padding: const EdgeInsets.all(14),
