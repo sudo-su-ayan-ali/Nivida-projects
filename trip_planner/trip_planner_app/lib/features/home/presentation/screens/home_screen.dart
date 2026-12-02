@@ -11,7 +11,7 @@ import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../community/presentation/screens/community_feed_screen.dart';
+import '../../../community/presentation/screens/reels_feed_screen.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
 import '../../../planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../../innovations/presentation/widgets/emergency_sos_dialog.dart';
@@ -185,7 +185,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       case 1:
         return const DiscoveryScreen(showAppBar: false);
       case 2:
-        return const CommunityFeedScreen(showAppBar: false);
+        return const ReelsFeedScreen();
       case 3:
         return const TripPlannerFormScreen();
       case 4:
