@@ -64,22 +64,30 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: AppColors.stoneBorder.withAlpha(180)),
+            color: _selectedTabIndex == 2
+                ? const Color(0xFF18181B).withAlpha(240)
+                : Colors.white.withAlpha(248),
+            borderRadius: BorderRadius.circular(32),
+            border: Border.all(
+              color: _selectedTabIndex == 2
+                  ? Colors.white.withAlpha(28)
+                  : AppColors.stoneBorder.withAlpha(140),
+              width: 1,
+            ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withAlpha(20),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
+                color: Colors.black.withAlpha(_selectedTabIndex == 2 ? 90 : 22),
+                blurRadius: 20,
+                spreadRadius: 1,
+                offset: const Offset(0, 8),
               ),
             ],
           ),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _buildDockItem(
                 index: 0,
@@ -95,8 +103,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               _buildDockItem(
                 index: 2,
-                icon: Icons.video_library_outlined,
-                selectedIcon: Icons.video_library_rounded,
+                icon: Icons.play_circle_outline_rounded,
+                selectedIcon: Icons.play_circle_filled_rounded,
                 label: 'Reels',
               ),
               _buildDockItem(
@@ -133,6 +141,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required String label,
   }) {
     final isSelected = _selectedTabIndex == index;
+    final isDarkDock = _selectedTabIndex == 2;
+    final activeColor = AppColors.saffronPrimary;
+    final inactiveColor = isDarkDock ? Colors.white60 : AppColors.subtleGrey;
+
     return Expanded(
       child: InkWell(
         onTap: () {
@@ -140,33 +152,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             _selectedTabIndex = index;
           });
         },
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
           decoration: BoxDecoration(
             color: isSelected
-                ? AppColors.saffronPrimary.withAlpha(28)
+                ? activeColor.withAlpha(isDarkDock ? 45 : 26)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
-                isSelected ? selectedIcon : icon,
-                size: 22,
-                color: isSelected ? AppColors.saffronPrimary : AppColors.subtleGrey,
+              AnimatedScale(
+                scale: isSelected ? 1.12 : 1.0,
+                duration: const Duration(milliseconds: 200),
+                child: Icon(
+                  isSelected ? selectedIcon : icon,
+                  size: 22,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? AppColors.saffronPrimary : AppColors.subtleGrey,
+                  fontSize: 10,
+                  letterSpacing: 0.1,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? activeColor : inactiveColor,
                 ),
               ),
             ],
