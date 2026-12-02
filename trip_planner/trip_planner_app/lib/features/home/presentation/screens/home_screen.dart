@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../community/presentation/screens/community_feed_screen.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
 import '../../../planner/presentation/screens/trip_planner_form_screen.dart';
 import '../../../innovations/presentation/widgets/emergency_sos_dialog.dart';
@@ -60,35 +61,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTabIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _selectedTabIndex = index;
-          });
-        },
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
-            label: l10n.homeTab,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: AppColors.stoneBorder.withAlpha(180)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withAlpha(20),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.explore_outlined),
-            selectedIcon: const Icon(Icons.explore_rounded),
-            label: l10n.exploreTab,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildDockItem(
+                index: 0,
+                icon: Icons.home_outlined,
+                selectedIcon: Icons.home_rounded,
+                label: l10n.homeTab,
+              ),
+              _buildDockItem(
+                index: 1,
+                icon: Icons.explore_outlined,
+                selectedIcon: Icons.explore_rounded,
+                label: l10n.exploreTab,
+              ),
+              _buildDockItem(
+                index: 2,
+                icon: Icons.video_library_outlined,
+                selectedIcon: Icons.video_library_rounded,
+                label: 'Reels',
+              ),
+              _buildDockItem(
+                index: 3,
+                icon: Icons.map_outlined,
+                selectedIcon: Icons.map_rounded,
+                label: l10n.plannerTab,
+              ),
+              _buildDockItem(
+                index: 4,
+                icon: Icons.person_outline_rounded,
+                selectedIcon: Icons.person_rounded,
+                label: l10n.profileTab,
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.map_outlined),
-            selectedIcon: const Icon(Icons.map_rounded),
-            label: l10n.plannerTab,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: l10n.profileTab,
-          ),
-        ],
+        ),
       ),
       body: Column(
         children: [
@@ -97,6 +122,56 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             child: _buildCurrentTab(displayName, user, l10n),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDockItem({
+    required int index,
+    required IconData icon,
+    required IconData selectedIcon,
+    required String label,
+  }) {
+    final isSelected = _selectedTabIndex == index;
+    return Expanded(
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedTabIndex = index;
+          });
+        },
+        borderRadius: BorderRadius.circular(22),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.saffronPrimary.withAlpha(28)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(22),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isSelected ? selectedIcon : icon,
+                size: 22,
+                color: isSelected ? AppColors.saffronPrimary : AppColors.subtleGrey,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  color: isSelected ? AppColors.saffronPrimary : AppColors.subtleGrey,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -110,8 +185,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       case 1:
         return const DiscoveryScreen(showAppBar: false);
       case 2:
-        return const TripPlannerFormScreen();
+        return const CommunityFeedScreen(showAppBar: false);
       case 3:
+        return const TripPlannerFormScreen();
+      case 4:
         return _buildProfileTab(user, l10n);
       default:
         return _buildHomeDashboard(displayName, user, l10n);
@@ -380,7 +457,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             child: OutlinedButton.icon(
                               onPressed: () {
                                 setState(() {
-                                  _selectedTabIndex = 2;
+                                  _selectedTabIndex = 3;
                                 });
                               },
                               icon: const Icon(
