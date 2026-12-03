@@ -36,7 +36,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
 
     if (state.isLoading && feedItems.isEmpty) {
       return const ColoredBox(
-        color: Colors.black,
+        color: AppColors.templeStoneSurface,
         child: Center(
           child: CircularProgressIndicator(color: AppColors.saffronPrimary),
         ),
@@ -45,7 +45,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
 
     if (feedItems.isEmpty) {
       return ColoredBox(
-        color: Colors.black,
+        color: AppColors.templeStoneSurface,
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
@@ -53,12 +53,12 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(Icons.video_library_outlined,
-                    size: 56, color: Colors.white54),
+                    size: 56, color: AppColors.subtleGrey),
                 const SizedBox(height: 12),
                 const Text(
                   'No Sacred Reels yet',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: AppColors.darkSlate,
                     fontSize: 18,
                     fontWeight: FontWeight.bold,
                   ),
@@ -67,7 +67,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                 const Text(
                   'Be the first yatri to share a devotional reel or snap!',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70, fontSize: 13),
+                  style: TextStyle(color: AppColors.subtleGrey, fontSize: 13),
                 ),
                 const SizedBox(height: 20),
                 ElevatedButton.icon(
@@ -87,7 +87,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     }
 
     return ColoredBox(
-      color: Colors.black,
+      color: AppColors.templeStoneSurface,
       child: Stack(
         children: [
           PageView.builder(
@@ -124,20 +124,27 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: Colors.black54,
+                        color: AppColors.pureWhite.withAlpha(235),
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.white24),
+                        border: Border.all(color: AppColors.stoneBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.darkSlate.withAlpha(20),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.play_circle_fill_rounded,
-                              color: Colors.redAccent, size: 16),
+                              color: AppColors.saffronPrimary, size: 16),
                           SizedBox(width: 6),
                           Text(
                             'Yatra Reels',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: AppColors.darkSlate,
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
                             ),
@@ -148,9 +155,16 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                     const Spacer(),
                     Container(
                       decoration: BoxDecoration(
-                        color: Colors.black54,
+                        color: AppColors.pureWhite.withAlpha(235),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white24),
+                        border: Border.all(color: AppColors.stoneBorder),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.darkSlate.withAlpha(20),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
                       child: IconButton(
                         constraints: const BoxConstraints.tightFor(
@@ -158,7 +172,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                         padding: EdgeInsets.zero,
                         tooltip: 'Post Reel / Snap',
                         icon: const Icon(Icons.add_rounded,
-                            color: Colors.white, size: 22),
+                            color: AppColors.saffronPrimary, size: 22),
                         onPressed: () =>
                             context.push('/community/upload-photo'),
                       ),
@@ -402,10 +416,11 @@ class _ReelPageItemState extends State<_ReelPageItem> {
             Image.network(
               story.photoUrl!,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => Container(color: Colors.black87),
+              errorBuilder: (_, _, _) =>
+                  Container(color: AppColors.templeStoneSurface),
             )
           else
-            Container(color: Colors.black87),
+            Container(color: AppColors.templeStoneSurface),
 
           DecoratedBox(
             decoration: BoxDecoration(
@@ -413,9 +428,9 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Colors.black.withAlpha(110),
+                  AppColors.templeStoneSurface.withAlpha(60),
                   Colors.transparent,
-                  Colors.black.withAlpha(220),
+                  AppColors.templeStoneSurface.withAlpha(235),
                 ],
                 stops: const [0.0, 0.45, 1.0],
               ),
@@ -460,21 +475,21 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                   icon: widget.isLiked
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  color: widget.isLiked ? Colors.redAccent : Colors.white,
+                  color: widget.isLiked ? AppColors.errorRed : AppColors.darkSlate,
                   label: '${story.likesCount}',
                   onTap: widget.onLikeToggle,
                 ),
                 const SizedBox(height: 14),
                 _buildActionPill(
                   icon: Icons.chat_bubble_outline_rounded,
-                  color: Colors.white,
+                  color: AppColors.darkSlate,
                   label: '${story.comments.length}',
                   onTap: _openCommentsSheet,
                 ),
                 const SizedBox(height: 14),
                 _buildActionPill(
                   icon: Icons.share_rounded,
-                  color: Colors.white,
+                  color: AppColors.peacockTeal,
                   label: 'Share',
                   onTap: _handleShare,
                 ),
@@ -484,113 +499,133 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
           // Bottom-left metadata & caption
           Positioned(
-            bottom: 24,
-            left: 16,
-            right: 84,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 16,
-                      backgroundColor: AppColors.saffronPrimary,
-                      child: Text(
-                        story.authorName.isNotEmpty
-                            ? story.authorName[0].toUpperCase()
-                            : 'Y',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+            bottom: 20,
+            left: 14,
+            right: 82,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.pureWhite.withAlpha(235),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.stoneBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.darkSlate.withAlpha(18),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor: AppColors.saffronPrimary,
+                        child: Text(
+                          story.authorName.isNotEmpty
+                              ? story.authorName[0].toUpperCase()
+                              : 'Y',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        story.authorName,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          story.authorName,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.darkSlate,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
-                    ),
-                    if (story.isVerified) ...[
-                      const SizedBox(width: 4),
-                      const Icon(Icons.verified_rounded,
-                          size: 14, color: AppColors.satvikGreen),
+                      if (story.isVerified) ...[
+                        const SizedBox(width: 4),
+                        const Icon(Icons.verified_rounded,
+                            size: 14, color: AppColors.satvikGreen),
+                      ],
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: isReel
+                              ? AppColors.saffronPrimary
+                              : AppColors.peacockTeal,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          story.targetDestination,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ],
-                    const SizedBox(width: 8),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    story.title,
+                    style: const TextStyle(
+                      color: AppColors.darkSlate,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    story.content,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.subtleGrey,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                  if (story.reelAudioTitle != null) ...[
+                    const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: isReel ? Colors.redAccent : AppColors.peacockTeal,
-                        borderRadius: BorderRadius.circular(10),
+                        color: AppColors.peacockTeal.withAlpha(20),
+                        borderRadius: BorderRadius.circular(16),
                       ),
-                      child: Text(
-                        story.targetDestination,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.music_note_rounded,
+                              color: AppColors.peacockTeal, size: 13),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              story.reelAudioTitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: AppColors.peacockTeal,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  story.title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  story.content,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                    height: 1.3,
-                  ),
-                ),
-                if (story.reelAudioTitle != null) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withAlpha(35),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.music_note_rounded,
-                            color: Colors.white, size: 13),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            story.reelAudioTitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 11),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
-              ],
+              ),
             ),
           ),
         ],
@@ -611,20 +646,33 @@ class _ReelPageItemState extends State<_ReelPageItem> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: Colors.black.withAlpha(90),
+              color: AppColors.pureWhite.withAlpha(235),
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white24),
+              border: Border.all(color: AppColors.stoneBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.darkSlate.withAlpha(20),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            child: Icon(icon, color: color, size: 26),
+            child: Icon(icon, color: color, size: 24),
           ),
           const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: AppColors.pureWhite.withAlpha(210),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.darkSlate,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

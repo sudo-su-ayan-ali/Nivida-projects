@@ -67,19 +67,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: _selectedTabIndex == 2
-                ? const Color(0xFF18181B).withAlpha(240)
-                : Colors.white.withAlpha(248),
+            color: AppColors.pureWhite.withAlpha(248),
             borderRadius: BorderRadius.circular(32),
             border: Border.all(
-              color: _selectedTabIndex == 2
-                  ? Colors.white.withAlpha(28)
-                  : AppColors.stoneBorder.withAlpha(140),
+              color: AppColors.stoneBorder.withAlpha(180),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withAlpha(_selectedTabIndex == 2 ? 90 : 22),
+                color: AppColors.darkSlate.withAlpha(22),
                 blurRadius: 20,
                 spreadRadius: 1,
                 offset: const Offset(0, 8),
@@ -141,9 +137,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     required String label,
   }) {
     final isSelected = _selectedTabIndex == index;
-    final isDarkDock = _selectedTabIndex == 2;
     final activeColor = AppColors.saffronPrimary;
-    final inactiveColor = isDarkDock ? Colors.white60 : AppColors.subtleGrey;
+    final inactiveColor = AppColors.subtleGrey;
 
     return Expanded(
       child: InkWell(
@@ -159,7 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
           decoration: BoxDecoration(
             color: isSelected
-                ? activeColor.withAlpha(isDarkDock ? 45 : 26)
+                ? activeColor.withAlpha(26)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(24),
           ),
