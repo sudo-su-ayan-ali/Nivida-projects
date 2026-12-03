@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/offline_banner.dart';
+import '../../domain/models/yatra_vlog_model.dart';
 import '../controllers/discovery_controller.dart';
-import '../widgets/attraction_card.dart';
 
 class DiscoveryScreen extends ConsumerStatefulWidget {
   final bool showAppBar;
@@ -63,7 +64,33 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       },
     ];
 
-    // YouTube-style Places & Attractions feed with floating/snapping search & filter bar
+    final selectedDestName = state.selectedDestinationId == null
+        ? null
+        : state.destinations
+            .where((d) => d.id == state.selectedDestinationId)
+            .map((d) => d.localizedName('en').toLowerCase())
+            .firstOrNull;
+
+    final filteredVlogs = YatraVlogModel.curatedVlogs.where((vlog) {
+      if (state.selectedCategory != null &&
+          vlog.category != state.selectedCategory) {
+        return false;
+      }
+      if (selectedDestName != null &&
+          !vlog.destinationName.toLowerCase().contains(selectedDestName) &&
+          !selectedDestName.contains(vlog.destinationName.toLowerCase())) {
+        return false;
+      }
+      if (state.searchQuery.isNotEmpty) {
+        final q = state.searchQuery.toLowerCase();
+        return vlog.title.toLowerCase().contains(q) ||
+            vlog.destinationName.toLowerCase().contains(q) ||
+            vlog.creatorName.toLowerCase().contains(q);
+      }
+      return true;
+    }).toList();
+
+    // YouTube-style Places & Creator Vlogs feed with floating/snapping search & filter bar
     final placesView = RefreshIndicator(
       onRefresh: () => controller.refresh(),
       color: AppColors.saffronPrimary,
@@ -268,7 +295,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
               child: Text(
-                l10n.attractionsCount(state.filteredAttractions.length),
+                '${filteredVlogs.length} Creator Vlogs & Yatra Documentaries',
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -278,36 +305,8 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             ),
           ),
 
-          // 4. Attractions Feed (Loading / Error / Empty / List)
-          if (state.isLoading)
-            const SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (state.errorMessage != null)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 48,
-                      color: AppColors.errorRed,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(state.errorMessage!),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      onPressed: () => controller.refresh(),
-                      child: Text(l10n.retry),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (state.filteredAttractions.isEmpty)
+          // 4. YouTube-style Creator Vlogs Feed
+          if (filteredVlogs.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(
@@ -317,14 +316,14 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(
-                        Icons.travel_explore_rounded,
+                        Icons.ondemand_video_rounded,
                         size: 56,
-                        color: AppColors.peacockTeal,
+                        color: AppColors.saffronPrimary,
                       ),
                       const SizedBox(height: 16),
                       Text(
                         state.searchQuery.isNotEmpty
-                            ? 'No local records found for "${state.searchQuery}"'
+                            ? 'No vlogs found for "${state.searchQuery}"'
                             : l10n.emptyState,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -333,45 +332,6 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                           color: AppColors.darkSlate,
                         ),
                       ),
-                      if (state.searchQuery.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Tap below to search across all of India using live Google intelligence.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 13, color: AppColors.subtleGrey),
-                        ),
-                        const SizedBox(height: 18),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.saffronPrimary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 20, vertical: 12),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          onPressed: state.isLiveSearching
-                              ? null
-                              : () => controller
-                                  .searchPanIndiaLive(state.searchQuery),
-                          icon: state.isLiveSearching
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2, color: Colors.white),
-                                )
-                              : const Icon(Icons.travel_explore_rounded,
-                                  size: 20),
-                          label: Text(
-                            state.isLiveSearching
-                                ? 'Searching India...'
-                                : 'Search Across India with Google',
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -379,35 +339,14 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
+              padding: const EdgeInsets.fromLTRB(0, 8, 0, 100),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) {
-                    final attraction = state.filteredAttractions[index];
-                    final isBookmarked =
-                        state.bookmarkedIds.contains(attraction.id);
-                    return AttractionCard(
-                      attraction: attraction,
-                      isBookmarked: isBookmarked,
-                      onBookmarkToggle: () {
-                        controller.toggleBookmark(attraction.id);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              isBookmarked
-                                  ? 'Removed from your Yatra Plan'
-                                  : 'Saved to your Yatra Plan! Access in planner.',
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
-                      onTap: () {
-                        context.push('/attraction/${attraction.id}');
-                      },
-                    );
+                    final vlog = filteredVlogs[index];
+                    return _buildYoutubeVlogCard(context, vlog);
                   },
-                  childCount: state.filteredAttractions.length,
+                  childCount: filteredVlogs.length,
                 ),
               ),
             ),
@@ -438,6 +377,227 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
           Expanded(child: placesView),
         ],
       ),
+    );
+  }
+
+  Widget _buildYoutubeVlogCard(BuildContext context, YatraVlogModel vlog) {
+    return InkWell(
+      onTap: () => _openVlogSheet(context, vlog),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 16:9 Widescreen Thumbnail with Duration Pill
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.network(
+                    vlog.thumbnailUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      color: AppColors.templeStoneSurface,
+                      child: const Icon(Icons.ondemand_video_rounded,
+                          size: 48, color: AppColors.subtleGrey),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 8,
+                    right: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withAlpha(205),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        vlog.duration,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Creator Avatar + Title + Metadata
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.saffronPrimary.withAlpha(30),
+                    child: Text(
+                      vlog.creatorAvatarInitial,
+                      style: const TextStyle(
+                        color: AppColors.saffronPrimary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          vlog.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.darkSlate,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '${vlog.creatorName} • ${vlog.viewsLabel} • ${vlog.publishedAgo} • ${vlog.destinationName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.subtleGrey,
+                                ),
+                              ),
+                            ),
+                            if (vlog.isVerifiedCreator) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.check_circle_rounded,
+                                  size: 13, color: AppColors.subtleGrey),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openVlogSheet(BuildContext context, YatraVlogModel vlog) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.stoneBorder,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Image.network(vlog.thumbnailUrl, fit: BoxFit.cover),
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: const BoxDecoration(
+                              color: Colors.black54,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.play_arrow_rounded,
+                                color: Colors.white, size: 40),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  vlog.title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.darkSlate,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${vlog.creatorName} • ${vlog.viewsLabel} • ${vlog.duration} • ${vlog.destinationName}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.subtleGrey,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  vlog.description,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: AppColors.darkSlate,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red.shade700,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      final uri = Uri.parse(vlog.youtubeUrl);
+                      await launchUrl(uri,
+                          mode: LaunchMode.externalApplication);
+                    },
+                    icon: const Icon(Icons.play_circle_fill_rounded),
+                    label: const Text(
+                      'Watch Full Video on YouTube',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
