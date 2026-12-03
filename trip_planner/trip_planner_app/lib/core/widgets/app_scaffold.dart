@@ -8,6 +8,7 @@ class AppScaffold extends StatelessWidget {
   final Widget? floatingActionButton;
   final bool isOffline;
   final String? offlineBannerText;
+  final bool extendBody;
 
   const AppScaffold({
     super.key,
@@ -17,15 +18,18 @@ class AppScaffold extends StatelessWidget {
     this.floatingActionButton,
     this.isOffline = false,
     this.offlineBannerText,
+    this.extendBody = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: appBar,
+      extendBody: extendBody,
       bottomNavigationBar: bottomNavigationBar,
       floatingActionButton: floatingActionButton,
       body: SafeArea(
+        bottom: !extendBody,
         child: Column(
           children: [
             if (isOffline)

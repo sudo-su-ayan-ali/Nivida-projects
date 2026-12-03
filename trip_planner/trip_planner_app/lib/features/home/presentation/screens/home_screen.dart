@@ -36,6 +36,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         : (user?.email?.split('@').first ?? 'Yatri');
 
     return AppScaffold(
+      extendBody: true,
       appBar: AppBar(
         centerTitle: true,
         leading: IconButton(
