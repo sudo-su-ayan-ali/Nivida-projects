@@ -467,42 +467,55 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
           // Right-side vertical action bar
           Positioned(
-            bottom: MediaQuery.of(context).padding.bottom + 96,
+            bottom: 0,
             right: 12,
-            child: Column(
-              children: [
-                _buildActionPill(
-                  icon: widget.isLiked
-                      ? Icons.favorite_rounded
-                      : Icons.favorite_border_rounded,
-                  color: widget.isLiked ? AppColors.errorRed : AppColors.darkSlate,
-                  label: '${story.likesCount}',
-                  onTap: widget.onLikeToggle,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildActionPill(
+                      icon: widget.isLiked
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color: widget.isLiked
+                          ? AppColors.errorRed
+                          : AppColors.darkSlate,
+                      label: '${story.likesCount}',
+                      onTap: widget.onLikeToggle,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildActionPill(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      color: AppColors.darkSlate,
+                      label: '${story.comments.length}',
+                      onTap: _openCommentsSheet,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildActionPill(
+                      icon: Icons.share_rounded,
+                      color: AppColors.peacockTeal,
+                      label: 'Share',
+                      onTap: _handleShare,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 14),
-                _buildActionPill(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  color: AppColors.darkSlate,
-                  label: '${story.comments.length}',
-                  onTap: _openCommentsSheet,
-                ),
-                const SizedBox(height: 14),
-                _buildActionPill(
-                  icon: Icons.share_rounded,
-                  color: AppColors.peacockTeal,
-                  label: 'Share',
-                  onTap: _handleShare,
-                ),
-              ],
+              ),
             ),
           ),
 
           // Bottom-left metadata & caption
           Positioned(
-            bottom: MediaQuery.of(context).padding.bottom + 92,
+            bottom: 0,
             left: 14,
             right: 82,
-            child: Container(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: AppColors.pureWhite.withAlpha(235),
@@ -626,6 +639,8 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                   ],
                 ],
               ),
+            ),
+          ),
             ),
           ),
         ],
