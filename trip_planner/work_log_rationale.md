@@ -4,6 +4,33 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-03] - Floating Dock, Full-Screen Light Reels & YouTube-Style Explore Vlogs
+
+- **Task / Feature**:
+  1. **Floating Dock Navigation (`HomeScreen`)**:
+     - Replaced the standard `NavigationBar` with a transparent-backed, pill-shaped floating dock (`extendBody: true` on `AppScaffold`) using the cohesive Bharat Yatra light palette (`AppColors.pureWhite`, `AppColors.stoneBorder`, `AppColors.saffronPrimary`).
+     - Added a dedicated **Reels** tab (`index 2`) in the 5-tab dock (Home, Explore, Reels, Planner, Profile).
+  2. **Full-Screen Vertical Reels Feed (`ReelsFeedScreen`)**:
+     - Built a vertical swipeable `PageView.builder` Reels/Shorts/Spotlight feed with light-themed `AppColors.templeStoneSurface` styling, `SafeArea` top header, frosted circular action pills (Like, Comment, Share), and `SafeArea`-adjusted bottom clearance above the dock.
+  3. **YouTube-Style Explore Vlogs Feed (`DiscoveryScreen` & `YatraVlogModel`)**:
+     - Removed the nested Community & Reels tab from Explore and moved Circuit/Category filters into a collapsible dropdown inside the search bar.
+     - Converted Explore to a `CustomScrollView` with a floating/snapping `SliverAppBar` and 16:9 YouTube-style creator vlog cards (`YatraVlogModel`) with a **"Watch Full Video on YouTube"** sheet.
+- **Rationale**: Separates short-form vertical Reels into its own dedicated dock tab while transforming Explore into a clean, YouTube-style long-form creator vlog discovery experience.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/core/widgets/app_scaffold.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/reels_feed_screen.dart`
+  - `trip_planner_app/lib/features/discovery/domain/models/yatra_vlog_model.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/pubspec.lock`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Verified on-device build and UI layout; all commits recorded cleanly on `feat/community-yatra-contributions`.
+- **Next Actions / Open Questions**:
+  - Resolve GitHub Push Protection secret-scanning unblock on `origin` to complete `git push`.
+
+---
+
 ## [2026-12-01] - Remove Custom In-App Camera Screen & In-App Map Route
 
 - **Task / Feature**:
