@@ -467,7 +467,7 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
           // Right-side vertical action bar
           Positioned(
-            bottom: 28,
+            bottom: MediaQuery.of(context).padding.bottom + 96,
             right: 12,
             child: Column(
               children: [
@@ -499,7 +499,7 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
           // Bottom-left metadata & caption
           Positioned(
-            bottom: 20,
+            bottom: MediaQuery.of(context).padding.bottom + 92,
             left: 14,
             right: 82,
             child: Container(
