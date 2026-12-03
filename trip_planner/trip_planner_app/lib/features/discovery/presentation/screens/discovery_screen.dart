@@ -6,7 +6,6 @@ import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/offline_banner.dart';
-import '../../../community/presentation/screens/community_feed_screen.dart';
 import '../controllers/discovery_controller.dart';
 import '../widgets/attraction_card.dart';
 
@@ -19,21 +18,13 @@ class DiscoveryScreen extends ConsumerStatefulWidget {
   ConsumerState<DiscoveryScreen> createState() => _DiscoveryScreenState();
 }
 
-class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
-    with SingleTickerProviderStateMixin {
+class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
   final TextEditingController _searchController = TextEditingController();
-  late final TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
+  bool _showFilters = false;
 
   @override
   void dispose() {
     _searchController.dispose();
-    _tabController.dispose();
     super.dispose();
   }
 
@@ -91,15 +82,35 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
                 Icons.search_rounded,
                 color: AppColors.saffronPrimary,
               ),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_searchController.text.isNotEmpty)
+                    IconButton(
                       icon: const Icon(Icons.clear_rounded, size: 18),
                       onPressed: () {
                         _searchController.clear();
                         controller.setSearchQuery('');
                       },
-                    )
-                  : null,
+                    ),
+                  IconButton(
+                    tooltip: 'Filter Circuits & Categories',
+                    icon: Icon(
+                      _showFilters
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.tune_rounded,
+                      color: (_showFilters ||
+                              state.selectedDestinationId != null ||
+                              state.selectedCategory != null)
+                          ? AppColors.saffronPrimary
+                          : AppColors.subtleGrey,
+                    ),
+                    onPressed: () {
+                      setState(() => _showFilters = !_showFilters);
+                    },
+                  ),
+                ],
+              ),
               filled: true,
               fillColor: AppColors.templeStoneSurface,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -122,85 +133,117 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
           ),
         ),
 
-        // 2. Circuit Pills (All / Mount Abu / Ambaji)
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-          child: Row(
-            children: [
-              ChoiceChip(
-                label: Text(l10n.allCircuits),
-                selected: state.selectedDestinationId == null,
-                onSelected: (selected) {
-                  if (selected) controller.selectDestination(null);
-                },
-                selectedColor: AppColors.saffronPrimary,
-                labelStyle: TextStyle(
-                  color: state.selectedDestinationId == null
-                      ? Colors.white
-                      : AppColors.darkSlate,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
+        // 2. Dropdown Filter Panel (Circuits & Categories)
+        AnimatedCrossFade(
+          duration: const Duration(milliseconds: 220),
+          crossFadeState: _showFilters
+              ? CrossFadeState.showFirst
+              : CrossFadeState.showSecond,
+          firstChild: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.stoneBorder),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(12),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
                 ),
-              ),
-              const SizedBox(width: 8),
-              ...state.destinations.map((dest) {
-                final isSelected = state.selectedDestinationId == dest.id;
-                final label =
-                    '${dest.localizedName(currentLang)} (${dest.state})';
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8.0),
-                  child: ChoiceChip(
-                    label: Text(label),
-                    selected: isSelected,
-                    onSelected: (selected) {
-                      controller.selectDestination(selected ? dest.id : null);
-                    },
-                    selectedColor: AppColors.saffronPrimary,
-                    labelStyle: TextStyle(
-                      color: isSelected ? Colors.white : AppColors.darkSlate,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 12,
-                    ),
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-
-        // 3. Category Filter Chips
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: Row(
-            children: categories.map((cat) {
-              final catKey = cat['key'] as String?;
-              final isSelected = state.selectedCategory == catKey;
-              return Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: FilterChip(
-                  avatar: Icon(
-                    cat['icon'] as IconData,
-                    size: 16,
-                    color: isSelected ? Colors.white : AppColors.peacockTeal,
-                  ),
-                  label: Text(cat['label'] as String),
-                  selected: isSelected,
-                  onSelected: (selected) {
-                    controller.selectCategory(selected ? catKey : null);
-                  },
-                  selectedColor: AppColors.peacockTeal,
-                  checkmarkColor: Colors.white,
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : AppColors.darkSlate,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 12,
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ChoiceChip(
+                        label: Text(l10n.allCircuits),
+                        selected: state.selectedDestinationId == null,
+                        onSelected: (selected) {
+                          if (selected) controller.selectDestination(null);
+                        },
+                        selectedColor: AppColors.saffronPrimary,
+                        labelStyle: TextStyle(
+                          color: state.selectedDestinationId == null
+                              ? Colors.white
+                              : AppColors.darkSlate,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ...state.destinations.map((dest) {
+                        final isSelected =
+                            state.selectedDestinationId == dest.id;
+                        final label =
+                            '${dest.localizedName(currentLang)} (${dest.state})';
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8.0),
+                          child: ChoiceChip(
+                            label: Text(label),
+                            selected: isSelected,
+                            onSelected: (selected) {
+                              controller
+                                  .selectDestination(selected ? dest.id : null);
+                            },
+                            selectedColor: AppColors.saffronPrimary,
+                            labelStyle: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : AppColors.darkSlate,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12,
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                   ),
                 ),
-              );
-            }).toList(),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: categories.map((cat) {
+                      final catKey = cat['key'] as String?;
+                      final isSelected = state.selectedCategory == catKey;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8.0),
+                        child: FilterChip(
+                          avatar: Icon(
+                            cat['icon'] as IconData,
+                            size: 16,
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.peacockTeal,
+                          ),
+                          label: Text(cat['label'] as String),
+                          selected: isSelected,
+                          onSelected: (selected) {
+                            controller.selectCategory(selected ? catKey : null);
+                          },
+                          selectedColor: AppColors.peacockTeal,
+                          checkmarkColor: Colors.white,
+                          labelStyle: TextStyle(
+                            color:
+                                isSelected ? Colors.white : AppColors.darkSlate,
+                            fontWeight: FontWeight.w500,
+                            fontSize: 12,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
           ),
+          secondChild: const SizedBox.shrink(),
         ),
 
         const SizedBox(height: 4),
@@ -345,64 +388,11 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
       ],
     );
 
-    Widget bodyContent = Column(
-      children: [
-        if (widget.showAppBar) const OfflineBanner(),
-        if (!widget.showAppBar) ...[
-          Container(
-            color: Colors.white,
-            child: TabBar(
-              controller: _tabController,
-              indicatorColor: AppColors.saffronPrimary,
-              indicatorWeight: 3,
-              labelColor: AppColors.saffronPrimary,
-              unselectedLabelColor: AppColors.subtleGrey,
-              labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              tabs: const [
-                Tab(
-                  icon: Icon(Icons.place_rounded, size: 18),
-                  text: 'Sacred Places',
-                ),
-                Tab(
-                  icon: Icon(Icons.video_library_rounded, size: 18),
-                  text: 'Community & Reels',
-                ),
-              ],
-            ),
-          ),
-        ],
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              placesView,
-              const CommunityFeedScreen(showAppBar: false),
-            ],
-          ),
-        ),
-      ],
-    );
-
     if (!widget.showAppBar) {
-      return Stack(
-        children: [
-          bodyContent,
-          Positioned(
-            right: 16,
-            bottom: 16,
-            child: FloatingActionButton.extended(
-              backgroundColor: AppColors.saffronPrimary,
-              foregroundColor: Colors.white,
-              icon: const Icon(Icons.add_a_photo_rounded),
-              label: const Text('Post Story / Reel', style: TextStyle(fontWeight: FontWeight.bold)),
-              onPressed: () => context.push('/community/upload-photo'),
-            ),
-          ),
-        ],
-      );
+      return placesView;
     }
 
-    final scaffold = Scaffold(
+    return Scaffold(
       appBar: AppBar(
         title: Text(
           l10n.exploreTab,
@@ -414,35 +404,13 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen>
             child: LanguageSelector(),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: AppColors.saffronPrimary,
-          indicatorWeight: 3,
-          labelColor: AppColors.saffronPrimary,
-          unselectedLabelColor: AppColors.subtleGrey,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-          tabs: const [
-            Tab(
-              icon: Icon(Icons.place_rounded, size: 18),
-              text: 'Sacred Places',
-            ),
-            Tab(
-              icon: Icon(Icons.video_library_rounded, size: 18),
-              text: 'Community & Reels',
-            ),
-          ],
-        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.saffronPrimary,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_a_photo_rounded),
-        label: const Text('Post Story / Reel', style: TextStyle(fontWeight: FontWeight.bold)),
-        onPressed: () => context.push('/community/upload-photo'),
+      body: Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(child: placesView),
+        ],
       ),
-      body: bodyContent,
     );
-
-    return scaffold;
   }
 }
