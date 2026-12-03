@@ -111,49 +111,61 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
           ),
           // Top floating bar
           Positioned(
-            top: 12,
-            left: 16,
-            right: 16,
-            child: Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black45,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.play_circle_fill_rounded,
-                          color: Colors.redAccent, size: 16),
-                      SizedBox(width: 6),
-                      Text(
-                        'Yatra Reels',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white24),
                       ),
-                    ],
-                  ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.play_circle_fill_rounded,
+                              color: Colors.redAccent, size: 16),
+                          SizedBox(width: 6),
+                          Text(
+                            'Yatra Reels',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: IconButton(
+                        constraints: const BoxConstraints.tightFor(
+                            width: 38, height: 38),
+                        padding: EdgeInsets.zero,
+                        tooltip: 'Post Reel / Snap',
+                        icon: const Icon(Icons.add_rounded,
+                            color: Colors.white, size: 22),
+                        onPressed: () =>
+                            context.push('/community/upload-photo'),
+                      ),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.black45,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    tooltip: 'Post Reel / Snap',
-                    icon: const Icon(Icons.add_rounded,
-                        color: Colors.white, size: 22),
-                    onPressed: () => context.push('/community/upload-photo'),
-                  ),
-                ),
-              ],
+              ),
             ),
           ),
         ],
@@ -440,51 +452,31 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
           // Right-side vertical action bar
           Positioned(
-            bottom: 32,
+            bottom: 28,
             right: 12,
             child: Column(
               children: [
-                IconButton(
-                  icon: Icon(
-                    widget.isLiked
-                        ? Icons.favorite_rounded
-                        : Icons.favorite_border_rounded,
-                    color: widget.isLiked ? Colors.redAccent : Colors.white,
-                    size: 32,
-                  ),
-                  onPressed: widget.onLikeToggle,
-                ),
-                Text(
-                  '${story.likesCount}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+                _buildActionPill(
+                  icon: widget.isLiked
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  color: widget.isLiked ? Colors.redAccent : Colors.white,
+                  label: '${story.likesCount}',
+                  onTap: widget.onLikeToggle,
                 ),
                 const SizedBox(height: 14),
-                IconButton(
-                  icon: const Icon(Icons.chat_bubble_outline_rounded,
-                      color: Colors.white, size: 28),
-                  onPressed: _openCommentsSheet,
-                ),
-                Text(
-                  '${story.comments.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
+                _buildActionPill(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  color: Colors.white,
+                  label: '${story.comments.length}',
+                  onTap: _openCommentsSheet,
                 ),
                 const SizedBox(height: 14),
-                IconButton(
-                  icon: const Icon(Icons.share_rounded,
-                      color: Colors.white, size: 28),
-                  onPressed: _handleShare,
-                ),
-                const Text(
-                  'Share',
-                  style: TextStyle(color: Colors.white, fontSize: 11),
+                _buildActionPill(
+                  icon: Icons.share_rounded,
+                  color: Colors.white,
+                  label: 'Share',
+                  onTap: _handleShare,
                 ),
               ],
             ),
@@ -599,6 +591,40 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                   ),
                 ],
               ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionPill({
+    required IconData icon,
+    required Color color,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.black.withAlpha(90),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white24),
+            ),
+            child: Icon(icon, color: color, size: 26),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 4)],
             ),
           ),
         ],
