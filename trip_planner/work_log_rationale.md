@@ -4,6 +4,28 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-10] - In-App Instagram Reel Playback via WebView
+
+- **Task / Feature**:
+  - Added `webview_flutter: ^4.10.0` to `trip_planner_app/pubspec.yaml`.
+  - Created `InstagramReelWebView`, `isInstagramUrl`, and `toInstagramEmbedUrl` in `trip_planner_app/lib/features/community/presentation/widgets/instagram_reel_webview.dart` with loading, error, and external-launch (`url_launcher`) fallback states.
+  - Updated `ReelPlayerSheet` and `ReelsFeedScreen` to render `InstagramReelWebView` when `story.photoUrl` is an Instagram reel/post URL instead of `Image.network`.
+- **Rationale**: Instagram reel share URLs are HTML pages rather than direct image/video streams, so `Image.network` previously failed and showed a black container. Embedding `/embed/` in `WebViewWidget` enables in-app playback.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/pubspec.yaml`
+  - `trip_planner_app/pubspec.lock`
+  - `trip_planner_app/lib/features/community/presentation/widgets/instagram_reel_webview.dart`
+  - `trip_planner_app/lib/features/community/presentation/widgets/reel_player_sheet.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/reels_feed_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter pub get` succeeded (`webview_flutter 4.14.1`).
+  - `flutter analyze` on the 3 community files reported 0 errors/warnings (only 4 pre-existing/SDK-wide `info` lints).
+- **Next Actions / Open Questions**:
+  - Test on-device with `https://www.instagram.com/reel/Dgv9cuVssZO/?avpt=NTc4MTIwNjQ2YQ==`.
+
+---
+
 ## [2026-12-03] - Floating Dock, Full-Screen Light Reels & YouTube-Style Explore Vlogs
 
 - **Task / Feature**:

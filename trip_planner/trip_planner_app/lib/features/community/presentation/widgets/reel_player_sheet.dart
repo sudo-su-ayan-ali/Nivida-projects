@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../domain/models/yatra_story_model.dart';
+import 'instagram_reel_webview.dart';
 
 class ReelPlayerSheet extends StatefulWidget {
   final YatraStoryModel story;
@@ -399,14 +400,18 @@ class _ReelPlayerSheetState extends State<ReelPlayerSheet> {
       ),
       clipBehavior: Clip.antiAlias,
       child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => setState(() => _isPlaying = !_isPlaying),
+        behavior: HitTestBehavior.translucent,
+        onTap: isInstagramUrl(story.photoUrl)
+            ? null
+            : () => setState(() => _isPlaying = !_isPlaying),
         onDoubleTap: _handleLike,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Background simulated full video / image
-            if (story.photoUrl != null && story.photoUrl!.isNotEmpty)
+            // Background simulated full video / image or Instagram WebView
+            if (isInstagramUrl(story.photoUrl))
+              InstagramReelWebView(url: story.photoUrl!)
+            else if (story.photoUrl != null && story.photoUrl!.isNotEmpty)
               Image.network(
                 story.photoUrl!,
                 fit: BoxFit.cover,

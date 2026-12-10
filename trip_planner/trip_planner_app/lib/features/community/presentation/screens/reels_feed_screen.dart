@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../domain/models/yatra_story_model.dart';
 import '../controllers/community_controller.dart';
+import '../widgets/instagram_reel_webview.dart';
 
 /// Full-screen vertical swipeable Reels / Shorts / Spotlight feed.
 class ReelsFeedScreen extends ConsumerStatefulWidget {
@@ -406,13 +407,17 @@ class _ReelPageItemState extends State<_ReelPageItem> {
     final isReel = story.mediaType == 'reel';
 
     return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => setState(() => _isPlaying = !_isPlaying),
+      behavior: HitTestBehavior.translucent,
+      onTap: isInstagramUrl(story.photoUrl)
+          ? null
+          : () => setState(() => _isPlaying = !_isPlaying),
       onDoubleTap: _handleDoubleTap,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (story.photoUrl != null && story.photoUrl!.isNotEmpty)
+          if (isInstagramUrl(story.photoUrl))
+            InstagramReelWebView(url: story.photoUrl!)
+          else if (story.photoUrl != null && story.photoUrl!.isNotEmpty)
             Image.network(
               story.photoUrl!,
               fit: BoxFit.cover,
