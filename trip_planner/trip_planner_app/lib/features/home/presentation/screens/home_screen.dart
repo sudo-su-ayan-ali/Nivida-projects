@@ -12,6 +12,7 @@ import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../community/presentation/screens/reels_feed_screen.dart';
 import '../../../discovery/presentation/screens/discovery_screen.dart';
+import '../../../discovery/presentation/widgets/mini_player_bar.dart';
 import '../widgets/instagram_profile_tab.dart';
 import '../../../messaging/presentation/screens/messages_inbox_screen.dart';
 import '../../../innovations/presentation/widgets/emergency_sos_dialog.dart';
@@ -77,7 +78,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ],
             )
           : null,
-      bottomNavigationBar: RepaintBoundary(
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const MiniPlayerBar(),
+          RepaintBoundary(
         child: AnimatedSlide(
           offset: _isDockVisible ? Offset.zero : const Offset(0, 1.5),
           duration: const Duration(milliseconds: 220),
@@ -149,6 +154,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
+      ),
+        ],
       ),
       body: NotificationListener<UserScrollNotification>(
         onNotification: (notification) {

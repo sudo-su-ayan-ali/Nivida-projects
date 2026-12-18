@@ -5,10 +5,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/media_url_helper.dart';
+import '../../../messaging/presentation/widgets/share_to_dm_sheet.dart';
 import '../../../predictions/presentation/controllers/prediction_wallet_controller.dart';
 import '../../../predictions/presentation/widgets/create_prediction_sheet.dart';
 import '../../../predictions/presentation/widgets/moment_prediction_card.dart';
 import '../../../social/presentation/screens/public_profile_screen.dart';
+import '../../../social/presentation/screens/saved_collections_screen.dart';
+import '../../../social/presentation/widgets/yatra_stories_bar.dart';
 import '../../domain/models/yatra_story_model.dart';
 import '../controllers/community_controller.dart';
 import '../widgets/in_app_reel_player.dart';
@@ -169,6 +172,12 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                 ),
               ),
             ],
+          ),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: YatraStoriesBar(),
+            ),
           ),
           if (predictions.isNotEmpty)
             SliverPadding(
@@ -415,16 +424,53 @@ class _ReelPageItemState extends State<_ReelPageItem> {
 
   void _handleShare() {
     final story = widget.story;
-    final shareText =
-        '🙏 Watch this sacred ${story.mediaType.toUpperCase()} on Bharat Yatra:\n'
-        '"${story.title}"\n'
-        'Destination: ${story.targetDestination}\n'
-        'By: ${story.authorName}';
-    Clipboard.setData(ClipboardData(text: shareText));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Copied reel link for ${story.targetDestination}!'),
-        backgroundColor: AppColors.saffronPrimary,
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.send_rounded,
+                  color: AppColors.saffronPrimary),
+              title: const Text('Send in Direct Message'),
+              onTap: () {
+                Navigator.pop(ctx);
+                ShareToDmSheet.show(
+                  context,
+                  title: story.title,
+                  storyId: story.id,
+                  mediaUrl: story.videoUrl ?? story.photoUrl,
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded,
+                  color: AppColors.peacockTeal),
+              title: const Text('Copy Link'),
+              onTap: () {
+                Navigator.pop(ctx);
+                final shareText =
+                    '🙏 Watch this sacred ${story.mediaType.toUpperCase()} on Bharat Yatra:\n'
+                    '"${story.title}"\n'
+                    'Destination: ${story.targetDestination}\n'
+                    'By: ${story.authorName}';
+                Clipboard.setData(ClipboardData(text: shareText));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                        'Copied reel link for ${story.targetDestination}!'),
+                    backgroundColor: AppColors.saffronPrimary,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -599,6 +645,23 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                       color: AppColors.peacockTeal,
                       label: 'Share',
                       onTap: _handleShare,
+                    ),
+                    const SizedBox(width: 14),
+                    _buildCardAction(
+                      icon: Icons.bookmark_border_rounded,
+                      color: AppColors.darkSlate,
+                      label: 'Save',
+                      onTap: () {
+                        SaveToBoardSheet.show(
+                          context,
+                          itemType: story.mediaType,
+                          itemRefId: story.id,
+                          title: story.title,
+                          subtitle: story.targetDestination,
+                          thumbnailUrl: story.photoUrl,
+                          mediaUrl: story.videoUrl ?? story.photoUrl,
+                        );
+                      },
                     ),
                     const Spacer(),
                     Container(

@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../community/presentation/widgets/in_app_reel_player.dart';
+import '../../../messaging/presentation/widgets/share_to_dm_sheet.dart';
+import '../../../social/data/services/social_features_service.dart';
+import '../../../social/presentation/screens/saved_collections_screen.dart';
 import '../../domain/models/yatra_vlog_model.dart';
+import '../controllers/mini_player_controller.dart';
 
 /// YouTube-style in-app video watch screen for Explore vlogs.
-class VlogPlayerScreen extends StatefulWidget {
+class VlogPlayerScreen extends ConsumerStatefulWidget {
   final YatraVlogModel initialVlog;
   final List<YatraVlogModel> relatedVlogs;
 
@@ -17,13 +22,14 @@ class VlogPlayerScreen extends StatefulWidget {
   });
 
   @override
-  State<VlogPlayerScreen> createState() => _VlogPlayerScreenState();
+  ConsumerState<VlogPlayerScreen> createState() => _VlogPlayerScreenState();
 }
 
-class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
+class _VlogPlayerScreenState extends ConsumerState<VlogPlayerScreen> {
   late YatraVlogModel _currentVlog;
   bool _isLiked = false;
   bool _isSaved = false;
+  bool _isWatchLater = false;
   bool _isDescriptionExpanded = false;
   bool _isFullscreen = false;
 
@@ -31,6 +37,18 @@ class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
   void initState() {
     super.initState();
     _currentVlog = widget.initialVlog;
+    _recordHistory(_currentVlog);
+  }
+
+  void _recordHistory(YatraVlogModel vlog) {
+    SocialFeaturesService.recordWatchHistory(
+      vlogId: vlog.id,
+      title: vlog.title,
+      creatorName: vlog.creatorName,
+      destinationName: vlog.destinationName,
+      thumbnailUrl: vlog.thumbnailUrl,
+      youtubeUrl: vlog.youtubeUrl,
+    );
   }
 
   void _selectVlog(YatraVlogModel vlog) {
@@ -38,18 +56,62 @@ class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
       _currentVlog = vlog;
       _isLiked = false;
       _isSaved = false;
+      _isWatchLater = false;
       _isDescriptionExpanded = false;
     });
+    _recordHistory(vlog);
+  }
+
+  void _minimizeToMiniPlayer() {
+    ref
+        .read(miniPlayerProvider.notifier)
+        .minimize(_currentVlog, widget.relatedVlogs);
+    Navigator.of(context).pop();
   }
 
   void _shareVlog() {
-    final text =
-        '🎬 Watch "${_currentVlog.title}" (${_currentVlog.destinationName}) on Bharat Yatra:\n${_currentVlog.youtubeUrl}';
-    Clipboard.setData(ClipboardData(text: text));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Video link copied to clipboard!'),
-        backgroundColor: AppColors.saffronPrimary,
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.send_rounded,
+                  color: AppColors.saffronPrimary),
+              title: const Text('Send in Direct Message'),
+              onTap: () {
+                Navigator.pop(ctx);
+                ShareToDmSheet.show(
+                  context,
+                  title: _currentVlog.title,
+                  mediaUrl: _currentVlog.youtubeUrl,
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.copy_rounded,
+                  color: AppColors.peacockTeal),
+              title: const Text('Copy Video Link'),
+              onTap: () {
+                Navigator.pop(ctx);
+                final text =
+                    '🎬 Watch "${_currentVlog.title}" (${_currentVlog.destinationName}) on Bharat Yatra:\n${_currentVlog.youtubeUrl}';
+                Clipboard.setData(ClipboardData(text: text));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Video link copied to clipboard!'),
+                    backgroundColor: AppColors.saffronPrimary,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -113,14 +175,29 @@ class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
                     Positioned(
                       top: 8,
                       left: 8,
-                      child: IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: Colors.black45,
-                          foregroundColor: Colors.white,
-                        ),
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                        onPressed: () => Navigator.of(context).pop(),
-                        tooltip: 'Minimize',
+                      child: Row(
+                        children: [
+                          IconButton(
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                            onPressed: () => Navigator.of(context).pop(),
+                            tooltip: 'Back',
+                          ),
+                          const SizedBox(width: 6),
+                          IconButton(
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(
+                                Icons.picture_in_picture_alt_rounded),
+                            onPressed: _minimizeToMiniPlayer,
+                            tooltip: 'Mini-Player',
+                          ),
+                        ],
                       ),
                     ),
                     Positioned(
@@ -244,8 +321,39 @@ class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
                                     : Icons.bookmark_border_rounded,
                                 label: _isSaved ? 'Saved' : 'Save',
                                 isActive: _isSaved,
-                                onTap: () =>
-                                    setState(() => _isSaved = !_isSaved),
+                                onTap: () {
+                                  setState(() => _isSaved = true);
+                                  SaveToBoardSheet.show(
+                                    context,
+                                    itemType: 'vlog',
+                                    itemRefId: _currentVlog.id,
+                                    title: _currentVlog.title,
+                                    subtitle: _currentVlog.destinationName,
+                                    thumbnailUrl: _currentVlog.thumbnailUrl,
+                                    mediaUrl: _currentVlog.youtubeUrl,
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 10),
+                              _buildActionChip(
+                                icon: _isWatchLater
+                                    ? Icons.watch_later_rounded
+                                    : Icons.watch_later_outlined,
+                                label: 'Watch Later',
+                                isActive: _isWatchLater,
+                                onTap: () {
+                                  setState(() => _isWatchLater = !_isWatchLater);
+                                  SocialFeaturesService.recordWatchHistory(
+                                    vlogId: _currentVlog.id,
+                                    title: _currentVlog.title,
+                                    creatorName: _currentVlog.creatorName,
+                                    destinationName:
+                                        _currentVlog.destinationName,
+                                    thumbnailUrl: _currentVlog.thumbnailUrl,
+                                    youtubeUrl: _currentVlog.youtubeUrl,
+                                    watchLater: _isWatchLater,
+                                  );
+                                },
                               ),
                               const SizedBox(width: 10),
                               _buildActionChip(
@@ -286,6 +394,25 @@ class _VlogPlayerScreenState extends State<VlogPlayerScreen> {
                                     height: 1.4,
                                   ),
                                 ),
+                                if (_isDescriptionExpanded) ...[
+                                  const Divider(height: 18),
+                                  const Text(
+                                    'Chapters',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.saffronPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '00:00 Arrival & Route • 02:15 ${_currentVlog.destinationName} Darshan • 05:40 Timings & Satvik Food',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.subtleGrey,
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: 4),
                                 Text(
                                   _isDescriptionExpanded

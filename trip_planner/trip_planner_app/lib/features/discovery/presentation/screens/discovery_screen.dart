@@ -10,6 +10,7 @@ import '../../../community/presentation/controllers/community_controller.dart';
 import '../../domain/models/yatra_vlog_model.dart';
 import '../controllers/discovery_controller.dart';
 import 'vlog_player_screen.dart';
+import 'youtube_library_screen.dart';
 
 class DiscoveryScreen extends ConsumerStatefulWidget {
   final bool showAppBar;
@@ -175,6 +176,21 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                                   controller.setSearchQuery('');
                                 },
                               ),
+                            IconButton(
+                              tooltip: 'Playlists, Live & Watch Later',
+                              icon: const Icon(
+                                Icons.video_library_rounded,
+                                color: AppColors.saffronPrimary,
+                              ),
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) =>
+                                        const YoutubeLibraryScreen(),
+                                  ),
+                                );
+                              },
+                            ),
                             IconButton(
                               tooltip: 'Filter Circuits & Categories',
                               icon: Icon(

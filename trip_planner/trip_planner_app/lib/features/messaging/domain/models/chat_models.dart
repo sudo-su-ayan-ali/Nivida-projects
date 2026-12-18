@@ -6,6 +6,9 @@ class ChatMessage {
   final bool isRead;
   final String? reaction;
   final String? replyToText;
+  final String? sharedStoryId;
+  final String? sharedTitle;
+  final String? sharedMediaUrl;
 
   const ChatMessage({
     required this.id,
@@ -15,28 +18,36 @@ class ChatMessage {
     this.isRead = true,
     this.reaction,
     this.replyToText,
+    this.sharedStoryId,
+    this.sharedTitle,
+    this.sharedMediaUrl,
   });
 
   bool get isMe => senderId == 'me';
 
   ChatMessage copyWith({
+    String? id,
     String? reaction,
     bool? isRead,
   }) {
     return ChatMessage(
-      id: id,
+      id: id ?? this.id,
       senderId: senderId,
       text: text,
       timestamp: timestamp,
       isRead: isRead ?? this.isRead,
       reaction: reaction ?? this.reaction,
       replyToText: replyToText,
+      sharedStoryId: sharedStoryId,
+      sharedTitle: sharedTitle,
+      sharedMediaUrl: sharedMediaUrl,
     );
   }
 }
 
 class ChatThread {
   final String id;
+  final String? recipientUserId;
   final String participantName;
   final String participantHandle;
   final String avatarInitial;
@@ -47,6 +58,7 @@ class ChatThread {
 
   const ChatThread({
     required this.id,
+    this.recipientUserId,
     required this.participantName,
     required this.participantHandle,
     required this.avatarInitial,
@@ -59,11 +71,13 @@ class ChatThread {
   ChatMessage? get lastMessage => messages.isNotEmpty ? messages.last : null;
 
   ChatThread copyWith({
+    String? recipientUserId,
     int? unreadCount,
     List<ChatMessage>? messages,
   }) {
     return ChatThread(
       id: id,
+      recipientUserId: recipientUserId ?? this.recipientUserId,
       participantName: participantName,
       participantHandle: participantHandle,
       avatarInitial: avatarInitial,

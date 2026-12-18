@@ -17,6 +17,9 @@ import '../../../discovery/presentation/screens/vlog_player_screen.dart';
 import '../../../predictions/presentation/screens/wallet_screen.dart';
 import '../../../social/data/services/social_profile_service.dart';
 import '../../../social/presentation/screens/account_search_screen.dart';
+import '../../../social/presentation/screens/activity_notifications_screen.dart';
+import '../../../social/presentation/screens/edit_profile_screen.dart';
+import '../../../social/presentation/screens/saved_collections_screen.dart';
 
 /// Instagram-style Profile view with avatar + stats row, bio, action buttons,
 /// 3-column media grid tabs, Connected YouTube Channel modal, and Settings sheet.
@@ -289,6 +292,30 @@ class _InstagramStyleProfileTabState
             ),
             actions: [
               IconButton(
+                tooltip: 'Activity & Notifications',
+                icon: const Icon(Icons.notifications_none_rounded,
+                    color: AppColors.darkSlate),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ActivityNotificationsScreen(),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
+                tooltip: 'Saved Trip Boards',
+                icon: const Icon(Icons.bookmark_border_rounded,
+                    color: AppColors.darkSlate),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const SavedCollectionsScreen(),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
                 tooltip: 'Discover People',
                 icon: const Icon(Icons.person_search_rounded,
                     color: AppColors.darkSlate),
@@ -406,11 +433,35 @@ class _InstagramStyleProfileTabState
                   Row(
                     children: [
                       Expanded(
+                        child: ElevatedButton(
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const EditProfileScreen(),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.templeStoneSurface,
+                            foregroundColor: AppColors.darkSlate,
+                            elevation: 0,
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: const BorderSide(
+                                  color: AppColors.stoneBorder),
+                            ),
+                          ),
+                          child: const Text('Edit Profile'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: ElevatedButton.icon(
                           onPressed: _openConnectYoutubeSheet,
                           icon: const Icon(Icons.ondemand_video_rounded,
                               size: 16),
-                          label: const Text('Connect YouTube'),
+                          label: const Text('YouTube'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.templeStoneSurface,
                             foregroundColor: AppColors.darkSlate,

@@ -4,6 +4,52 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Full Instagram & YouTube Social Creator Suite
+
+- **Task / Feature**:
+  1. **ADR & Supabase Migration (`ADR-0006-instagram-youtube-suite.md`, `20261218000005_instagram_youtube_features.sql`)**:
+     - Added `yatra_direct_messages` (Supabase Realtime enabled), `yatra_ephemeral_stories` (24h TTL + Close Friends), `yatra_saved_collections`, `yatra_saved_items`, `yatra_notifications`, `yatra_watch_history`, `yatra_playlists`, `yatra_playlist_items`, `yatra_stories` enhancements (carousels, tags, close friends), `yatra_story_comments` (`is_pinned`, `likes_count`), and `avatars` Storage bucket.
+  2. **Instagram Suite**:
+     - Real-time cross-account DMs + `ShareToDmSheet` (`chat_models.dart`, `messaging_controller.dart`, `share_to_dm_sheet.dart`).
+     - 24-hour Yatra Stories ring bar & tap-through viewer (`yatra_stories_bar.dart`) in **Moments**.
+     - Saved Trip Boards / Bookmarks (`saved_collections_screen.dart`), Activity & Notifications (`activity_notifications_screen.dart`), and Edit Profile (`edit_profile_screen.dart`) wired into **Profile** and **Moments**.
+  3. **YouTube Suite**:
+     - Floating Mini-Player (`mini_player_controller.dart`, `mini_player_bar.dart`) docked above the bottom dock in `HomeScreen`.
+     - `YoutubeLibraryScreen` (Multi-Day Yatra Playlists, Official Temple Live Streams, Watch Later, Watch History) wired from **Explore** (`discovery_screen.dart`).
+     - Watch History, Watch Later, Save to Board, Share to DM, and Video Chapters in `VlogPlayerScreen`.
+- **Rationale**: Completes the Instagram + YouTube creator, discovery, and social interaction suite across Bharat Yatra.
+- **Artifacts / Files Changed**:
+  - `docs/04-architecture/architecture-decisions/ADR-0006-instagram-youtube-suite.md`
+  - `supabase/migrations/20261218000005_instagram_youtube_features.sql`
+  - `trip_planner_app/lib/features/messaging/domain/models/chat_models.dart`
+  - `trip_planner_app/lib/features/messaging/presentation/controllers/messaging_controller.dart`
+  - `trip_planner_app/lib/features/messaging/presentation/widgets/share_to_dm_sheet.dart`
+  - `trip_planner_app/lib/features/social/data/services/social_features_service.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/edit_profile_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/saved_collections_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/activity_notifications_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/public_profile_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/widgets/yatra_stories_bar.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/controllers/mini_player_controller.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/widgets/mini_player_bar.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/youtube_library_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/vlog_player_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/community/domain/models/yatra_story_model.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/reels_feed_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/instagram_profile_tab.dart`
+  - `trip_planner_app/test/social_features_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000005_instagram_youtube_features.sql` cleanly.
+  - `flutter analyze` across `social/`, `messaging/`, `discovery/`, `reels_feed_screen.dart`, and `home/`: 0 errors, 0 warnings (14 minor `info` lints).
+  - `flutter test test/messaging_controller_test.dart test/social_features_test.dart`: 4/4 tests passed.
+- **Next Actions / Open Questions**:
+  - Run `flutter run` on connected device to verify end-to-end flows.
+
+---
+
 ## [2026-12-18] - Public Social Persistence, Account Search & Instagram-Style Creator Profiles
 
 - **Task / Feature**:

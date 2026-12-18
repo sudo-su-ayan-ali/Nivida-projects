@@ -2,12 +2,14 @@ class YatraComment {
   final String id;
   final String authorName;
   final String text;
+  final bool isPinned;
   final DateTime createdAt;
 
   const YatraComment({
     required this.id,
     required this.authorName,
     required this.text,
+    this.isPinned = false,
     required this.createdAt,
   });
 
@@ -16,6 +18,7 @@ class YatraComment {
       id: json['id'] as String? ?? 'cmt-${DateTime.now().millisecondsSinceEpoch}',
       authorName: json['author_name'] as String? ?? 'Devotee Yatri',
       text: json['text'] as String? ?? '',
+      isPinned: (json['is_pinned'] as bool?) ?? false,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.now()
           : DateTime.now(),
@@ -27,6 +30,7 @@ class YatraComment {
       'id': id,
       'author_name': authorName,
       'text': text,
+      'is_pinned': isPinned,
       'created_at': createdAt.toIso8601String(),
     };
   }

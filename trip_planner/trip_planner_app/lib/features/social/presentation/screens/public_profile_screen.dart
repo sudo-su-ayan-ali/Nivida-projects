@@ -87,9 +87,11 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
   void _openDirectMessage() {
     final name = _profile?.fullName ?? widget.fallbackName;
-    final threadId = ref
-        .read(messagingControllerProvider.notifier)
-        .createThread(name);
+    final threadId = ref.read(messagingControllerProvider.notifier).createThread(
+          name,
+          recipientUserId: _profile?.id ?? widget.userId,
+          handle: _profile?.handle,
+        );
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ChatDetailScreen(threadId: threadId),
