@@ -125,14 +125,15 @@ Output MUST be strict JSON conforming to:
 Return only JSON.
 ''';
 
+    final geminiApiKey = await AppSecretsService.getSecret(
+      'gemini_api_key',
+      client: _supabaseClient,
+    );
+    if (geminiApiKey == null || geminiApiKey.isEmpty) {
+      throw Exception('gemini_api_key not configured in Supabase');
+    }
+
     final url = Uri.parse(
-      final geminiApiKey = await AppSecretsService.getSecret(
-        'gemini_api_key',
-        client: _supabaseClient,
-      );
-      if (geminiApiKey == null || geminiApiKey.isEmpty) {
-        throw Exception('gemini_api_key not configured in Supabase');
-      }
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
     );
 

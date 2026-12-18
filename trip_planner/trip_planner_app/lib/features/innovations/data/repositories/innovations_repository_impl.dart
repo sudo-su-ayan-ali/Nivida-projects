@@ -203,11 +203,12 @@ class InnovationsRepositoryImpl implements InnovationsRepository {
     String prompt,
     List<ChatMessage> history,
   ) async {
+    final geminiApiKey = await AppSecretsService.getSecret('gemini_api_key');
+    if (geminiApiKey == null || geminiApiKey.isEmpty) {
+      throw Exception('gemini_api_key not configured in Supabase');
+    }
+
     final url = Uri.parse(
-      final geminiApiKey = await AppSecretsService.getSecret('gemini_api_key');
-      if (geminiApiKey == null || geminiApiKey.isEmpty) {
-        throw Exception('gemini_api_key not configured in Supabase');
-      }
       'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
     );
 
