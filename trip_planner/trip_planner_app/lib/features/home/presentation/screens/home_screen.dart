@@ -38,51 +38,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return AppScaffold(
       extendBody: true,
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(_isDockVisible ? kToolbarHeight : 0),
-        child: AnimatedOpacity(
-          opacity: _isDockVisible ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 180),
-          child: _isDockVisible
-              ? AppBar(
-                  centerTitle: true,
-                  leading: IconButton(
-                    tooltip: 'Create / Share Yatra Story',
-                    icon: const Icon(Icons.add_circle_outline_rounded,
-                        size: 26, color: AppColors.saffronPrimary),
-                    onPressed: () => _showCreateContentModal(context),
-                  ),
-                  title: Text(
-                    l10n.appTitle,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 20),
-                  ),
-                  actions: [
-                    IconButton(
-                      tooltip: 'Pilgrim Emergency SOS',
-                      icon: const Icon(Icons.emergency_outlined,
-                          color: AppColors.errorRed),
-                      onPressed: () {
-                        showDialog<void>(
-                          context: context,
-                          builder: (ctx) => const EmergencySosDialog(),
-                        );
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                )
-              : const SizedBox.shrink(),
-        ),
-      ),
-      bottomNavigationBar: AnimatedSlide(
-        offset: _isDockVisible ? Offset.zero : const Offset(0, 1.5),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeInOutCubic,
-        child: AnimatedOpacity(
-          opacity: _isDockVisible ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 180),
-          child: IgnorePointer(
+      appBar: _selectedTabIndex == 0
+          ? AppBar(
+              centerTitle: true,
+              leading: IconButton(
+                tooltip: 'Create / Share Yatra Story',
+                icon: const Icon(Icons.add_circle_outline_rounded,
+                    size: 26, color: AppColors.saffronPrimary),
+                onPressed: () => _showCreateContentModal(context),
+              ),
+              title: Text(
+                l10n.appTitle,
+                style:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
+              ),
+              actions: [
+                IconButton(
+                  tooltip: 'Pilgrim Emergency SOS',
+                  icon: const Icon(Icons.emergency_outlined,
+                      color: AppColors.errorRed),
+                  onPressed: () {
+                    showDialog<void>(
+                      context: context,
+                      builder: (ctx) => const EmergencySosDialog(),
+                    );
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+            )
+          : null,
+      bottomNavigationBar: RepaintBoundary(
+        child: AnimatedSlide(
+          offset: _isDockVisible ? Offset.zero : const Offset(0, 1.5),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: AnimatedOpacity(
+            opacity: _isDockVisible ? 1.0 : 0.0,
+            duration: const Duration(milliseconds: 180),
+            curve: Curves.easeOut,
+            child: IgnorePointer(
             ignoring: !_isDockVisible,
             child: SafeArea(
               top: false,
@@ -145,6 +140,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       ),
+      ),
       body: NotificationListener<UserScrollNotification>(
         onNotification: (notification) {
           if (notification.direction == ScrollDirection.reverse &&
@@ -181,9 +177,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return Expanded(
       child: InkWell(
         onTap: () {
-          setState(() {
-            _selectedTabIndex = index;
-          });
+          if (_selectedTabIndex != index) {
+            setState(() {
+              _selectedTabIndex = index;
+              _isDockVisible = true;
+            });
+          }
         },
         borderRadius: BorderRadius.circular(24),
         child: AnimatedContainer(
@@ -202,6 +201,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               AnimatedScale(
                 scale: isSelected ? 1.12 : 1.0,
                 duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
                 child: Icon(
                   isSelected ? selectedIcon : icon,
                   size: 22,
@@ -232,18 +232,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     UserProfile? user,
     AppLocalizations l10n,
   ) {
-    switch (_selectedTabIndex) {
-      case 1:
-        return const DiscoveryScreen(showAppBar: false);
-      case 2:
-        return const ReelsFeedScreen();
-      case 3:
-        return const MessagesInboxScreen();
-      case 4:
-        return _buildProfileTab(user, l10n);
-      default:
-        return _buildHomeDashboard(displayName, user, l10n);
-    }
+    return IndexedStack(
+      index: _selectedTabIndex,
+      children: [
+        _buildHomeDashboard(displayName, user, l10n),
+        const DiscoveryScreen(showAppBar: false),
+        const ReelsFeedScreen(),
+        const MessagesInboxScreen(),
+        _buildProfileTab(user, l10n),
+      ],
+    );
   }
 
   Widget _buildHomeDashboard(

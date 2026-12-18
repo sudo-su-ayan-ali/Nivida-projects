@@ -4,6 +4,30 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Animation & Scroll Smoothness Optimizations
+
+- **Task / Feature**:
+  1. **Eliminated 56px Scroll-Jank Layout Jump (`home_screen.dart`)**:
+     - Replaced the collapsing `PreferredSize` `AppBar` (which snapped between `kToolbarHeight` and `0` mid-scroll) with a stable `AppBar` on the Home tab (`index == 0`), since Explore, Moments, Messages, and Profile already manage their own `SliverAppBar`.
+  2. **Preserved Tab State & Eliminated Rebuild Stutter (`home_screen.dart`)**:
+     - Switched `_buildCurrentTab` from recreating tab widgets on every tap to an `IndexedStack`.
+     - Wrapped the floating bottom dock in `RepaintBoundary` and added `Curves.easeOutCubic` to dock icon scaling.
+  3. **Hardware-Accelerated Page Transitions & Isolated Shimmer Repaints (`app_theme.dart`, `shimmer_placeholder.dart`)**:
+     - Added `PageTransitionsTheme` (`CupertinoPageTransitionsBuilder` / `FadeForwardsPageTransitionsBuilder`) in `AppTheme.lightTheme`.
+     - Wrapped `YatraShimmer` in `RepaintBoundary` so skeleton animations don't trigger parent repaints.
+- **Rationale**: Resolves scroll stuttering, mid-scroll layout jumps, and tab-switch rebuild lag across the app.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `trip_planner_app/lib/app/theme/app_theme.dart`
+  - `trip_planner_app/lib/core/widgets/shimmer_placeholder.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Static code audit & diff review; `flutter analyze` / `flutter test` not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Run `flutter run -d chrome` locally to verify 60fps scrolling and tab transitions.
+
+---
+
 ## [2026-12-18] - Server-Side `gemini-proxy` Edge Function & `app_secrets` RLS Lockdown
 
 - **Task / Feature**:
