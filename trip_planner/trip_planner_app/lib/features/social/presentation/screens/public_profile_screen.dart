@@ -6,7 +6,7 @@ import '../../../../core/utils/media_url_helper.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../community/domain/models/yatra_story_model.dart';
 import '../../../community/presentation/controllers/community_controller.dart';
-import '../../../community/presentation/widgets/reel_player_sheet.dart';
+import '../../../community/presentation/screens/vertical_reels_viewer_screen.dart';
 import '../../../discovery/domain/models/yatra_vlog_model.dart';
 import '../../../discovery/presentation/screens/vlog_player_screen.dart';
 import '../../../messaging/presentation/controllers/messaging_controller.dart';
@@ -417,22 +417,12 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                           ),
                         );
                       } else {
-                        showModalBottomSheet<void>(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (_) => ReelPlayerSheet(
-                            story: story,
-                            onLikeToggle: () => ref
-                                .read(communityControllerProvider.notifier)
-                                .toggleLike(story.id),
-                            onAddComment: (storyId, author, text) => ref
-                                .read(communityControllerProvider.notifier)
-                                .addComment(
-                                  storyId: storyId,
-                                  authorName: author,
-                                  text: text,
-                                ),
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => VerticalReelsViewerScreen(
+                              stories: gridItems,
+                              initialIndex: index,
+                            ),
                           ),
                         );
                       }

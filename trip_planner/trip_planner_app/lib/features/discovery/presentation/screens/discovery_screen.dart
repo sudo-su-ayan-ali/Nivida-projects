@@ -8,7 +8,7 @@ import '../../../../core/utils/media_url_helper.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../../community/domain/models/yatra_story_model.dart';
 import '../../../community/presentation/controllers/community_controller.dart';
-import '../../../community/presentation/widgets/reel_player_sheet.dart';
+import '../../../community/presentation/screens/vertical_reels_viewer_screen.dart';
 import '../../../social/data/services/social_profile_service.dart';
 import '../../../social/presentation/screens/public_profile_screen.dart';
 import '../../domain/models/attraction_model.dart';
@@ -185,15 +185,19 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
           SliverAppBar(
             floating: true,
             snap: true,
+            primary: !widget.showAppBar,
             automaticallyImplyLeading: false,
             backgroundColor: Colors.white,
             surfaceTintColor: Colors.white,
             elevation: 0.5,
-            toolbarHeight: _showFilters ? 200 : 72,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            toolbarHeight: _showFilters ? 208 : 74,
+            flexibleSpace: SafeArea(
+              bottom: false,
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   // 1. Search Bar
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -393,6 +397,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
               ),
             ),
           ),
+          ),
 
           // 3. Instagram Explore Filter Chips (All, Reels & Shorts, YT Vlogs, Places)
           SliverToBoxAdapter(
@@ -581,24 +586,36 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     final tiles = <_ExploreTileData>[];
 
     if (_exploreTypeIndex == 0 || _exploreTypeIndex == 1) {
+      final shortAndReelStories = stories.where((s) {
+        final r = MediaUrlHelper.resolveMediaUrls(
+          rawVideoUrl: s.videoUrl,
+          rawPhotoUrl: s.photoUrl,
+          isReel: s.mediaType == 'reel',
+        );
+        return !MediaUrlHelper.isLongYouTubeVideo(r.videoUrl);
+      }).toList();
+
       for (final s in stories) {
         final resolved = MediaUrlHelper.resolveMediaUrls(
           rawVideoUrl: s.videoUrl,
           rawPhotoUrl: s.photoUrl,
           isReel: s.mediaType == 'reel',
         );
+        final isLongYt = MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl);
         tiles.add(
           _ExploreTileData(
             title: s.title,
             subtitle: s.authorName,
             imageUrl: resolved.photoUrl ?? '',
-            badge: MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl)
-                ? 'YT'
-                : (s.mediaType == 'reel' ? 'REEL' : 'POST'),
+            badge: isLongYt ? 'YT' : (s.mediaType == 'reel' ? 'REEL' : 'POST'),
             icon: resolved.videoUrl != null
                 ? Icons.play_arrow_rounded
                 : Icons.photo_rounded,
-            onTap: () => _openStoryOrVlog(context, s),
+            onTap: () => _openStoryOrVlog(
+              context,
+              s,
+              shortAndReelStories.isNotEmpty ? shortAndReelStories : stories,
+            ),
           ),
         );
       }
@@ -764,7 +781,11 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     ];
   }
 
-  void _openStoryOrVlog(BuildContext context, YatraStoryModel story) {
+  void _openStoryOrVlog(
+    BuildContext context,
+    YatraStoryModel story,
+    List<YatraStoryModel> reelList,
+  ) {
     final resolved = MediaUrlHelper.resolveMediaUrls(
       rawVideoUrl: story.videoUrl,
       rawPhotoUrl: story.photoUrl,
@@ -792,17 +813,13 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       return;
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ReelPlayerSheet(
-        story: story,
-        onLikeToggle: () =>
-            ref.read(communityControllerProvider.notifier).toggleLike(story.id),
-        onAddComment: (storyId, author, text) => ref
-            .read(communityControllerProvider.notifier)
-            .addComment(storyId: storyId, authorName: author, text: text),
+    final tappedIndex = reelList.indexWhere((item) => item.id == story.id);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => VerticalReelsViewerScreen(
+          stories: reelList,
+          initialIndex: tappedIndex >= 0 ? tappedIndex : 0,
+        ),
       ),
     );
   }

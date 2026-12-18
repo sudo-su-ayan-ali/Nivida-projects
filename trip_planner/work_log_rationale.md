@@ -4,6 +4,27 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Full-Screen Vertical Reels Viewer & Explore Header SafeArea/Layout Fix
+
+- **Task / Feature**:
+  1. **Full-Screen Vertical Reels Viewer (`vertical_reels_viewer_screen.dart`)**:
+     - Added Instagram Reels-style full-screen vertical `PageView.builder` (`scrollDirection: Axis.vertical`) starting at the tapped Reel/Short index, with double-tap ❤️, inline `InAppReelPlayer` lifecycle management, comments sheet, Share to DM, Save to Trip Board, and creator profile links.
+  2. **Explore & Profile Grid Integration + Header UI Fix (`discovery_screen.dart`, `public_profile_screen.dart`)**:
+     - Wired Explore and Public Profile grid taps on Reels/Shorts/Posts to launch `VerticalReelsViewerScreen` at the tapped index.
+     - Fixed the Explore `SliverAppBar` UI issue (`primary: !widget.showAppBar`, `SafeArea(bottom: false)`, `SingleChildScrollView(physics: NeverScrollableScrollPhysics())`, and `toolbarHeight: _showFilters ? 208 : 74`) to prevent status-bar overlap and filter overflow.
+- **Rationale**: Delivers the expected Instagram Explore-to-Reels vertical scrolling experience and fixes mobile header layout clipping.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/community/presentation/screens/vertical_reels_viewer_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/public_profile_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze` on `discovery_screen.dart`, `vertical_reels_viewer_screen.dart`, `public_profile_screen.dart`: No issues found.
+- **Next Actions / Open Questions**:
+  - Hot-restart on device and test tapping Reels/Shorts from Explore and Public Profiles.
+
+---
+
 ## [2026-12-18] - Instagram Search & Explore Grid + Unified Moments Feed (YT Long & Shorts)
 
 - **Task / Feature**:
