@@ -4,6 +4,36 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-19] - Enterprise Admin & Operations Web Panel (Module 8)
+
+- **Task / Feature**:
+  1. **ADR & Supabase RBAC/Audit Migration (`ADR-0007-admin-operations-portal.md`, `20261219000001_admin_portal_rbac.sql`)**:
+     - Added server-side role helpers (`is_platform_operator`, `is_platform_admin`), `public.official_notices`, `public.admin_audit_logs`, operator RLS policies, and audited RPCs (`admin_dashboard_summary`, `admin_update_user_role`, `admin_verify_business`, `admin_moderate_story`, `admin_resolve_dispute`, `admin_process_withdrawal`, `admin_publish_notice`).
+  2. **Admin Web Panel (`lib/features/admin/`, `lib/admin_main.dart`, `/admin` route)**:
+     - Built a responsive 10-module sidebar Web Admin Panel (`AdminPanelScreen`) covering Overview KPIs, Users & Roles RBAC, Business & KYC Verification, Destinations CMS, Content/Story Moderation, Bookings & Disputes, Crowd Reports, Wallet/UPI/Withdrawals/Prediction Settlement, Official Notices, and Audit Logs & System Health.
+     - Wired `/admin` in `app_router.dart`, operator shortcut in `InstagramStyleProfileTab`, and standalone Web entrypoint `lib/admin_main.dart` (`flutter run -t lib/admin_main.dart -d chrome`).
+- **Rationale**: Implements `Project_overview&prompt.md` Module 8 and `rules.md` Rule 3 with strict server-side PostgreSQL RBAC, immutable audit trails, and zero client-side admin secrets.
+- **Artifacts / Files Changed**:
+  - `docs/04-architecture/architecture-decisions/ADR-0007-admin-operations-portal.md`
+  - `supabase/migrations/20261219000001_admin_portal_rbac.sql`
+  - `trip_planner_app/lib/features/admin/domain/models/admin_models.dart`
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`
+  - `trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart`
+  - `trip_planner_app/lib/admin_main.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/instagram_profile_tab.dart`
+  - `trip_planner_app/test/admin_controller_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261219000001_admin_portal_rbac.sql` cleanly.
+  - `flutter analyze` across `admin/`, `admin_main.dart`, `app_router.dart`, `instagram_profile_tab.dart`, `admin_controller_test.dart`: 0 errors, 0 warnings (after removing unused import).
+  - `flutter test test/admin_controller_test.dart`: 1/1 passed.
+- **Next Actions / Open Questions**:
+  - Promote your operator account in Supabase (`UPDATE public.profiles SET role = 'platform_admin' WHERE email = '...';`) and run `flutter run -t lib/admin_main.dart -d chrome`.
+
+---
+
 ## [2026-12-18] - Razorpay Test API, Payment Verification & Webhook Reconciliation
 
 - **Task / Feature**:

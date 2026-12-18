@@ -134,6 +134,18 @@ class _InstagramStyleProfileTabState
                 ],
               ),
               const SizedBox(height: 18),
+              if (user?.role == 'platform_admin' ||
+                  user?.role == 'content_moderator') ...[
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    context.push('/admin');
+                  },
+                  icon: const Icon(Icons.admin_panel_settings_rounded),
+                  label: const Text('Admin Operations Portal'),
+                ),
+                const SizedBox(height: 10),
+              ],
               OutlinedButton.icon(
                 onPressed: () {
                   Navigator.pop(ctx);
