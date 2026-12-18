@@ -4,6 +4,31 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Instagram-Style Username / Email + Password Fallback Auth
+
+- **Task / Feature**:
+  1. **Supabase Migration (`20261218000003_username_password_auth.sql`)**:
+     - Added unique case-insensitive `username` column (`profiles_username_lower_uidx`) to `public.profiles`, updated `handle_new_user()` to persist signup `username`, and added `resolve_login_email(p_identifier)` RPC.
+  2. **Auth Repository & Controller (`auth_repository.dart`, `auth_repository_impl.dart`, `auth_controller.dart`)**:
+     - Added `signInWithIdentifierPassword(identifier, password)` and `signUpWithEmailPassword(email, password, username, fullName)`.
+  3. **Login / Register UI (`google_login_screen.dart`)**:
+     - Kept **One-Tap Google Sign-In** at the top and added an Instagram-style **Username or email + Password** login form with a **Sign up** toggle (`Username`, `Email`, `Password`).
+- **Rationale**: Provides an Instagram-style username/email + password fallback alongside Google 1-Tap.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261218000003_username_password_auth.sql`
+  - `trip_planner_app/lib/features/auth/domain/repositories/auth_repository.dart`
+  - `trip_planner_app/lib/features/auth/data/repositories/auth_repository_impl.dart`
+  - `trip_planner_app/lib/features/auth/presentation/controllers/auth_controller.dart`
+  - `trip_planner_app/lib/features/auth/presentation/screens/google_login_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000003_username_password_auth.sql` cleanly.
+  - `flutter analyze` / `flutter test`: Not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Run `flutter run` on device to test Google 1-Tap, username/email login, and signup flows.
+
+---
+
 ## [2026-12-18] - Horizontal Sliding `PageView` Tabs & Dock Clearance Fix (`HomeScreen`)
 
 - **Task / Feature**:

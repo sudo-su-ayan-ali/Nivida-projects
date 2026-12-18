@@ -8,11 +8,48 @@ import '../../../../app/theme/app_theme.dart';
 import '../../domain/models/auth_state.dart';
 import '../controllers/auth_controller.dart';
 
-class GoogleLoginScreen extends ConsumerWidget {
+class GoogleLoginScreen extends ConsumerStatefulWidget {
   const GoogleLoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<GoogleLoginScreen> createState() => _GoogleLoginScreenState();
+}
+
+class _GoogleLoginScreenState extends ConsumerState<GoogleLoginScreen> {
+  final _identifierCtrl = TextEditingController();
+  final _usernameCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _passwordCtrl = TextEditingController();
+  bool _isSignUp = false;
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _identifierCtrl.dispose();
+    _usernameCtrl.dispose();
+    _emailCtrl.dispose();
+    _passwordCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submitPasswordAuth() {
+    final notifier = ref.read(authControllerProvider.notifier);
+    if (_isSignUp) {
+      notifier.signUpWithEmailPassword(
+        email: _emailCtrl.text,
+        password: _passwordCtrl.text,
+        username: _usernameCtrl.text,
+      );
+    } else {
+      notifier.signInWithIdentifierPassword(
+        identifier: _identifierCtrl.text,
+        password: _passwordCtrl.text,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final authState = ref.watch(authControllerProvider);
     final isLoading = authState is AuthLoading;
@@ -110,7 +147,117 @@ class GoogleLoginScreen extends ConsumerWidget {
                     },
                   ),
 
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 24),
+
+                  // OR Divider
+                  Row(
+                    children: [
+                      const Expanded(child: Divider()),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          'OR',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.subtleGrey.withAlpha(200),
+                          ),
+                        ),
+                      ),
+                      const Expanded(child: Divider()),
+                    ],
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // Instagram-style Username / Email + Password Form
+                  if (_isSignUp) ...[
+                    TextField(
+                      controller: _usernameCtrl,
+                      enabled: !isLoading,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        hintText: 'e.g. yatri_arjun',
+                        prefixIcon: Icon(Icons.alternate_email_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _emailCtrl,
+                      enabled: !isLoading,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Email',
+                        hintText: 'you@example.com',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                    ),
+                  ] else ...[
+                    TextField(
+                      controller: _identifierCtrl,
+                      enabled: !isLoading,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'Username or email',
+                        hintText: 'Username or email address',
+                        prefixIcon: Icon(Icons.person_outline_rounded),
+                      ),
+                    ),
+                  ],
+
+                  const SizedBox(height: 12),
+
+                  TextField(
+                    controller: _passwordCtrl,
+                    enabled: !isLoading,
+                    obscureText: _obscurePassword,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => isLoading ? null : _submitPasswordAuth(),
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      hintText: _isSignUp ? 'At least 6 characters' : 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                        ),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  ElevatedButton(
+                    onPressed: isLoading ? null : _submitPasswordAuth,
+                    child: Text(_isSignUp ? 'Create Account' : 'Log In'),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  TextButton(
+                    onPressed: isLoading
+                        ? null
+                        : () => setState(() => _isSignUp = !_isSignUp),
+                    child: Text(
+                      _isSignUp
+                          ? 'Already have an account? Log in'
+                          : "Don't have an account? Sign up",
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.saffronPrimary,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
 
                   // DPDP Trust & Privacy Banner
                   Row(

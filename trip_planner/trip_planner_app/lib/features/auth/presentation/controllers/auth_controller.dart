@@ -69,6 +69,54 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  Future<bool> signInWithIdentifierPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    state = const AuthLoading(message: 'Signing in...');
+    try {
+      final profile = await _authRepository.signInWithIdentifierPassword(
+        identifier: identifier,
+        password: password,
+      );
+      if (!profile.profileCompleted) {
+        state = AuthNeedsProfileCompletion(profile);
+      } else {
+        state = AuthAuthenticated(profile);
+      }
+      return true;
+    } catch (e) {
+      state = AuthErrorState(message: e.toString());
+      return false;
+    }
+  }
+
+  Future<bool> signUpWithEmailPassword({
+    required String email,
+    required String password,
+    required String username,
+    String? fullName,
+  }) async {
+    state = const AuthLoading(message: 'Creating your account...');
+    try {
+      final profile = await _authRepository.signUpWithEmailPassword(
+        email: email,
+        password: password,
+        username: username,
+        fullName: fullName,
+      );
+      if (!profile.profileCompleted) {
+        state = AuthNeedsProfileCompletion(profile);
+      } else {
+        state = AuthAuthenticated(profile);
+      }
+      return true;
+    } catch (e) {
+      state = AuthErrorState(message: e.toString());
+      return false;
+    }
+  }
+
   Future<bool> completeProfile({
     required String phone,
     required String fullName,

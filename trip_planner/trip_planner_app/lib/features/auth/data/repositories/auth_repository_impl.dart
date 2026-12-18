@@ -163,6 +163,138 @@ class AuthRepositoryImpl implements IAuthRepository {
   }
 
   @override
+  Future<UserProfile> signInWithIdentifierPassword({
+    required String identifier,
+    required String password,
+  }) async {
+    final cleanIdentifier = identifier.trim();
+    if (cleanIdentifier.isEmpty) {
+      throw const AuthFailure('Please enter your username or email.');
+    }
+    if (password.isEmpty) {
+      throw const AuthFailure('Please enter your password.');
+    }
+
+    if (supabase != null) {
+      try {
+        var loginEmail = cleanIdentifier;
+        if (!cleanIdentifier.contains('@')) {
+          final resolved = await supabase!.rpc(
+            'resolve_login_email',
+            params: {'p_identifier': cleanIdentifier},
+          );
+          if (resolved is! String || resolved.trim().isEmpty) {
+            throw const AuthFailure('No account found for that username.');
+          }
+          loginEmail = resolved.trim();
+        }
+
+        final res = await supabase!.auth.signInWithPassword(
+          email: loginEmail,
+          password: password,
+        );
+        if (res.user == null) {
+          throw const AuthFailure('Invalid credentials.');
+        }
+        return await _fetchOrCreateProfile(res.user!);
+      } on AuthFailure {
+        rethrow;
+      } on AuthException catch (e) {
+        throw AuthFailure(e.message);
+      } catch (e) {
+        throw AuthFailure.serverError(e.toString());
+      }
+    } else {
+      final mockProfile = UserProfile(
+        id: 'mock-password-user-uuid',
+        email: cleanIdentifier.contains('@')
+            ? cleanIdentifier
+            : '$cleanIdentifier@yatra.local',
+        fullName: cleanIdentifier.split('@').first,
+        role: 'traveller',
+        profileCompleted: false,
+        createdAt: DateTime.now(),
+      );
+      _authStateController.add(mockProfile);
+      return mockProfile;
+    }
+  }
+
+  @override
+  Future<UserProfile> signUpWithEmailPassword({
+    required String email,
+    required String password,
+    required String username,
+    String? fullName,
+  }) async {
+    final cleanEmail = email.trim().toLowerCase();
+    final cleanUsername = username.trim().toLowerCase();
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(cleanEmail)) {
+      throw const AuthFailure('Please enter a valid email address.');
+    }
+    if (!RegExp(r'^[a-zA-Z0-9._]{3,24}$').hasMatch(cleanUsername)) {
+      throw const AuthFailure(
+        'Username must be 3–24 characters (letters, numbers, . or _).',
+      );
+    }
+    if (password.length < 6) {
+      throw const AuthFailure('Password must be at least 6 characters.');
+    }
+
+    if (supabase != null) {
+      try {
+        final existingEmail = await supabase!.rpc(
+          'resolve_login_email',
+          params: {'p_identifier': cleanUsername},
+        );
+        if (existingEmail is String && existingEmail.trim().isNotEmpty) {
+          throw const AuthFailure('That username is already taken.');
+        }
+
+        final res = await supabase!.auth.signUp(
+          email: cleanEmail,
+          password: password,
+          data: {
+            'username': cleanUsername,
+            if (fullName != null && fullName.trim().isNotEmpty)
+              'full_name': fullName.trim(),
+          },
+        );
+
+        if (res.user == null) {
+          throw const AuthFailure('Could not create account.');
+        }
+        if (res.session == null) {
+          throw const AuthFailure(
+            'Account created! Please check your email to confirm, then log in.',
+          );
+        }
+        return await _fetchOrCreateProfile(res.user!);
+      } on AuthFailure {
+        rethrow;
+      } on AuthException catch (e) {
+        throw AuthFailure(e.message);
+      } catch (e) {
+        throw AuthFailure.serverError(e.toString());
+      }
+    } else {
+      final mockProfile = UserProfile(
+        id: 'mock-signup-user-uuid',
+        email: cleanEmail,
+        fullName: fullName?.trim().isNotEmpty == true
+            ? fullName!.trim()
+            : cleanUsername,
+        role: 'traveller',
+        profileCompleted: false,
+        createdAt: DateTime.now(),
+      );
+      _authStateController.add(mockProfile);
+      return mockProfile;
+    }
+  }
+
+  @override
   Future<UserProfile> completeUserProfile({
     required String phone,
     required String fullName,
