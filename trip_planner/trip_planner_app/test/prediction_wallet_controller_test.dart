@@ -37,4 +37,30 @@ void main() {
     expect(convErr, isNull);
     expect(container.read(predictionWalletProvider).withdrawableInr, 10.0);
   });
+
+  test('topUpWithUpi validates UPI ID and credits points transaction', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final notifier = container.read(predictionWalletProvider.notifier);
+    final startPts = container.read(predictionWalletProvider).pointsBalance;
+
+    final badVpa = await notifier.topUpWithUpi(
+      amountInr: 100,
+      upiVpa: 'invalid-upi',
+      upiTxnRef: 'UTR123456',
+    );
+    expect(badVpa, isNotNull);
+
+    final ok = await notifier.topUpWithUpi(
+      amountInr: 100,
+      upiVpa: 'yatri@okicici',
+      upiTxnRef: 'UTR123456',
+    );
+    expect(ok, isNull);
+
+    final updated = container.read(predictionWalletProvider);
+    expect(updated.pointsBalance, startPts + 1000);
+    expect(updated.transactions.first.type, 'upi_topup');
+  });
 }

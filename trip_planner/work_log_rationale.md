@@ -4,6 +4,30 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - UPI Wallet & Points Top-Up Transactions
+
+- **Task / Feature**:
+  1. **Supabase Migration (`20261218000007_wallet_upi_topups.sql`)**:
+     - Created `public.yatra_upi_topups` with owner RLS and `credit_wallet_via_upi(p_amount_inr, p_upi_vpa, p_upi_txn_ref, p_order_id)` RPC to atomically credit points (`₹1 = 10 pts`), log `yatra_upi_topups`, and record `yatra_wallet_transactions`.
+  2. **Wallet Controller & UI (`prediction_wallet_controller.dart`, `wallet_screen.dart`)**:
+     - Added `topUpWithUpi(...)` and `_loadRemoteWallet()` in `PredictionWalletController`.
+     - Added **"Add Points via UPI"** card to `WalletScreen` with quick-amount chips (`₹50`, `₹100`, `₹500`), UPI ID & UTR inputs, **Pay in UPI App** (`upi://pay` intent), and **Verify & Credit**.
+- **Rationale**: Lets users top up Yatra Wallet points directly via UPI with persistent server-side transaction records.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261218000007_wallet_upi_topups.sql`
+  - `trip_planner_app/lib/features/predictions/presentation/controllers/prediction_wallet_controller.dart`
+  - `trip_planner_app/lib/features/predictions/presentation/screens/wallet_screen.dart`
+  - `trip_planner_app/test/prediction_wallet_controller_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000007_wallet_upi_topups.sql` cleanly.
+  - `flutter analyze` on wallet controller, screen, and test: 0 errors, 0 warnings (1 `use_null_aware_elements` info).
+  - `flutter test test/prediction_wallet_controller_test.dart`: 2/2 tests passed.
+- **Next Actions / Open Questions**:
+  - Connect `create-razorpay-order` / `razorpay-webhook` to live Razorpay merchant keys before production real-money top-ups.
+
+---
+
 ## [2026-12-18] - Instagram-Style Stories Viewer (Comment Bar, Likes & Public Comments)
 
 - **Task / Feature**:

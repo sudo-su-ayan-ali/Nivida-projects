@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../domain/models/prediction_models.dart';
 
@@ -47,10 +49,20 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
   /// Configurable conversion rate: 10 Points = ₹1
   static const int pointsPerInr = 10;
   static const double minWithdrawalInr = 100.0;
+  static const double minUpiTopUpInr = 10.0;
+
+  SupabaseClient? get _client {
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   PredictionWalletState build() {
     final now = DateTime.now();
+    Future.microtask(_loadRemoteWallet);
     return PredictionWalletState(
       pointsBalance: 500,
       withdrawableInr: 0.0,
@@ -300,6 +312,127 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
     state = state.copyWith(
       withdrawableInr: state.withdrawableInr - amountInr,
       withdrawals: [req, ...state.withdrawals],
+      transactions: [tx, ...state.transactions],
+    );
+    return null;
+  }
+
+  Future<void> _loadRemoteWallet() async {
+    final supabase = _client;
+    final uid = supabase?.auth.currentUser?.id;
+    if (supabase == null || uid == null) return;
+    try {
+      final walletRow = await supabase
+          .from('yatra_wallets')
+          .select('points_balance, withdrawable_inr, total_earned_points')
+          .eq('user_id', uid)
+          .maybeSingle();
+
+      final txRows = await supabase
+          .from('yatra_wallet_transactions')
+          .select()
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(30);
+
+      final txs = (txRows as List).map((raw) {
+        final r = Map<String, dynamic>.from(raw as Map);
+        return WalletTransaction(
+          id: r['id'] as String? ?? '',
+          type: r['type'] as String? ?? 'upi_topup',
+          description: r['description'] as String? ?? '',
+          pointsDelta: (r['points_delta'] as int?) ?? 0,
+          inrDelta: (r['inr_delta'] as num?)?.toDouble() ?? 0.0,
+          createdAt: DateTime.tryParse(r['created_at'] as String? ?? '') ??
+              DateTime.now(),
+        );
+      }).toList();
+
+      if (walletRow != null) {
+        state = state.copyWith(
+          pointsBalance: (walletRow['points_balance'] as int?) ?? state.pointsBalance,
+          withdrawableInr:
+              (walletRow['withdrawable_inr'] as num?)?.toDouble() ??
+                  state.withdrawableInr,
+          totalEarnedPoints:
+              (walletRow['total_earned_points'] as int?) ?? state.totalEarnedPoints,
+          transactions: txs.isNotEmpty ? txs : state.transactions,
+        );
+      } else if (txs.isNotEmpty) {
+        state = state.copyWith(transactions: txs);
+      }
+    } catch (e) {
+      debugPrint('PredictionWalletController._loadRemoteWallet error: $e');
+    }
+  }
+
+  /// Creates a UPI top-up transaction and credits points (10 pts = ₹1).
+  /// Returns `null` on success or an error message string.
+  Future<String?> topUpWithUpi({
+    required double amountInr,
+    required String upiVpa,
+    required String upiTxnRef,
+  }) async {
+    if (amountInr < minUpiTopUpInr) {
+      return 'Minimum UPI top-up is ₹${minUpiTopUpInr.toStringAsFixed(0)}.';
+    }
+    final cleanVpa = upiVpa.trim();
+    if (!cleanVpa.contains('@') || cleanVpa.length < 5) {
+      return 'Enter a valid UPI ID (e.g. name@okicici or name@ybl).';
+    }
+    final cleanRef = upiTxnRef.trim();
+    if (cleanRef.isEmpty) {
+      return 'UPI transaction reference is required.';
+    }
+
+    var pointsCredited = (amountInr * pointsPerInr).round();
+    var newBalance = state.pointsBalance + pointsCredited;
+
+    final supabase = _client;
+    final uid = supabase?.auth.currentUser?.id;
+    if (supabase != null && uid != null) {
+      try {
+        String? orderId;
+        try {
+          final orderRes = await supabase.functions.invoke(
+            'create-razorpay-order',
+            body: {
+              'booking_id': 'wallet-${DateTime.now().millisecondsSinceEpoch}',
+              'amount_inr': amountInr,
+            },
+          );
+          if (orderRes.data is Map) {
+            orderId = (orderRes.data as Map)['order_id'] as String?;
+          }
+        } catch (_) {}
+
+        final rpcRes = await supabase.rpc<Map<String, dynamic>>(
+          'credit_wallet_via_upi',
+          params: {
+            'p_amount_inr': amountInr,
+            'p_upi_vpa': cleanVpa,
+            'p_upi_txn_ref': cleanRef,
+            if (orderId != null) 'p_order_id': orderId,
+          },
+        );
+        pointsCredited = (rpcRes['points_credited'] as int?) ?? pointsCredited;
+        newBalance = (rpcRes['points_balance'] as int?) ?? newBalance;
+      } catch (e) {
+        return 'UPI transaction failed: $e';
+      }
+    }
+
+    final tx = WalletTransaction(
+      id: 'tx-upi-${DateTime.now().millisecondsSinceEpoch}',
+      type: 'upi_topup',
+      description: 'UPI Top-Up ₹${amountInr.toStringAsFixed(0)} ($cleanVpa)',
+      pointsDelta: pointsCredited,
+      inrDelta: amountInr,
+      createdAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      pointsBalance: newBalance,
       transactions: [tx, ...state.transactions],
     );
     return null;

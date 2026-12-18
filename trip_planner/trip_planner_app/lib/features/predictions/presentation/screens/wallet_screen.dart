@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../controllers/prediction_wallet_controller.dart';
@@ -15,13 +16,70 @@ class WalletScreen extends ConsumerStatefulWidget {
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   final _convertCtrl = TextEditingController(text: '100');
   final _withdrawCtrl = TextEditingController(text: '100');
+  final _upiAmountCtrl = TextEditingController(text: '100');
+  final _upiIdCtrl = TextEditingController();
+  final _upiRefCtrl = TextEditingController();
+  bool _isProcessingUpi = false;
   String _method = 'UPI';
 
   @override
   void dispose() {
     _convertCtrl.dispose();
     _withdrawCtrl.dispose();
+    _upiAmountCtrl.dispose();
+    _upiIdCtrl.dispose();
+    _upiRefCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _launchUpiIntent() async {
+    final amount = double.tryParse(_upiAmountCtrl.text.trim()) ?? 0;
+    if (amount < PredictionWalletController.minUpiTopUpInr) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Minimum UPI top-up is ₹10.'),
+          backgroundColor: AppColors.errorRed,
+        ),
+      );
+      return;
+    }
+    final upiUri = Uri.parse(
+      'upi://pay?pa=bharatyatra@upi&pn=Bharat%20Yatra&am=${amount.toStringAsFixed(2)}&cu=INR&tn=Yatra%20Points%20TopUp',
+    );
+    await launchUrl(upiUri, mode: LaunchMode.externalApplication);
+  }
+
+  Future<void> _submitUpiTopUp(PredictionWalletController controller) async {
+    if (_isProcessingUpi) return;
+    final amount = double.tryParse(_upiAmountCtrl.text.trim()) ?? 0;
+    final ref = _upiRefCtrl.text.trim().isNotEmpty
+        ? _upiRefCtrl.text.trim()
+        : 'UPI${DateTime.now().millisecondsSinceEpoch}';
+
+    setState(() => _isProcessingUpi = true);
+    final err = await controller.topUpWithUpi(
+      amountInr: amount,
+      upiVpa: _upiIdCtrl.text,
+      upiTxnRef: ref,
+    );
+    if (!mounted) return;
+    setState(() => _isProcessingUpi = false);
+
+    if (err == null) {
+      _upiRefCtrl.clear();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added ${(amount * PredictionWalletController.pointsPerInr).round()} pts via UPI!',
+          ),
+          backgroundColor: AppColors.satvikGreen,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(err), backgroundColor: AppColors.errorRed),
+      );
+    }
   }
 
   @override
@@ -88,6 +146,103 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Add Points via UPI
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.qr_code_2_rounded,
+                          color: AppColors.saffronPrimary),
+                      SizedBox(width: 8),
+                      Text(
+                        'Add Points via UPI (₹1 = ${PredictionWalletController.pointsPerInr} pts)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.darkSlate,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [50, 100, 500].map((amt) {
+                      return ActionChip(
+                        label: Text('₹$amt (${amt * 10} pts)'),
+                        onPressed: () {
+                          setState(() => _upiAmountCtrl.text = '$amt');
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _upiAmountCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Amount (INR)',
+                      prefixText: '₹ ',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _upiIdCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Your UPI ID',
+                      hintText: 'e.g. yatri@okicici or 9876543210@ybl',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _upiRefCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'UPI Reference / UTR (optional in sandbox)',
+                      hintText: 'Auto-generated if left blank',
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _launchUpiIntent,
+                          icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                          label: const Text('Pay in UPI App'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: _isProcessingUpi
+                              ? null
+                              : () => _submitUpiTopUp(controller),
+                          child: _isProcessingUpi
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text('Verify & Credit'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
