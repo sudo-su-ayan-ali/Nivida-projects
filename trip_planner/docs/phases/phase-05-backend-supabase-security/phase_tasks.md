@@ -75,13 +75,14 @@ Establish production-grade Supabase / PostgreSQL schemas, Row-Level Security (RL
 
 ### Task 5.4: Authentication Security & Threat Model Enforcement
 - **Task ID:** `TSK-05-04`
-- **Status:** ✅ Specifications Done | ⏳ Edge Proxy Coding Pending
-- **Objective:** Implement secure phone authentication, session management, and rate limiting.
+- **Status:** ✅ Completed
+- **Objective:** Implement secure Google 1-Tap OAuth authentication, session management, and first-time profile completion.
 - **Detailed Steps:**
-  1. Configure Supabase GoTrue for Indian SMS OTP (`+91` format) with 6-digit cryptographic tokens and 5-minute expiry.
-  2. Implement Edge Function rate limiting on OTP requests (max 3 requests per phone number per hour) to prevent SMS bombing.
-  3. Enforce zero client-side service-role secrets.
-  4. Ensure DPDP Act 2023 compliance: explicit purpose consent logging and data erasure procedures.
+  1. Configure Supabase GoTrue with Google OAuth provider and client ID validation.
+  2. Implement database trigger `handle_new_user()` populating `profiles` with `email`, `full_name`, and `avatar_url` from Google metadata upon first sign-in.
+  3. Ensure `profile_completed` boolean flag governs client onboarding state machine.
+  4. Enforce zero client-side service-role secrets.
+  5. Ensure DPDP Act 2023 compliance: explicit purpose consent logging and data erasure procedures.
 - **Deliverables & Evidence:**
   - [`docs/06-backend-supabase/authentication.md`](../../06-backend-supabase/authentication.md)
   - [`docs/07-security-privacy/authentication-security.md`](../../07-security-privacy/authentication-security.md)

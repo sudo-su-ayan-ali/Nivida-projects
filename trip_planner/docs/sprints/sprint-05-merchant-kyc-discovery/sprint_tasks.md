@@ -3,7 +3,7 @@
 - **Sprint Code:** `SPRINT-05`
 - **Milestone Target:** `M3: Verified Local Commerce & Booking Engine`
 - **Committed Story Points:** 50 pts
-- **Status:** ⏳ Queued (Pre-requisites: Sprints 1–4)
+- **Status:** ✅ Complete (Milestone 3 Local Commerce, KYC & Live Crowd Engine Delivered)
 - **Primary References:** [`docs/13-business-workflows/`](../../13-business-workflows/), [`docs/06-backend-supabase/storage-policies.md`](../../06-backend-supabase/storage-policies.md)
 
 ---

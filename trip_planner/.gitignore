@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pub-cache/
+.dart_tool/
+
+# Build artifacts
+build/
+*.class
+*.log
+*.pyc
+supabase/.temp/
+.temp/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# OS generated
+.DS_Store
+Thumbs.db
+
+# Secrets
+client_secret_*.json
+*.keystore
+*firebase-adminsdk*.json
+google-services.json

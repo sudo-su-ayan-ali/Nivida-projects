@@ -18,7 +18,8 @@
 
 1. **Email & Password**: Standard argon2 / bcrypt password hashing. Email verification enforced.
 2. **Google OAuth 2.0**: Seamless native sign-in using Google Credential Manager API on Android and ASWebAuthenticationSession on iOS.
-3. **Phone OTP (SMS)**: Native Indian mobile number (+91) OTP verification via SMS gateway (Twilio / Exotel) for frictionless pilgrim and driver onboarding.
+3. **Google 1-Tap OAuth & Onboarding Profile**: Native Google OAuth integration (`google_sign_in` + Supabase GoTrue) for instant zero-friction sign-in, followed by a mandatory first-time pilgrim profile completion capturing verified phone number, home city, dietary choices, and senior citizen accompaniment. Eliminates telecom SMS gateway costs and DLT failure points.
+4. **Phone Auth (Optional Fallback)**: Direct Indian mobile number (+91) verification as an alternative login method.
 
 ---
 

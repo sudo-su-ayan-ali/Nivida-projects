@@ -13,9 +13,13 @@ Links directly to Supabase Auth `auth.users` table via foreign key cascade.
 | Column | Data Type | Nullable | Constraints & Description |
 | :--- | :--- | :---: | :--- |
 | `id` | `uuid` | No | Primary Key, references `auth.users(id) ON DELETE CASCADE`. |
-| `email` | `text` | No | User login email. |
-| `full_name` | `text` | Yes | Display name. |
-| `phone` | `text` | Yes | Phone number for OTP / enquiry confirmations. |
+| `email` | `text` | No | User login email (from Google OAuth). |
+| `full_name` | `text` | Yes | Display name (pre-filled from Google, editable). |
+| `avatar_url` | `text` | Yes | User profile image URL from Google OAuth. |
+| `phone` | `text` | Yes | Verified 10-digit Indian mobile number for driver/enquiry confirmations. |
+| `home_city` | `text` | Yes | Home origin city/state for AI itinerary routing calculations. |
+| `has_seniors_or_children` | `boolean` | No | Default `false`. Highlights ropeway/doli & accessibility flags. |
+| `profile_completed` | `boolean` | No | Default `false`. Guard flag for first-time profile completion. |
 | `role` | `text` | No | Default `'traveller'`. Check: `role IN ('traveller', 'pilgrim', 'business_owner', 'content_moderator', 'platform_admin')`. |
 | `dietary_preference` | `text` | Yes | Default `'general'`. Check: `IN ('general', 'pure_veg', 'jain', 'satvik')`. |
 | `created_at` | `timestamptz`| No | Default `now()`. |

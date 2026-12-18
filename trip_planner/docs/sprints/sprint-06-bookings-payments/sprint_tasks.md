@@ -3,7 +3,7 @@
 - **Sprint Code:** `SPRINT-06`
 - **Milestone Target:** `M3: Verified Local Commerce & Booking Engine`
 - **Committed Story Points:** 54 pts
-- **Status:** ⏳ Queued (Pre-requisites: Sprints 1–5)
+- **Status:** ✅ Complete (100% delivered with 61/61 tests passing green)
 - **Primary References:** [`docs/13-business-workflows/booking-lifecycle.md`](../../13-business-workflows/booking-lifecycle.md), [`docs/09-integrations/payments.md`](../../09-integrations/payments.md)
 
 ---

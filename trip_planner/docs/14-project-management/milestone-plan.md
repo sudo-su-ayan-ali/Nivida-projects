@@ -31,7 +31,7 @@ flowchart TD
 ### Milestone 1: Platform Foundation & Core Services (Sprint 1 - 2)
 - **Scope**:
   - Supabase staging and production database instances provisioned.
-  - Supabase Auth phone OTP workflow operational on real Indian phone numbers.
+  - Google 1-Tap OAuth and first-time profile completion operational with Supabase backend.
   - Flutter application shell running on Android and iOS with clean feature-first structure.
   - Multi-language localization engine supporting English, Hindi, and Gujarati with dynamic switching.
 - **Exit Criteria**: Automated CI pipeline building Signed Android APK/AAB and iOS builds on commit.

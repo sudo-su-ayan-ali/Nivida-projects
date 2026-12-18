@@ -1,0 +1,82 @@
+{
+  "@@locale": "en",
+  "appTitle": "Bharat Yatra",
+  "tagLine": "Sacred Journeys & Cultural Explorations",
+  "loginTitle": "Welcome to Bharat Yatra",
+  "loginSubtitle": "Sign in to plan divine pilgrimage circuits, explore certified darshan timings, and connect with trusted local services.",
+  "continueWithGoogle": "Continue with Google",
+  "connectingWithGoogle": "Connecting with Google...",
+  "completeProfileTitle": "Complete Your Yatra Profile",
+  "completeProfileSubtitle": "Tell us a few details to customize your sacred journey with certified timings and verified services.",
+  "fullNameLabel": "Full Name",
+  "emailLabel": "Email Address",
+  "phoneNumberLabel": "Mobile Number",
+  "phoneNumberHint": "10-digit mobile number",
+  "homeCityLabel": "Home City / State",
+  "homeCityHint": "e.g. Ahmedabad, Surat, Mumbai, Jaipur",
+  "dietaryPreferenceLabel": "Dietary Preference",
+  "dietGeneral": "General Veg / Non-Veg",
+  "dietPureVeg": "Pure Vegetarian",
+  "dietJain": "Jain (No Root Veg)",
+  "dietSatvik": "Satvik (Temple Strict)",
+  "seniorChildrenLabel": "Traveling with senior citizens or children",
+  "seniorChildrenSubtitle": "We will highlight ropeways (udankhatola), palanquin (doli) porters, and avoid steep staircase climbs.",
+  "saveAndContinueButton": "Save & Start Yatra",
+  "savingProfile": "Saving Profile...",
+  "invalidPhoneError": "Please enter a valid 10-digit Indian mobile number (starts with 6-9)",
+  "invalidCityError": "Please enter your home city or state",
+  "invalidNameError": "Please enter your full name",
+  "authGenericError": "Authentication failed. Please check your connection and try again.",
+  "homeTab": "Home",
+  "exploreTab": "Explore",
+  "plannerTab": "Yatra Planner",
+  "profileTab": "Profile",
+  "welcomeUser": "Namaste, {name}",
+  "@welcomeUser": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "selectLanguage": "Choose Language",
+  "english": "English",
+  "hindi": "हिन्दी",
+  "gujarati": "ગુજરાતી",
+  "logout": "Sign Out",
+  "elderAccessibility": "Elder & Senior-Citizen Guidance",
+  "ropewayAvailable": "Ropeway (Udankhatola) Operational",
+  "stepCountAlert": "{count} steps to summit. Doli/Palanquin available.",
+  "@stepCountAlert": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "officialPassBook": "Book via Official Trust Portal",
+  "darshanTimings": "Verified Aarti & Darshan Schedule",
+  "retry": "Retry",
+  "loading": "Loading...",
+  "emptyState": "No records found.",
+  "searchAttractionsHint": "Search temples, viewpoints, lakes...",
+  "allCircuits": "All Circuits",
+  "categoryAll": "All",
+  "categoryTemple": "Temples",
+  "categoryNature": "Nature",
+  "categoryViewpoint": "Viewpoints",
+  "categoryHeritage": "Heritage",
+  "wheelchairAccessible": "Wheelchair Accessible",
+  "doliAvailable": "Doli / Palanquin Available",
+  "dressCodeTitle": "Dress Code & Guidelines",
+  "photographyRules": "Photography Rules",
+  "openingHours": "Timings",
+  "entryFee": "Entry Fee",
+  "freeEntry": "Free Entry",
+  "getDirections": "Get Directions",
+  "viewDetails": "View Details",
+  "attractionsCount": "{count} sacred places found",
+  "@attractionsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "openNow": "Open",
+  "closed": "Closed"
+}
