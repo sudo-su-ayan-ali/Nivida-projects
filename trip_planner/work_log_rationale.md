@@ -4,6 +4,27 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Instagram Search & Explore Grid + Unified Moments Feed (YT Long & Shorts)
+
+- **Task / Feature**:
+  1. **Explore -> Instagram Search & Explore Grid (`discovery_screen.dart`)**:
+     - Added real-time account search (`SocialProfileService.searchAccounts`) directly in the Explore search bar, showing matching creator profiles above results.
+     - Converted Explore into a 3-column Instagram Explore visual grid combining **Moments/Reels/Shorts**, **YouTube Long Vlogs**, and **Sacred Places**, with filter pills (`Explore All`, `Reels & Shorts`, `YouTube Vlogs`, `Places`).
+  2. **Moments -> Unified Instagram User Feed (`reels_feed_screen.dart`)**:
+     - Merged YouTube Long videos, YouTube Shorts, Reels, Snaps, and Photos into the Moments feed (`state.stories`) with `16:9` / `4:5` adaptive player frames and a **"Full Vlog"** launch button on YouTube Long videos.
+- **Rationale**: Makes Explore work like Instagram Search + Explore and unifies YouTube Long & Shorts with the Instagram-style Moments feed.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/reels_feed_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze` on `discovery_screen.dart` & `reels_feed_screen.dart`: No issues found.
+  - `flutter test test/messaging_controller_test.dart test/social_features_test.dart`: 4/4 passed.
+- **Next Actions / Open Questions**:
+  - Run `flutter run -d 192.168.1.3:5555` on phone to test Explore search/grid and unified Moments feed.
+
+---
+
 ## [2026-12-18] - Full Instagram & YouTube Social Creator Suite
 
 - **Task / Feature**:

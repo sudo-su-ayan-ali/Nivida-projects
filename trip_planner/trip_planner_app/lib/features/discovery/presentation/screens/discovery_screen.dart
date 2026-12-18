@@ -6,9 +6,15 @@ import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../../core/widgets/offline_banner.dart';
+import '../../../community/domain/models/yatra_story_model.dart';
 import '../../../community/presentation/controllers/community_controller.dart';
+import '../../../community/presentation/widgets/reel_player_sheet.dart';
+import '../../../social/data/services/social_profile_service.dart';
+import '../../../social/presentation/screens/public_profile_screen.dart';
+import '../../domain/models/attraction_model.dart';
 import '../../domain/models/yatra_vlog_model.dart';
 import '../controllers/discovery_controller.dart';
+import 'attraction_detail_screen.dart';
 import 'vlog_player_screen.dart';
 import 'youtube_library_screen.dart';
 
@@ -24,6 +30,29 @@ class DiscoveryScreen extends ConsumerStatefulWidget {
 class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
   final TextEditingController _searchController = TextEditingController();
   bool _showFilters = false;
+  int _exploreTypeIndex = 0; // 0=All, 1=Reels & Shorts, 2=YT Vlogs, 3=Places
+  List<PublicCreatorProfile> _accountResults = [];
+  bool _isSearchingAccounts = false;
+
+  Future<void> _searchAccounts(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _accountResults = [];
+          _isSearchingAccounts = false;
+        });
+      }
+      return;
+    }
+    setState(() => _isSearchingAccounts = true);
+    final res = await SocialProfileService.searchAccounts(trimmed);
+    if (!mounted) return;
+    setState(() {
+      _accountResults = res;
+      _isSearchingAccounts = false;
+    });
+  }
 
   @override
   void dispose() {
@@ -74,6 +103,22 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             .firstOrNull;
 
     final communityStories = ref.watch(communityControllerProvider).stories;
+    final filteredStories = communityStories.where((s) {
+      if (selectedDestName != null &&
+          !s.targetDestination.toLowerCase().contains(selectedDestName) &&
+          !selectedDestName.contains(s.targetDestination.toLowerCase())) {
+        return false;
+      }
+      if (state.searchQuery.isNotEmpty) {
+        final q = state.searchQuery.toLowerCase();
+        return s.title.toLowerCase().contains(q) ||
+            s.targetDestination.toLowerCase().contains(q) ||
+            s.authorName.toLowerCase().contains(q) ||
+            s.content.toLowerCase().contains(q);
+      }
+      return true;
+    }).toList();
+
     final userYouTubeVlogs = communityStories
         .where((s) {
           final resolved = MediaUrlHelper.resolveMediaUrls(
@@ -154,9 +199,12 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                     child: TextField(
                       controller: _searchController,
-                      onChanged: (val) => controller.setSearchQuery(val),
+                      onChanged: (val) {
+                        controller.setSearchQuery(val);
+                        _searchAccounts(val);
+                      },
                       decoration: InputDecoration(
-                        hintText: l10n.searchAttractionsHint,
+                        hintText: 'Search @accounts, reels, vlogs, places...',
                         hintStyle: const TextStyle(
                           fontSize: 14,
                           color: AppColors.subtleGrey,
@@ -174,6 +222,7 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
                                 onPressed: () {
                                   _searchController.clear();
                                   controller.setSearchQuery('');
+                                  _searchAccounts('');
                                 },
                               ),
                             IconButton(
@@ -345,66 +394,152 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
             ),
           ),
 
-          // 3. Results Count Header
+          // 3. Instagram Explore Filter Chips (All, Reels & Shorts, YT Vlogs, Places)
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 10, 18, 4),
-              child: Text(
-                '${filteredVlogs.length} Creator Vlogs & Yatra Documentaries',
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.subtleGrey,
-                ),
+            child: SizedBox(
+              height: 46,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                children: [
+                  for (final entry in const [
+                    (0, 'Explore All', Icons.grid_view_rounded),
+                    (1, 'Reels & Shorts', Icons.play_circle_outline_rounded),
+                    (2, 'YouTube Vlogs', Icons.ondemand_video_rounded),
+                    (3, 'Places', Icons.temple_hindu_rounded),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        avatar: Icon(
+                          entry.$3,
+                          size: 16,
+                          color: _exploreTypeIndex == entry.$1
+                              ? Colors.white
+                              : AppColors.saffronPrimary,
+                        ),
+                        label: Text(entry.$2),
+                        selected: _exploreTypeIndex == entry.$1,
+                        selectedColor: AppColors.saffronPrimary,
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: _exploreTypeIndex == entry.$1
+                              ? Colors.white
+                              : AppColors.darkSlate,
+                        ),
+                        onSelected: (_) =>
+                            setState(() => _exploreTypeIndex = entry.$1),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
 
-          // 4. YouTube-style Creator Vlogs Feed
-          if (filteredVlogs.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.ondemand_video_rounded,
-                        size: 56,
-                        color: AppColors.saffronPrimary,
+          // 4. Instagram-style Account Search Results (when searching)
+          if (_searchController.text.trim().isNotEmpty) ...[
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+                child: Row(
+                  children: [
+                    const Text(
+                      'Accounts',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.darkSlate,
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        state.searchQuery.isNotEmpty
-                            ? 'No vlogs found for "${state.searchQuery}"'
-                            : l10n.emptyState,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.darkSlate,
-                        ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (_isSearchingAccounts)
+                      const SizedBox(
+                        width: 14,
+                        height: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(0, 8, 0, 100),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final vlog = filteredVlogs[index];
-                    return _buildYoutubeVlogCard(context, vlog);
-                  },
-                  childCount: filteredVlogs.length,
+                  ],
                 ),
               ),
             ),
+            if (_accountResults.isNotEmpty)
+              SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 86,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    itemCount: _accountResults.length,
+                    separatorBuilder: (_, _) => const SizedBox(width: 12),
+                    itemBuilder: (context, i) {
+                      final acc = _accountResults[i];
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PublicProfileScreen(
+                                userId: acc.id,
+                                fallbackName: acc.fullName,
+                                initialProfile: acc,
+                              ),
+                            ),
+                          );
+                        },
+                        child: SizedBox(
+                          width: 72,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CircleAvatar(
+                                radius: 24,
+                                backgroundColor:
+                                    AppColors.saffronPrimary.withAlpha(28),
+                                backgroundImage: acc.avatarUrl?.isNotEmpty == true
+                                    ? NetworkImage(acc.avatarUrl!)
+                                    : null,
+                                child: acc.avatarUrl == null ||
+                                        acc.avatarUrl!.isEmpty
+                                    ? Text(
+                                        acc.fullName[0].toUpperCase(),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: AppColors.saffronPrimary,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                acc.handle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.darkSlate,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+          ],
+
+          // 5. Instagram Explore 3-Column Visual Grid (mixing Reels, YT Vlogs, & Places)
+          ..._buildExploreGridSlivers(
+            context: context,
+            stories: filteredStories,
+            vlogs: filteredVlogs,
+            attractions: state.filteredAttractions,
+            emptyText: l10n.emptyState,
+            searchQuery: state.searchQuery,
+          ),
         ],
       ),
     );
@@ -435,114 +570,239 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
     );
   }
 
-  Widget _buildYoutubeVlogCard(BuildContext context, YatraVlogModel vlog) {
-    return InkWell(
-      onTap: () => _openVlogSheet(context, vlog),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 16:9 Widescreen Thumbnail with Duration Pill
-            AspectRatio(
-              aspectRatio: 16 / 9,
+  List<Widget> _buildExploreGridSlivers({
+    required BuildContext context,
+    required List<YatraStoryModel> stories,
+    required List<YatraVlogModel> vlogs,
+    required List<AttractionModel> attractions,
+    required String emptyText,
+    required String searchQuery,
+  }) {
+    final tiles = <_ExploreTileData>[];
+
+    if (_exploreTypeIndex == 0 || _exploreTypeIndex == 1) {
+      for (final s in stories) {
+        final resolved = MediaUrlHelper.resolveMediaUrls(
+          rawVideoUrl: s.videoUrl,
+          rawPhotoUrl: s.photoUrl,
+          isReel: s.mediaType == 'reel',
+        );
+        tiles.add(
+          _ExploreTileData(
+            title: s.title,
+            subtitle: s.authorName,
+            imageUrl: resolved.photoUrl ?? '',
+            badge: MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl)
+                ? 'YT'
+                : (s.mediaType == 'reel' ? 'REEL' : 'POST'),
+            icon: resolved.videoUrl != null
+                ? Icons.play_arrow_rounded
+                : Icons.photo_rounded,
+            onTap: () => _openStoryOrVlog(context, s),
+          ),
+        );
+      }
+    }
+
+    if (_exploreTypeIndex == 0 || _exploreTypeIndex == 2) {
+      for (final v in vlogs) {
+        tiles.add(
+          _ExploreTileData(
+            title: v.title,
+            subtitle: v.creatorName,
+            imageUrl: v.thumbnailUrl,
+            badge: v.duration,
+            icon: Icons.ondemand_video_rounded,
+            onTap: () => _openVlogSheet(context, v),
+          ),
+        );
+      }
+    }
+
+    if (_exploreTypeIndex == 0 || _exploreTypeIndex == 3) {
+      for (final a in attractions) {
+        tiles.add(
+          _ExploreTileData(
+            title: a.nameEn,
+            subtitle: a.category.toUpperCase(),
+            imageUrl: a.heroImageUrl ?? '',
+            badge: 'PLACE',
+            icon: Icons.temple_hindu_rounded,
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => AttractionDetailScreen(attractionId: a.id),
+                ),
+              );
+            },
+          ),
+        );
+      }
+    }
+
+    if (tiles.isEmpty) {
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                searchQuery.isNotEmpty
+                    ? 'No results found for "$searchQuery"'
+                    : emptyText,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.subtleGrey,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(2, 4, 2, 108),
+        sliver: SliverGrid.builder(
+          itemCount: tiles.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3,
+            mainAxisSpacing: 2,
+            crossAxisSpacing: 2,
+            childAspectRatio: 0.78,
+          ),
+          itemBuilder: (context, index) {
+            final tile = tiles[index];
+            return GestureDetector(
+              onTap: tile.onTap,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
-                    vlog.thumbnailUrl,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => Container(
-                      color: AppColors.templeStoneSurface,
-                      child: const Icon(Icons.ondemand_video_rounded,
-                          size: 48, color: AppColors.subtleGrey),
+                  Container(
+                    color: AppColors.templeStoneSurface,
+                    child: tile.imageUrl.isNotEmpty
+                        ? Image.network(
+                            tile.imageUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.temple_hindu_rounded,
+                              color: AppColors.subtleGrey,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.play_circle_outline_rounded,
+                            color: AppColors.saffronPrimary,
+                            size: 32,
+                          ),
+                  ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.transparent,
+                          Colors.transparent,
+                          Colors.black54,
+                        ],
+                      ),
                     ),
                   ),
                   Positioned(
-                    bottom: 8,
-                    right: 8,
+                    top: 6,
+                    right: 6,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 3),
+                          horizontal: 5, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.black.withAlpha(205),
-                        borderRadius: BorderRadius.circular(4),
+                        color: Colors.black54,
+                        borderRadius: BorderRadius.circular(6),
                       ),
-                      child: Text(
-                        vlog.duration,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Creator Avatar + Title + Metadata
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor: AppColors.saffronPrimary.withAlpha(30),
-                    child: Text(
-                      vlog.creatorAvatarInitial,
-                      style: const TextStyle(
-                        color: AppColors.saffronPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          vlog.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.darkSlate,
-                            height: 1.25,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                '${vlog.creatorName} • ${vlog.viewsLabel} • ${vlog.publishedAgo} • ${vlog.destinationName}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  color: AppColors.subtleGrey,
-                                ),
-                              ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(tile.icon, color: Colors.white, size: 12),
+                          const SizedBox(width: 2),
+                          Text(
+                            tile.badge,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
                             ),
-                            if (vlog.isVerifiedCreator) ...[
-                              const SizedBox(width: 4),
-                              const Icon(Icons.check_circle_rounded,
-                                  size: 13, color: AppColors.subtleGrey),
-                            ],
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 6,
+                    right: 6,
+                    bottom: 6,
+                    child: Text(
+                      tile.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.15,
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
+            );
+          },
         ),
+      ),
+    ];
+  }
+
+  void _openStoryOrVlog(BuildContext context, YatraStoryModel story) {
+    final resolved = MediaUrlHelper.resolveMediaUrls(
+      rawVideoUrl: story.videoUrl,
+      rawPhotoUrl: story.photoUrl,
+      isReel: story.mediaType == 'reel',
+    );
+    if (MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl)) {
+      _openVlogSheet(
+        context,
+        YatraVlogModel(
+          id: 'yt-${story.id}',
+          title: story.title,
+          creatorName: story.authorName,
+          creatorAvatarInitial:
+              story.authorName.isNotEmpty ? story.authorName[0].toUpperCase() : 'Y',
+          destinationName: story.targetDestination,
+          category: story.category,
+          duration: 'YouTube',
+          viewsLabel: '${story.viewsCount} views',
+          publishedAgo: 'Creator Upload',
+          thumbnailUrl: resolved.photoUrl ?? '',
+          youtubeUrl: resolved.videoUrl!,
+          description: story.content,
+        ),
+      );
+      return;
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => ReelPlayerSheet(
+        story: story,
+        onLikeToggle: () =>
+            ref.read(communityControllerProvider.notifier).toggleLike(story.id),
+        onAddComment: (storyId, author, text) => ref
+            .read(communityControllerProvider.notifier)
+            .addComment(storyId: storyId, authorName: author, text: text),
       ),
     );
   }
@@ -557,4 +817,22 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       ),
     );
   }
+}
+
+class _ExploreTileData {
+  final String title;
+  final String subtitle;
+  final String imageUrl;
+  final String badge;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  const _ExploreTileData({
+    required this.title,
+    required this.subtitle,
+    required this.imageUrl,
+    required this.badge,
+    required this.icon,
+    required this.onTap,
+  });
 }

@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/media_url_helper.dart';
+import '../../../discovery/domain/models/yatra_vlog_model.dart';
+import '../../../discovery/presentation/screens/vlog_player_screen.dart';
 import '../../../messaging/presentation/widgets/share_to_dm_sheet.dart';
 import '../../../predictions/presentation/controllers/prediction_wallet_controller.dart';
 import '../../../predictions/presentation/widgets/create_prediction_sheet.dart';
@@ -35,18 +37,9 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
     final state = ref.watch(communityControllerProvider);
     final controller = ref.read(communityControllerProvider.notifier);
 
-    final reels = state.stories.where((s) {
-      if (s.mediaType != 'reel' && s.mediaType != 'snap') return false;
-      final resolved = MediaUrlHelper.resolveMediaUrls(
-        rawVideoUrl: s.videoUrl,
-        rawPhotoUrl: s.photoUrl,
-        isReel: s.mediaType == 'reel',
-      );
-      // Long-form YouTube videos belong in Explore; Moments keeps Instagram
-      // posts/reels, YouTube Shorts (<= 2 min), and short snaps/reels.
-      return !MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl);
-    }).toList();
-    final feedItems = reels.isNotEmpty ? reels : state.stories;
+    // Merge all YouTube Long videos, YouTube Shorts, Reels, Snaps, and Photos
+    // into a unified Instagram-style user feed.
+    final feedItems = state.stories;
 
     if (state.isLoading && feedItems.isEmpty) {
       return const ColoredBox(
@@ -588,9 +581,12 @@ class _ReelPageItemState extends State<_ReelPageItem> {
               ),
               const Divider(height: 1, color: AppColors.stoneBorder),
 
-              // Middle Media Area (consistent 4:5 post card frame)
+              // Middle Media Area (16:9 for YouTube Long vlogs, 4:5 for Reels/Photos)
               AspectRatio(
-                aspectRatio: 4 / 5,
+                aspectRatio:
+                    MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl)
+                        ? 16 / 9
+                        : 4 / 5,
                 child: ColoredBox(
                   color: Colors.black,
                   child: Stack(
@@ -602,6 +598,50 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                         isActive: widget.isActive,
                         onDoubleTap: _handleDoubleTap,
                       ),
+                      if (MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl))
+                        Positioned(
+                          right: 10,
+                          bottom: 10,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.black87,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 6),
+                              minimumSize: const Size(0, 32),
+                            ),
+                            icon: const Icon(Icons.ondemand_video_rounded,
+                                size: 16),
+                            label: const Text('Full Vlog',
+                                style: TextStyle(fontSize: 11.5)),
+                            onPressed: () {
+                              final vlog = YatraVlogModel(
+                                id: 'yt-${story.id}',
+                                title: story.title,
+                                creatorName: story.authorName,
+                                creatorAvatarInitial: story.authorName.isNotEmpty
+                                    ? story.authorName[0].toUpperCase()
+                                    : 'Y',
+                                destinationName: story.targetDestination,
+                                category: story.category,
+                                duration: 'YouTube',
+                                viewsLabel: '${story.viewsCount} views',
+                                publishedAgo: 'Creator Upload',
+                                thumbnailUrl: resolved.photoUrl ?? '',
+                                youtubeUrl: resolved.videoUrl!,
+                                description: story.content,
+                              );
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => VlogPlayerScreen(
+                                    initialVlog: vlog,
+                                    relatedVlogs: YatraVlogModel.curatedVlogs,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
                       if (_showHeart)
                         const IgnorePointer(
                           child: Center(
