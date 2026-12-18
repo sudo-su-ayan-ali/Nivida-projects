@@ -232,15 +232,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     UserProfile? user,
     AppLocalizations l10n,
   ) {
-    return IndexedStack(
-      index: _selectedTabIndex,
-      children: [
-        _buildHomeDashboard(displayName, user, l10n),
-        const DiscoveryScreen(showAppBar: false),
-        const ReelsFeedScreen(),
-        const MessagesInboxScreen(),
-        _buildProfileTab(user, l10n),
-      ],
+    final tabs = [
+      _buildHomeDashboard(displayName, user, l10n),
+      const DiscoveryScreen(showAppBar: false),
+      const ReelsFeedScreen(),
+      const MessagesInboxScreen(),
+      _buildProfileTab(user, l10n),
+    ];
+
+    return Stack(
+      fit: StackFit.expand,
+      children: List.generate(tabs.length, (index) {
+        final isSelected = _selectedTabIndex == index;
+        return IgnorePointer(
+          ignoring: !isSelected,
+          child: TickerMode(
+            enabled: isSelected,
+            child: RepaintBoundary(
+              child: AnimatedOpacity(
+                opacity: isSelected ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: AnimatedSlide(
+                  offset: isSelected ? Offset.zero : const Offset(0, 0.02),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  child: tabs[index],
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
     );
   }
 

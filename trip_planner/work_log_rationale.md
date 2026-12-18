@@ -4,6 +4,21 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Smooth Fade & Slide Tab Transition Animations (`HomeScreen`)
+
+- **Task / Feature**:
+  - Updated `HomeScreen._buildCurrentTab` (`trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`) to animate tab switches with a 200ms `AnimatedOpacity` + 220ms `AnimatedSlide` (`Curves.easeOutCubic`), wrapped in `RepaintBoundary`, `TickerMode`, and `IgnorePointer`.
+- **Rationale**: Adds smooth visual transitions when switching bottom dock tabs while preserving tab state/scroll positions and pausing tickers on inactive tabs.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Static review; `flutter analyze` / `flutter test` not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Hot-restart / run on connected device to verify tab transitions.
+
+---
+
 ## [2026-12-18] - Animation & Scroll Smoothness Optimizations
 
 - **Task / Feature**:
