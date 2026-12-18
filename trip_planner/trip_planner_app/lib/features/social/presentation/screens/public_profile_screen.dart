@@ -87,14 +87,12 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
 
   void _openDirectMessage() {
     final name = _profile?.fullName ?? widget.fallbackName;
-    final handle = _profile?.handle ??
-        '@${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}';
-    final thread = ref
+    final threadId = ref
         .read(messagingControllerProvider.notifier)
-        .startNewChat(name: name, handle: handle);
+        .createThread(name);
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ChatDetailScreen(threadId: thread.id),
+        builder: (_) => ChatDetailScreen(threadId: threadId),
       ),
     );
   }
@@ -125,8 +123,9 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
       final resolved = MediaUrlHelper.resolveMediaUrls(
         rawVideoUrl: s.videoUrl,
         rawPhotoUrl: s.photoUrl,
+        isReel: s.mediaType == 'reel',
       );
-      return resolved.isYoutubeWatch;
+      return MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl);
     }).toList();
 
     final gridItems = _selectedSubTab == 0 ? allPosts : videoPosts;
@@ -382,36 +381,58 @@ class _PublicProfileScreenState extends ConsumerState<PublicProfileScreen> {
                   final resolved = MediaUrlHelper.resolveMediaUrls(
                     rawVideoUrl: story.videoUrl,
                     rawPhotoUrl: story.photoUrl,
+                    isReel: story.mediaType == 'reel',
                   );
-                  final thumb = resolved.thumbnailUrl;
-                  final isVideo = resolved.playUrl != null;
+                  final thumb = resolved.photoUrl;
+                  final isVideo =
+                      resolved.videoUrl != null && resolved.videoUrl!.isNotEmpty;
 
                   return GestureDetector(
                     onTap: () {
-                      if (resolved.isYoutubeWatch) {
+                      if (MediaUrlHelper.isLongYouTubeVideo(resolved.videoUrl)) {
                         final vlog = YatraVlogModel(
-                          id: story.id,
+                          id: 'yt-${story.id}',
                           title: story.title,
                           creatorName: story.authorName,
                           creatorAvatarInitial: story.authorName.isNotEmpty
                               ? story.authorName[0].toUpperCase()
                               : 'Y',
-                          circuit: story.targetDestination,
+                          destinationName: story.targetDestination,
                           category: story.category,
-                          durationLabel: 'YouTube',
+                          duration: 'YouTube',
                           viewsLabel: '${story.viewsCount} views',
-                          publishedAgoLabel: 'Creator Upload',
-                          youtubeUrl: resolved.playUrl ?? story.videoUrl ?? '',
+                          publishedAgo: 'Creator Upload',
+                          youtubeUrl: resolved.videoUrl!,
                           thumbnailUrl: thumb ?? '',
                           description: story.content,
                         );
                         Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => VlogPlayerScreen(vlog: vlog),
+                            builder: (_) => VlogPlayerScreen(
+                              initialVlog: vlog,
+                              relatedVlogs: YatraVlogModel.curatedVlogs,
+                            ),
                           ),
                         );
                       } else {
-                        ReelPlayerSheet.show(context, story);
+                        showModalBottomSheet<void>(
+                          context: context,
+                          isScrollControlled: true,
+                          backgroundColor: Colors.transparent,
+                          builder: (_) => ReelPlayerSheet(
+                            story: story,
+                            onLikeToggle: () => ref
+                                .read(communityControllerProvider.notifier)
+                                .toggleLike(story.id),
+                            onAddComment: (storyId, author, text) => ref
+                                .read(communityControllerProvider.notifier)
+                                .addComment(
+                                  storyId: storyId,
+                                  authorName: author,
+                                  text: text,
+                                ),
+                          ),
+                        );
                       }
                     },
                     child: Stack(
