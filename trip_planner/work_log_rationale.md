@@ -4,6 +4,25 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Horizontal Sliding `PageView` Tabs & Dock Clearance Fix (`HomeScreen`)
+
+- **Task / Feature**:
+  1. **Horizontal Sliding Tab Transitions (`home_screen.dart`)**:
+     - Replaced the `Stack` in `_buildCurrentTab` with `PageView` + `PageController.animateToPage(index, duration: 280ms, curve: Curves.easeOutCubic)` and `_KeepAliveTab` (`AutomaticKeepAliveClientMixin`).
+     - Eliminates tab-overlap glitches (where an upper `Stack` layer like Messages could remain visible) while giving smooth horizontal sliding between tabs and preserving scroll state.
+  2. **Floating Dock Clearance (`home_screen.dart`)**:
+     - Updated `_buildHomeDashboard` bottom padding from `20` to `108` so cards are never obscured by the floating dock.
+- **Rationale**: Fixes the tab-switching overlap bug and delivers the requested horizontal slide animation between tabs.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Static review; `flutter analyze` / `flutter test` not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Hot-restart on phone to verify horizontal sliding and tab switching.
+
+---
+
 ## [2026-12-18] - Smooth Fade & Slide Tab Transition Animations (`HomeScreen`)
 
 - **Task / Feature**:

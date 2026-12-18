@@ -26,6 +26,15 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _selectedTabIndex = 0;
   bool _isDockVisible = true;
+  late final PageController _pageController = PageController(
+    initialPage: _selectedTabIndex,
+  );
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +191,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               _selectedTabIndex = index;
               _isDockVisible = true;
             });
+            _pageController.animateToPage(
+              index,
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+            );
           }
         },
         borderRadius: BorderRadius.circular(24),
@@ -240,27 +254,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _buildProfileTab(user, l10n),
     ];
 
-    return Stack(
-      fit: StackFit.expand,
+    return PageView(
+      controller: _pageController,
+      physics: const NeverScrollableScrollPhysics(),
       children: List.generate(tabs.length, (index) {
-        final isSelected = _selectedTabIndex == index;
-        return IgnorePointer(
-          ignoring: !isSelected,
+        return _KeepAliveTab(
           child: TickerMode(
-            enabled: isSelected,
-            child: RepaintBoundary(
-              child: AnimatedOpacity(
-                opacity: isSelected ? 1.0 : 0.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
-                child: AnimatedSlide(
-                  offset: isSelected ? Offset.zero : const Offset(0, 0.02),
-                  duration: const Duration(milliseconds: 220),
-                  curve: Curves.easeOutCubic,
-                  child: tabs[index],
-                ),
-              ),
-            ),
+            enabled: _selectedTabIndex == index,
+            child: RepaintBoundary(child: tabs[index]),
           ),
         );
       }),
@@ -273,7 +274,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     AppLocalizations l10n,
   ) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20.0),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 108),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -965,5 +966,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
+  }
+}
+
+class _KeepAliveTab extends StatefulWidget {
+  final Widget child;
+  const _KeepAliveTab({required this.child});
+
+  @override
+  State<_KeepAliveTab> createState() => _KeepAliveTabState();
+}
+
+class _KeepAliveTabState extends State<_KeepAliveTab>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
   }
 }
