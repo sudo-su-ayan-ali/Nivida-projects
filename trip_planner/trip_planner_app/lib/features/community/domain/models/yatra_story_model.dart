@@ -78,7 +78,7 @@ class YatraStoryModel {
   });
 
   factory YatraStoryModel.fromJson(Map<String, dynamic> json) {
-    var rawComments = json['comments'];
+    var rawComments = json['yatra_story_comments'] ?? json['comments'];
     List<YatraComment> parsedComments = [];
     if (rawComments is List) {
       parsedComments = rawComments
@@ -134,6 +134,30 @@ class YatraStoryModel {
       'likes_count': likesCount,
       'comments': comments.map((c) => c.toJson()).toList(),
       'created_at': createdAt.toIso8601String(),
+    };
+  }
+
+  /// Payload for inserting a new row into `public.yatra_stories`
+  /// (omits client-side `id` and `comments` so Postgres generates the UUID).
+  Map<String, dynamic> toSupabaseInsertJson() {
+    return {
+      if (userId != null) 'user_id': userId,
+      'author_name': authorName,
+      if (authorCity != null) 'author_city': authorCity,
+      'title': title,
+      'target_destination': targetDestination,
+      if (attractionId != null) 'attraction_id': attractionId,
+      'category': category,
+      'media_type': mediaType,
+      'content': content,
+      'rating': rating,
+      if (photoUrl != null) 'photo_url': photoUrl,
+      if (photoCaption != null) 'photo_caption': photoCaption,
+      if (videoUrl != null) 'video_url': videoUrl,
+      if (reelAudioTitle != null) 'reel_audio_title': reelAudioTitle,
+      'views_count': viewsCount,
+      'is_verified': isVerified,
+      'likes_count': likesCount,
     };
   }
 

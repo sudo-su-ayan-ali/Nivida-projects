@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../social/presentation/screens/account_search_screen.dart';
 import '../../domain/models/chat_models.dart';
 import '../controllers/messaging_controller.dart';
 import 'chat_detail_screen.dart';
@@ -81,6 +82,21 @@ class _MessagesInboxScreenState extends ConsumerState<MessagesInboxScreen> {
               ),
             ),
             actions: [
+              IconButton(
+                tooltip: 'Discover Accounts',
+                icon: const Icon(
+                  Icons.person_search_rounded,
+                  color: AppColors.darkSlate,
+                  size: 22,
+                ),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccountSearchScreen(),
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 tooltip: 'New Message',
                 icon: const Icon(

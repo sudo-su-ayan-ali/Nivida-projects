@@ -4,6 +4,39 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Public Social Persistence, Account Search & Instagram-Style Creator Profiles
+
+- **Task / Feature**:
+  1. **ADR & Supabase Migration (`ADR-0005-public-social-persistence.md`, `20261218000004_public_social_persistence.sql`)**:
+     - Added `media_type`, `video_url`, `reel_audio_title`, `attraction_id`, and `views_count` to `public.yatra_stories`.
+     - Added `bio` and public `SELECT` RLS policy on `public.profiles` for account search and creator profiles.
+     - Created `public.user_follows`, `public.yatra_story_comments`, and `increment_story_likes(UUID)` RPC with RLS.
+  2. **Cross-Account Persistence (`yatra_story_model.dart`, `community_repository_impl.dart`)**:
+     - Added `toSupabaseInsertJson()` (Postgres-generated UUIDs + `auth.uid()` ownership) so uploaded reels, YouTube-synced videos, posts, likes, and comments persist in Supabase and appear across all accounts.
+  3. **Account Search & Public Profiles (`social_profile_service.dart`, `account_search_screen.dart`, `public_profile_screen.dart`)**:
+     - Added `AccountSearchScreen` (search by `@username` or name) and `PublicProfileScreen` (Followers/Following counts, Follow/Unfollow, Message button opening `ChatDetailScreen`, and 3-column persistent media grid).
+     - Wired creator profile taps in `ReelsFeedScreen`, Discover Accounts icon in `MessagesInboxScreen` and `InstagramStyleProfileTab`, and real `Followers` / `Following` counts on `InstagramStyleProfileTab`.
+- **Rationale**: Makes YouTube syncs and Instagram/reel uploads behave like real public creator content persistent across accounts, with Instagram-style social discovery, following, and messaging.
+- **Artifacts / Files Changed**:
+  - `docs/04-architecture/architecture-decisions/ADR-0005-public-social-persistence.md`
+  - `supabase/migrations/20261218000004_public_social_persistence.sql`
+  - `trip_planner_app/lib/features/community/domain/models/yatra_story_model.dart`
+  - `trip_planner_app/lib/features/community/data/repositories/community_repository_impl.dart`
+  - `trip_planner_app/lib/features/social/data/services/social_profile_service.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/account_search_screen.dart`
+  - `trip_planner_app/lib/features/social/presentation/screens/public_profile_screen.dart`
+  - `trip_planner_app/lib/features/community/presentation/screens/reels_feed_screen.dart`
+  - `trip_planner_app/lib/features/messaging/presentation/screens/messages_inbox_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/instagram_profile_tab.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000004_public_social_persistence.sql` cleanly.
+  - `flutter analyze` / `flutter test`: Not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Run `flutter run` on device to test cross-account reel uploads, YouTube sync persistence, account search, following, and DM flows.
+
+---
+
 ## [2026-12-18] - Instagram-Style Username / Email + Password Fallback Auth
 
 - **Task / Feature**:

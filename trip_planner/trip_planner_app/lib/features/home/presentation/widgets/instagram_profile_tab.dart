@@ -15,6 +15,8 @@ import '../../../community/presentation/widgets/reel_player_sheet.dart';
 import '../../../discovery/domain/models/yatra_vlog_model.dart';
 import '../../../discovery/presentation/screens/vlog_player_screen.dart';
 import '../../../predictions/presentation/screens/wallet_screen.dart';
+import '../../../social/data/services/social_profile_service.dart';
+import '../../../social/presentation/screens/account_search_screen.dart';
 
 /// Instagram-style Profile view with avatar + stats row, bio, action buttons,
 /// 3-column media grid tabs, Connected YouTube Channel modal, and Settings sheet.
@@ -31,6 +33,25 @@ class InstagramStyleProfileTab extends ConsumerStatefulWidget {
 class _InstagramStyleProfileTabState
     extends ConsumerState<InstagramStyleProfileTab> {
   int _selectedSubTab = 0; // 0 = All Posts, 1 = Explore Videos
+  int _followersCount = 0;
+  int _followingCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFollowStats();
+  }
+
+  Future<void> _loadFollowStats() async {
+    final userId = widget.user?.id;
+    if (userId == null || userId.isEmpty) return;
+    final stats = await SocialProfileService.getFollowStats(userId);
+    if (!mounted) return;
+    setState(() {
+      _followersCount = stats.followers;
+      _followingCount = stats.following;
+    });
+  }
 
   void _openConnectYoutubeSheet() {
     showModalBottomSheet<void>(
@@ -268,6 +289,18 @@ class _InstagramStyleProfileTabState
             ),
             actions: [
               IconButton(
+                tooltip: 'Discover People',
+                icon: const Icon(Icons.person_search_rounded,
+                    color: AppColors.darkSlate),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AccountSearchScreen(),
+                    ),
+                  );
+                },
+              ),
+              IconButton(
                 tooltip: 'Yatra Wallet',
                 icon: const Icon(Icons.account_balance_wallet_outlined,
                     color: AppColors.saffronPrimary),
@@ -340,8 +373,8 @@ class _InstagramStyleProfileTabState
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
                             _buildStatColumn('${stories.length}', 'Posts'),
-                            _buildStatColumn('${momentsList.length}', 'Moments'),
-                            _buildStatColumn('${videosList.length}', 'Videos'),
+                            _buildStatColumn('$_followersCount', 'Followers'),
+                            _buildStatColumn('$_followingCount', 'Following'),
                           ],
                         ),
                       ),

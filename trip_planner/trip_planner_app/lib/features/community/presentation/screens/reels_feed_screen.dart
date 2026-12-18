@@ -8,6 +8,7 @@ import '../../../../core/utils/media_url_helper.dart';
 import '../../../predictions/presentation/controllers/prediction_wallet_controller.dart';
 import '../../../predictions/presentation/widgets/create_prediction_sheet.dart';
 import '../../../predictions/presentation/widgets/moment_prediction_card.dart';
+import '../../../social/presentation/screens/public_profile_screen.dart';
 import '../../domain/models/yatra_story_model.dart';
 import '../controllers/community_controller.dart';
 import '../widgets/in_app_reel_player.dart';
@@ -464,42 +465,55 @@ class _ReelPageItemState extends State<_ReelPageItem> {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppColors.saffronPrimary,
-                      child: Text(
-                        story.authorName.isNotEmpty
-                            ? story.authorName[0].toUpperCase()
-                            : 'Y',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              story.authorName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.darkSlate,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PublicProfileScreen(
+                                userId: story.userId,
+                                fallbackName: story.authorName,
                               ),
                             ),
-                          ),
-                          if (story.isVerified) ...[
-                            const SizedBox(width: 4),
-                            const Icon(Icons.verified_rounded,
-                                size: 15, color: AppColors.satvikGreen),
+                          );
+                        },
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 17,
+                              backgroundColor: AppColors.saffronPrimary,
+                              child: Text(
+                                story.authorName.isNotEmpty
+                                    ? story.authorName[0].toUpperCase()
+                                    : 'Y',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                story.authorName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.darkSlate,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                            if (story.isVerified) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.verified_rounded,
+                                  size: 15, color: AppColors.satvikGreen),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

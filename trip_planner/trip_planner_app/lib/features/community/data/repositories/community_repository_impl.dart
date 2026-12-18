@@ -182,7 +182,9 @@ class CommunityRepositoryImpl implements CommunityRepository {
     // 1. Try Supabase remote fetch if available
     if (supabaseClient != null) {
       try {
-        var query = supabaseClient!.from('yatra_stories').select();
+        var query = supabaseClient!
+            .from('yatra_stories')
+            .select('*, yatra_story_comments(*)');
 
         if (destination != null && destination != 'All') {
           query = query.ilike('target_destination', '%$destination%');
@@ -198,12 +200,19 @@ class CommunityRepositoryImpl implements CommunityRepository {
         }
 
         final res = await query.order('created_at', ascending: false);
-        final list = (res as List)
+        final remoteList = (res as List)
             .map((row) => YatraStoryModel.fromJson(Map<String, dynamic>.from(row as Map)))
             .toList();
-        if (list.isNotEmpty) {
-          results = list;
-        }
+        final localStories = await _loadLocalStories();
+        final seenKeys = <String>{};
+        results = [
+          ...remoteList,
+          ...localStories,
+          ..._curatedSeedStories,
+        ].where((s) {
+          final key = s.videoUrl?.trim().isNotEmpty == true ? s.videoUrl!.trim() : s.id;
+          return seenKeys.add(key);
+        }).toList();
       } catch (_) {
         // Fallback to local storage on network/permission error
       }
@@ -252,8 +261,10 @@ class CommunityRepositoryImpl implements CommunityRepository {
     String? authorName,
     String? authorCity,
   }) async {
-    final story = YatraStoryModel(
+    final currentUserId = supabaseClient?.auth.currentUser?.id;
+    var story = YatraStoryModel(
       id: 'story-${DateTime.now().millisecondsSinceEpoch}',
+      userId: currentUserId,
       authorName: authorName ?? 'Devotee Yatri',
       authorCity: authorCity ?? 'Gujarat / Rajasthan',
       title: title,
@@ -273,12 +284,17 @@ class CommunityRepositoryImpl implements CommunityRepository {
       createdAt: DateTime.now(),
     );
 
-    // Save to Supabase if available
+    // Save to Supabase so all accounts can see this public post/reel
     if (supabaseClient != null) {
       try {
-        await supabaseClient!.from('yatra_stories').insert(story.toJson());
+        final inserted = await supabaseClient!
+            .from('yatra_stories')
+            .insert(story.toSupabaseInsertJson())
+            .select()
+            .single();
+        story = YatraStoryModel.fromJson(Map<String, dynamic>.from(inserted));
       } catch (_) {
-        // Fallback to local persistence
+        // Fallback to local persistence when offline/unauthenticated
       }
     }
 
@@ -314,8 +330,21 @@ class CommunityRepositoryImpl implements CommunityRepository {
     );
   }
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   @override
   Future<void> likeStory(String storyId) async {
+    if (supabaseClient != null && _uuidRegex.hasMatch(storyId)) {
+      try {
+        await supabaseClient!.rpc(
+          'increment_story_likes',
+          params: {'p_story_id': storyId},
+        );
+      } catch (_) {}
+    }
+
     final prefs = await SharedPreferences.getInstance();
     final likedList = prefs.getStringList('liked_yatra_story_ids') ?? [];
     if (!likedList.contains(storyId)) {
@@ -330,12 +359,29 @@ class CommunityRepositoryImpl implements CommunityRepository {
     required String authorName,
     required String text,
   }) async {
-    final comment = YatraComment(
+    var comment = YatraComment(
       id: 'cmt-${DateTime.now().millisecondsSinceEpoch}',
       authorName: authorName,
       text: text,
       createdAt: DateTime.now(),
     );
+
+    if (supabaseClient != null && _uuidRegex.hasMatch(storyId)) {
+      try {
+        final inserted = await supabaseClient!
+            .from('yatra_story_comments')
+            .insert({
+              'story_id': storyId,
+              if (supabaseClient!.auth.currentUser?.id != null)
+                'user_id': supabaseClient!.auth.currentUser!.id,
+              'author_name': authorName,
+              'text': text,
+            })
+            .select()
+            .single();
+        comment = YatraComment.fromJson(Map<String, dynamic>.from(inserted));
+      } catch (_) {}
+    }
 
     // Save to local cache
     try {
