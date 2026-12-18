@@ -4,6 +4,27 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Instagram-Style Stories Viewer (Comment Bar, Likes & Public Comments)
+
+- **Task / Feature**:
+  1. **Supabase Migration (`20261218000006_ephemeral_story_interactions.sql`)**:
+     - Added `likes_count` and `increment_ephemeral_story_likes(UUID)` RPC on `public.yatra_ephemeral_stories`, plus `public.yatra_ephemeral_story_comments` with public read / authenticated insert RLS.
+  2. **Instagram Stories Viewer (`yatra_stories_bar.dart`, `social_features_service.dart`)**:
+     - Upgraded `_StoryViewerScreen` with rounded Instagram-style frame, long-press pause, double-tap ❤️ burst, floating public comments preview, bottom `"Comment publicly..."` input bar, Like count button, Public Comments sheet, Share to DM, and tappable creator profile header.
+- **Rationale**: Matches the requested Instagram Stories look and interaction flow with persistent likes and public comments.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261218000006_ephemeral_story_interactions.sql`
+  - `trip_planner_app/lib/features/social/data/services/social_features_service.dart`
+  - `trip_planner_app/lib/features/social/presentation/widgets/yatra_stories_bar.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000006_ephemeral_story_interactions.sql` cleanly.
+  - `flutter analyze` on `yatra_stories_bar.dart` & `social_features_service.dart`: 0 errors, 0 warnings (6 minor style `info`s).
+- **Next Actions / Open Questions**:
+  - Hot-restart on phone and open any Story ring in **Moments** to test liking, public commenting, and sharing.
+
+---
+
 ## [2026-12-18] - Full-Screen Vertical Reels Viewer & Explore Header SafeArea/Layout Fix
 
 - **Task / Feature**:

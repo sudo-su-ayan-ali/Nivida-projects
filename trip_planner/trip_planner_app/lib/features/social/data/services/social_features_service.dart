@@ -1,6 +1,33 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+class EphemeralStoryComment {
+  final String id;
+  final String storyId;
+  final String authorName;
+  final String text;
+  final DateTime createdAt;
+
+  const EphemeralStoryComment({
+    required this.id,
+    required this.storyId,
+    required this.authorName,
+    required this.text,
+    required this.createdAt,
+  });
+
+  factory EphemeralStoryComment.fromJson(Map<String, dynamic> json) {
+    return EphemeralStoryComment(
+      id: json['id'] as String? ?? '',
+      storyId: json['story_id'] as String? ?? '',
+      authorName: json['author_name'] as String? ?? 'Yatri',
+      text: json['text'] as String? ?? '',
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
+
 class EphemeralStoryItem {
   final String id;
   final String userId;
@@ -10,6 +37,7 @@ class EphemeralStoryItem {
   final String? caption;
   final String? destination;
   final bool closeFriendsOnly;
+  final int likesCount;
   final DateTime createdAt;
 
   const EphemeralStoryItem({
@@ -21,6 +49,7 @@ class EphemeralStoryItem {
     this.caption,
     this.destination,
     this.closeFriendsOnly = false,
+    this.likesCount = 0,
     required this.createdAt,
   });
 
@@ -34,6 +63,7 @@ class EphemeralStoryItem {
       caption: json['caption'] as String?,
       destination: json['destination'] as String?,
       closeFriendsOnly: (json['close_friends_only'] as bool?) ?? false,
+      likesCount: (json['likes_count'] as int?) ?? 0,
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.now(),
     );
@@ -267,6 +297,82 @@ class SocialFeaturesService {
     } catch (e) {
       debugPrint('postEphemeralStory error: $e');
       return false;
+    }
+  }
+
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  static Future<void> likeEphemeralStory(String storyId) async {
+    final supabase = _client;
+    if (supabase == null || !_uuidRegex.hasMatch(storyId)) return;
+    try {
+      await supabase.rpc<int>(
+        'increment_ephemeral_story_likes',
+        params: {'p_story_id': storyId},
+      );
+    } catch (_) {}
+  }
+
+  static Future<List<EphemeralStoryComment>> fetchEphemeralStoryComments(
+    String storyId,
+  ) async {
+    final supabase = _client;
+    if (supabase == null || !_uuidRegex.hasMatch(storyId)) return [];
+    try {
+      final rows = await supabase
+          .from('yatra_ephemeral_story_comments')
+          .select()
+          .eq('story_id', storyId)
+          .order('created_at', ascending: true);
+      return (rows as List)
+          .map((r) => EphemeralStoryComment.fromJson(
+              Map<String, dynamic>.from(r as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<EphemeralStoryComment?> addEphemeralStoryComment({
+    required String storyId,
+    required String authorName,
+    required String text,
+  }) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return null;
+    final supabase = _client;
+    if (supabase == null || !_uuidRegex.hasMatch(storyId)) {
+      return EphemeralStoryComment(
+        id: 'sc-${DateTime.now().millisecondsSinceEpoch}',
+        storyId: storyId,
+        authorName: authorName,
+        text: clean,
+        createdAt: DateTime.now(),
+      );
+    }
+    try {
+      final row = await supabase
+          .from('yatra_ephemeral_story_comments')
+          .insert({
+            'story_id': storyId,
+            if (supabase.auth.currentUser?.id != null)
+              'user_id': supabase.auth.currentUser!.id,
+            'author_name': authorName,
+            'text': clean,
+          })
+          .select()
+          .single();
+      return EphemeralStoryComment.fromJson(Map<String, dynamic>.from(row));
+    } catch (_) {
+      return EphemeralStoryComment(
+        id: 'sc-${DateTime.now().millisecondsSinceEpoch}',
+        storyId: storyId,
+        authorName: authorName,
+        text: clean,
+        createdAt: DateTime.now(),
+      );
     }
   }
 
