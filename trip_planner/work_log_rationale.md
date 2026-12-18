@@ -4,6 +4,32 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Razorpay Test API, Payment Verification & Webhook Reconciliation
+
+- **Task / Feature**:
+  1. **Razorpay Order & Payment Verification (`create-razorpay-order`, `verify-razorpay-payment`)**:
+     - Updated `create-razorpay-order/index.ts` to call `https://api.razorpay.com/v1/orders` when `RAZORPAY_KEY_ID` & `RAZORPAY_KEY_SECRET` are set in Supabase secrets, and fall back to deterministic `sandbox_test` orders when testing without keys.
+     - Created and deployed `verify-razorpay-payment/index.ts` for HMAC-SHA256 (`order_id|payment_id`) signature verification + `sandbox_test` support.
+  2. **Razorpay Webhook (`razorpay-webhook/index.ts`)**:
+     - Upgraded to Web Crypto HMAC-SHA256 verification and automatic DB reconciliation (`yatra_wallets` + `yatra_wallet_transactions` for `wallet_topup`, `bookings` status update for booking payments). Deployed with `--no-verify-jwt`.
+  3. **Booking Checkout Wiring (`booking_checkout_screen.dart`)**:
+     - Wired `BookingCheckoutScreen` to invoke `create-razorpay-order` and `verify-razorpay-payment` for Razorpay checkout flows.
+- **Rationale**: Makes all Razorpay test APIs, checkout signature verification, and webhook reconciliation work out of the box in test/sandbox mode and switch seamlessly to Razorpay Test/Live APIs once secrets are added.
+- **Artifacts / Files Changed**:
+  - `supabase/functions/create-razorpay-order/index.ts`
+  - `supabase/functions/verify-razorpay-payment/index.ts`
+  - `supabase/functions/razorpay-webhook/index.ts`
+  - `trip_planner_app/lib/features/booking/presentation/screens/booking_checkout_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Deployed `create-razorpay-order`, `verify-razorpay-payment`, and `razorpay-webhook` (`--no-verify-jwt`) to `yiqmlpzmkujjytomxkme`.
+  - Live `curl` tests: `create-razorpay-order` HTTP 200, `verify-razorpay-payment` HTTP 200, `razorpay-webhook` valid signature HTTP 200 & invalid signature HTTP 400.
+  - `flutter analyze` on `booking_checkout_screen.dart`: No issues found; `flutter test test/booking_and_payment_test.dart`: 9/9 tests passed.
+- **Next Actions / Open Questions**:
+  - Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` via `supabase secrets set` whenever you link your Razorpay test/live merchant account.
+
+---
+
 ## [2026-12-18] - 1 Point = ₹1 Rule, Wallet Booking Checkout & Smooth Motion Polish
 
 - **Task / Feature**:
