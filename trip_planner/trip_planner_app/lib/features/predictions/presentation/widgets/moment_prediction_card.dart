@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../domain/models/prediction_models.dart';
@@ -8,8 +10,144 @@ import '../controllers/prediction_wallet_controller.dart';
 /// WhatsApp-poll-inspired Prediction & Reward card integrated into Moments.
 class MomentPredictionCard extends ConsumerWidget {
   final MomentPrediction prediction;
+  static const String _kWalletPinKey = 'yatra_wallet_pin_v1';
 
   const MomentPredictionCard({super.key, required this.prediction});
+
+  Future<void> _confirmAndPayOption(
+    BuildContext context,
+    WidgetRef ref,
+    PredictionOption opt,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final existingPin = prefs.getString(_kWalletPinKey);
+    if (!context.mounted) return;
+
+    final pinCtrl = TextEditingController();
+    var showPinStep = false;
+    String? pinError;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            title: Text(
+              showPinStep
+                  ? (existingPin == null
+                      ? 'Set 4-Digit Wallet PIN'
+                      : 'Enter Wallet PIN')
+                  : 'Confirm Prediction Entry',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 17,
+                color: AppColors.darkSlate,
+              ),
+            ),
+            content: showPinStep
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        existingPin == null
+                            ? 'Create a 4-digit PIN to authorize paying ${prediction.entryAmount} pts.'
+                            : 'Enter your 4-digit Wallet PIN to pay ${prediction.entryAmount} pts for "${opt.text}".',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: AppColors.subtleGrey,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: pinCtrl,
+                        autofocus: true,
+                        obscureText: true,
+                        keyboardType: TextInputType.number,
+                        maxLength: 4,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          labelText: '4-Digit PIN',
+                          counterText: '',
+                          errorText: pinError,
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    'For selecting "${opt.text}", you are going to pay ${prediction.entryAmount} points.\n\nOnce you pay, your selected option will be locked until the poll ends and cannot be changed by anyone.',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: AppColors.darkSlate,
+                      height: 1.4,
+                    ),
+                  ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
+              ),
+              if (!showPinStep)
+                ElevatedButton(
+                  onPressed: () {
+                    setDialogState(() => showPinStep = true);
+                  },
+                  child: Text('Yes, Pay ${prediction.entryAmount} pts'),
+                )
+              else
+                ElevatedButton(
+                  onPressed: () async {
+                    final entered = pinCtrl.text.trim();
+                    if (entered.length != 4) {
+                      setDialogState(
+                        () => pinError = 'Enter a valid 4-digit PIN.',
+                      );
+                      return;
+                    }
+                    if (existingPin == null) {
+                      await prefs.setString(_kWalletPinKey, entered);
+                    } else if (entered != existingPin) {
+                      setDialogState(
+                        () => pinError = 'Incorrect Wallet PIN.',
+                      );
+                      return;
+                    }
+
+                    if (!ctx.mounted) return;
+                    Navigator.of(ctx).pop();
+
+                    final err = ref
+                        .read(predictionWalletProvider.notifier)
+                        .participate(prediction.id, opt.id);
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          err ??
+                              'Locked! Paid ${prediction.entryAmount} pts on Option ${opt.label}.',
+                        ),
+                        backgroundColor: err != null
+                            ? AppColors.errorRed
+                            : AppColors.satvikGreen,
+                      ),
+                    );
+                  },
+                  child: const Text('Verify PIN & Pay'),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+    pinCtrl.dispose();
+  }
 
   String _formatRemaining(DateTime closesAt) {
     final diff = closesAt.difference(DateTime.now());
@@ -89,7 +227,10 @@ class MomentPredictionCard extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        '${prediction.entryAmount} pts entry • $totalVotes joined',
+                        (status == PredictionStatus.completed ||
+                                status == PredictionStatus.resultDeclared)
+                            ? '${prediction.entryAmount} pts entry • $totalVotes joined'
+                            : '${prediction.entryAmount} pts entry • Blind Poll',
                         style: const TextStyle(
                           fontSize: 11.5,
                           color: AppColors.subtleGrey,
@@ -155,23 +296,19 @@ class MomentPredictionCard extends ConsumerWidget {
                     padding: const EdgeInsets.only(bottom: 8),
                     child: InkWell(
                       onTap: canVote
-                          ? () {
-                              final err = ref
-                                  .read(predictionWalletProvider.notifier)
-                                  .participate(prediction.id, opt.id);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    err ??
-                                        'Joined with ${prediction.entryAmount} pts on Option ${opt.label}!',
-                                  ),
-                                  backgroundColor: err != null
-                                      ? AppColors.errorRed
-                                      : AppColors.satvikGreen,
-                                ),
-                              );
-                            }
-                          : null,
+                          ? () => _confirmAndPayOption(context, ref, opt)
+                          : (prediction.hasParticipated
+                              ? () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Your selected option is locked until the poll ends.',
+                                      ),
+                                      backgroundColor: AppColors.saffronPrimary,
+                                    ),
+                                  );
+                                }
+                              : null),
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -223,8 +360,8 @@ class MomentPredictionCard extends ConsumerWidget {
                                 ),
                               ),
                             ),
-                            if (prediction.hasParticipated ||
-                                status == PredictionStatus.completed)
+                            if (status == PredictionStatus.completed ||
+                                status == PredictionStatus.resultDeclared)
                               Text(
                                 '${(pct * 100).round()}%',
                                 style: const TextStyle(
@@ -232,6 +369,26 @@ class MomentPredictionCard extends ConsumerWidget {
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.subtleGrey,
                                 ),
+                              )
+                            else if (isSelected)
+                              const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.lock_rounded,
+                                    size: 13,
+                                    color: AppColors.saffronPrimary,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text(
+                                    'Locked',
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.saffronPrimary,
+                                    ),
+                                  ),
+                                ],
                               ),
                           ],
                         ),

@@ -4,6 +4,25 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Blind Poll Options, Confirmation + PIN Popup & Option Locking
+
+- **Task / Feature**:
+  - Updated `MomentPredictionCard` (`trip_planner_app/lib/features/predictions/presentation/widgets/moment_prediction_card.dart`):
+    1. **Blind Poll Options**: Hid participant counts and option vote percentages until the poll result is declared/completed.
+    2. **Confirmation + 4-Digit Wallet PIN Popup**: Tapping an option opens a confirmation dialog (`"For selecting ..., you are going to pay <entryAmount> points"` -> `"Yes, Pay"` -> 4-digit Wallet PIN setup/verification) before calling `participate()`.
+    3. **Locked Selection**: Once paid, the selected option shows a `Locked` badge and cannot be changed by the user or anyone else until the poll ends.
+- **Rationale**: Prevents herd bias on active prediction polls, requires explicit user confirmation and PIN authorization before deducting points, and enforces immutable picks.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/predictions/presentation/widgets/moment_prediction_card.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter analyze trip_planner_app/lib/features/predictions/presentation/widgets/moment_prediction_card.dart`: No issues found.
+  - `flutter test test/prediction_wallet_controller_test.dart`: 2/2 tests passed.
+- **Next Actions / Open Questions**:
+  - Hot-restart on device to test the confirmation + PIN popup and locked poll state.
+
+---
+
 ## [2026-12-18] - UPI Wallet & Points Top-Up Transactions
 
 - **Task / Feature**:
