@@ -3,9 +3,8 @@
 
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../../core/services/app_secrets_service.dart';
+import '../../../../core/services/gemini_proxy_service.dart';
 import '../../../../core/storage/offline_storage_service.dart';
 import '../../domain/models/itinerary_plan.dart';
 import '../../domain/repositories/planner_repository.dart';
@@ -125,35 +124,19 @@ Output MUST be strict JSON conforming to:
 Return only JSON.
 ''';
 
-    final geminiApiKey = await AppSecretsService.getSecret(
-      'gemini_api_key',
+    final jsonResponse = await GeminiProxyService.generateContent(
+      contents: [
+        {
+          'parts': [
+            {'text': prompt}
+          ]
+        }
+      ],
+      generationConfig: {'responseMimeType': 'application/json'},
       client: _supabaseClient,
     );
-    if (geminiApiKey == null || geminiApiKey.isEmpty) {
-      throw Exception('gemini_api_key not configured in Supabase');
-    }
 
-    final url = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
-    );
-
-    final res = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'contents': [
-          {
-            'parts': [
-              {'text': prompt}
-            ]
-          }
-        ],
-        'generationConfig': {'responseMimeType': 'application/json'},
-      }),
-    );
-
-    if (res.statusCode == 200) {
-      final jsonResponse = jsonDecode(res.body) as Map<String, dynamic>;
+    if (jsonResponse != null) {
       final rawText = jsonResponse['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
       if (rawText != null) {
         final parsed = jsonDecode(rawText) as Map<String, dynamic>;

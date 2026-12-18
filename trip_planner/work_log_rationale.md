@@ -4,6 +4,36 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - Server-Side `gemini-proxy` Edge Function & `app_secrets` RLS Lockdown
+
+- **Task / Feature**:
+  1. **Server-Side Edge Function (`supabase/functions/gemini-proxy/index.ts`)**:
+     - Created and deployed `gemini-proxy` to forward `generateContent` requests to `gemini-3.5-flash-lite` using `GEMINI_API_KEY` from Supabase Edge Function secrets (with `service_role` fallback to `public.app_secrets`).
+  2. **RLS Lockdown (`supabase/migrations/20261218000002_lock_down_app_secrets.sql`)**:
+     - Dropped `app_secrets_read_all` policy so `anon`/`authenticated` clients cannot read `public.app_secrets`.
+  3. **Flutter Proxy Service (`gemini_proxy_service.dart`) & Repository Wiring**:
+     - Added `GeminiProxyService.generateContent(...)` and updated `discovery_repository_impl.dart`, `innovations_repository_impl.dart`, and `planner_repository_impl.dart` to call `gemini-proxy` instead of fetching any key to the client.
+- **Rationale**: Ensures `GEMINI_API_KEY` never leaves the server or appears in client network traffic (`rules.md` Rule 3).
+- **Artifacts / Files Changed**:
+  - `supabase/functions/gemini-proxy/index.ts`
+  - `supabase/migrations/20261218000002_lock_down_app_secrets.sql`
+  - `docs/04-architecture/architecture-decisions/ADR-0004-supabase-runtime-secrets.md`
+  - `trip_planner_app/lib/core/services/gemini_proxy_service.dart`
+  - `trip_planner_app/lib/features/discovery/data/repositories/discovery_repository_impl.dart`
+  - `trip_planner_app/lib/features/innovations/data/repositories/innovations_repository_impl.dart`
+  - `trip_planner_app/lib/features/planner/data/repositories/planner_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000002_lock_down_app_secrets.sql`.
+  - `supabase secrets set GEMINI_API_KEY=...` & `supabase functions deploy gemini-proxy`: Deployed cleanly to `yiqmlpzmkujjytomxkme`.
+  - Live `curl` test with `anon` key on `rest/v1/app_secrets?key=eq.gemini_api_key`: Returned `[]` (locked down).
+  - Live `curl` test on `functions/v1/gemini-proxy`: Returned HTTP 200 (`"OK"`).
+  - `flutter analyze` / `flutter test`: Not run in this shell (`flutter` not on PATH).
+- **Next Actions / Open Questions**:
+  - Run `flutter run -d chrome` locally to verify end-to-end UI flows.
+
+---
+
 ## [2026-12-18] - Move Hardcoded Gemini API Key to Supabase `app_secrets` Table
 
 - **Task / Feature**:

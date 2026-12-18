@@ -12,13 +12,15 @@ Previously, the Gemini API key (`gemini_api_key`) was hardcoded in three Flutter
 
 This violated `rules.md` Rule 3 (zero hardcoded secrets in client bundles) and triggered GitHub Push Protection (`GH013`).
 
-## Decision
-1. Create a `public.app_secrets` table in Supabase (`supabase/migrations/20261218000001_app_secrets.sql`) with Row-Level Security (RLS) enabled:
-   - `SELECT` allowed for `anon` and `authenticated` roles.
-   - `INSERT`, `UPDATE`, `DELETE` restricted to `service_role`.
-2. Add `AppSecretsService` (`trip_planner_app/lib/core/services/app_secrets_service.dart`) to fetch and cache runtime keys from `app_secrets` via `Supabase.instance.client`.
-3. Remove all hardcoded API keys from the Flutter codebase and fetch `gemini_api_key` at runtime through `AppSecretsService`.
+## Decision (Updated for Full Server-Side Proxy)
+1. **Locked-Down `public.app_secrets` Table**:
+   - `20261218000001_app_secrets.sql` creates `public.app_secrets` with RLS enabled.
+   - `20261218000002_lock_down_app_secrets.sql` drops client `SELECT` policies so only `service_role` (Edge Functions) can read secrets.
+2. **Server-Side `gemini-proxy` Edge Function** (`supabase/functions/gemini-proxy/index.ts`):
+   - Reads `GEMINI_API_KEY` from server-side Edge Function secrets (with `service_role` fallback to `public.app_secrets`) and proxies `generateContent` requests to Gemini.
+3. **Flutter Client Integration** (`trip_planner_app/lib/core/services/gemini_proxy_service.dart`):
+   - Routes `discovery_repository_impl.dart`, `innovations_repository_impl.dart`, and `planner_repository_impl.dart` through `GeminiProxyService.generateContent(...)` via `supabase.functions.invoke('gemini-proxy')`.
 
 ## Consequences
-- No API keys or secrets are committed to Git or bundled in Dart source code.
-- Keys can be rotated in Supabase without rebuilding or redeploying the Flutter app.
+- Zero API keys or secrets are committed to Git, bundled in Dart code, or sent to client network traffic.
+- Keys can be rotated in Supabase Edge Function secrets or `public.app_secrets` without rebuilding the Flutter app.

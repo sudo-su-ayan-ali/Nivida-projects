@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-import '../../../../core/services/app_secrets_service.dart';
+import '../../../../core/services/gemini_proxy_service.dart';
 import '../../domain/models/chat_message.dart';
 import '../../domain/models/aarti_schedule_model.dart';
 import '../../domain/models/accessibility_profile.dart';
@@ -203,15 +201,6 @@ class InnovationsRepositoryImpl implements InnovationsRepository {
     String prompt,
     List<ChatMessage> history,
   ) async {
-    final geminiApiKey = await AppSecretsService.getSecret('gemini_api_key');
-    if (geminiApiKey == null || geminiApiKey.isEmpty) {
-      throw Exception('gemini_api_key not configured in Supabase');
-    }
-
-    final url = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
-    );
-
     // Format recent chat history (up to last 6 messages) for multi-turn conversational context
     final contents = <Map<String, dynamic>>[];
     final recentHistory = history.length > 6 ? history.sublist(history.length - 6) : history;
@@ -254,19 +243,14 @@ Your operating rules & strict boundaries:
 7. Keep answers beautifully structured using Markdown headings, bullet points, and bold text.
 ''';
 
-    final res = await http.post(
-      url,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'systemInstruction': {
-          'parts': [{'text': systemPrompt}]
-        },
-        'contents': contents,
-      }),
+    final jsonResponse = await GeminiProxyService.generateContent(
+      systemInstruction: {
+        'parts': [{'text': systemPrompt}]
+      },
+      contents: contents,
     );
 
-    if (res.statusCode == 200) {
-      final jsonResponse = jsonDecode(res.body) as Map<String, dynamic>;
+    if (jsonResponse != null) {
       final rawText = jsonResponse['candidates']?[0]?['content']?['parts']?[0]?['text'] as String?;
       return rawText;
     }

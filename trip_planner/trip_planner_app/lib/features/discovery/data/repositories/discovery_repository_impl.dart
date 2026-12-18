@@ -3,12 +3,11 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/networking/supabase_client.dart';
 import '../../../../core/storage/offline_storage_service.dart';
-import '../../../../core/services/app_secrets_service.dart';
+import '../../../../core/services/gemini_proxy_service.dart';
 import '../../domain/models/attraction_model.dart';
 import '../../domain/models/darshan_timing.dart';
 import '../../domain/models/destination_model.dart';
@@ -216,15 +215,7 @@ class DiscoveryRepositoryImpl implements DiscoveryRepository {
       return localMatches;
     }
 
-    // Layer 2: Call Google / Gemini live intelligence with search grounding
-    final geminiApiKey = await AppSecretsService.getSecret('gemini_api_key');
-    if (geminiApiKey == null || geminiApiKey.isEmpty) {
-      return [];
-    }
-    final url = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$geminiApiKey',
-    );
-
+    // Layer 2: Call Google / Gemini live intelligence via server-side Edge Function proxy
     try {
       final prompt = '''
 Find tourist, heritage, or pilgrimage attraction information in India for query: "$cleanQuery".
@@ -253,21 +244,16 @@ Output ONLY a strict JSON array of objects with these keys (no markdown code blo
 ]
 ''';
 
-      final res = await http.post(
-        url,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [{'text': prompt}],
-            }
-          ]
-        }),
+      final body = await GeminiProxyService.generateContent(
+        contents: [
+          {
+            'role': 'user',
+            'parts': [{'text': prompt}],
+          }
+        ],
       );
 
-      if (res.statusCode == 200) {
-        final body = jsonDecode(res.body) as Map<String, dynamic>;
+      if (body != null) {
         var text = body['candidates']?[0]?['content']?['parts']?[0]?['text'] as String? ?? '';
         text = text.trim();
         if (text.startsWith('```json')) text = text.substring(7);
