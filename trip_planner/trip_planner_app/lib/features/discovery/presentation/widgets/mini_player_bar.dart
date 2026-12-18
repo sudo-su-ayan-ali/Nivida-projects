@@ -13,10 +13,21 @@ class MiniPlayerBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final mini = ref.watch(miniPlayerProvider);
     final vlog = mini.activeVlog;
-    if (vlog == null) return const SizedBox.shrink();
 
-    return Material(
-      color: Colors.transparent,
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, anim) => SizeTransition(
+        sizeFactor: anim,
+        axisAlignment: -1,
+        child: FadeTransition(opacity: anim, child: child),
+      ),
+      child: vlog == null
+          ? const SizedBox.shrink()
+          : Material(
+              key: ValueKey('mini-${vlog.id}'),
+              color: Colors.transparent,
       child: Container(
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         decoration: BoxDecoration(
@@ -106,6 +117,7 @@ class MiniPlayerBar extends ConsumerWidget {
           ),
         ),
       ),
+            ),
     );
   }
 }

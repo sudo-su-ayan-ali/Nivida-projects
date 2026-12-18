@@ -32,13 +32,13 @@ void main() {
     expect(afterWin.pointsBalance, 500 - pred.entryAmount + (pred.entryAmount * 2));
     expect(afterWin.totalEarnedPoints, pred.entryAmount * 2);
 
-    // Convert 100 pts -> ₹10
+    // Convert 100 pts -> ₹100 (1 pt = ₹1)
     final convErr = notifier.convertPointsToInr(100);
     expect(convErr, isNull);
-    expect(container.read(predictionWalletProvider).withdrawableInr, 10.0);
+    expect(container.read(predictionWalletProvider).withdrawableInr, 100.0);
   });
 
-  test('topUpWithUpi validates UPI ID and credits points transaction', () async {
+  test('topUpWithUpi validates UPI ID and credits points at 1 pt = ₹1', () async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -60,7 +60,14 @@ void main() {
     expect(ok, isNull);
 
     final updated = container.read(predictionWalletProvider);
-    expect(updated.pointsBalance, startPts + 1000);
+    expect(updated.pointsBalance, startPts + 100);
     expect(updated.transactions.first.type, 'upi_topup');
+
+    final spendErr = await notifier.spendPoints(
+      points: 50,
+      description: 'Booking payment',
+    );
+    expect(spendErr, isNull);
+    expect(container.read(predictionWalletProvider).pointsBalance, startPts + 50);
   });
 }

@@ -4,6 +4,33 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-18] - 1 Point = ₹1 Rule, Wallet Booking Checkout & Smooth Motion Polish
+
+- **Task / Feature**:
+  1. **Supabase Migration (`20261218000008_wallet_1_pt_1_inr.sql`)**:
+     - Updated `credit_wallet_via_upi` to `1 pt = ₹1` (`100 pts = ₹100`) and added `debit_wallet_points(p_points, p_description)` RPC for atomic wallet payments.
+  2. **Wallet & Transaction Persistence (`prediction_wallet_controller.dart`, `wallet_screen.dart`, `booking_checkout_screen.dart`)**:
+     - Set `PredictionWalletController.pointsPerInr = 1`, added `spendPoints(...)`, persisted `conversion` and `withdrawal` transactions to Supabase, and added **Yatra Wallet Points (`1 pt = ₹1`)** as a checkout payment method in `BookingCheckoutScreen`.
+  3. **Flicker-Free Motion Polish (`wallet_screen.dart`, `mini_player_bar.dart`)**:
+     - Added `TweenAnimationBuilder<int>` balance counter animation in `WalletScreen` and `AnimatedSwitcher` (`SizeTransition` + `FadeTransition`) on `MiniPlayerBar`.
+- **Rationale**: Standardizes `1 Point = ₹1` across all wallet, UPI top-up, and booking payment flows while smoothing UI transitions.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261218000008_wallet_1_pt_1_inr.sql`
+  - `trip_planner_app/lib/features/predictions/presentation/controllers/prediction_wallet_controller.dart`
+  - `trip_planner_app/lib/features/predictions/presentation/screens/wallet_screen.dart`
+  - `trip_planner_app/lib/features/booking/presentation/screens/booking_checkout_screen.dart`
+  - `trip_planner_app/lib/features/discovery/presentation/widgets/mini_player_bar.dart`
+  - `trip_planner_app/test/prediction_wallet_controller_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `supabase db push`: Applied `20261218000008_wallet_1_pt_1_inr.sql` cleanly.
+  - `flutter analyze` on `predictions/`, `booking_checkout_screen.dart`, `mini_player_bar.dart`: 0 errors, 0 warnings (2 minor `info` lints).
+  - `flutter test test/prediction_wallet_controller_test.dart test/booking_and_payment_test.dart test/social_features_test.dart`: 14/14 tests passed.
+- **Next Actions / Open Questions**:
+  - Hot-restart on device to verify `1 pt = ₹1` wallet top-ups, booking checkout with points, and smooth animations.
+
+---
+
 ## [2026-12-18] - Blind Poll Options, Confirmation + PIN Popup & Option Locking
 
 - **Task / Feature**:

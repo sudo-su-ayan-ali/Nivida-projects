@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import '../../../predictions/presentation/controllers/prediction_wallet_controller.dart';
 import '../controllers/booking_controller.dart';
 
 class BookingCheckoutScreen extends ConsumerStatefulWidget {
@@ -96,12 +97,36 @@ class _BookingCheckoutScreenState extends ConsumerState<BookingCheckoutScreen> {
       return;
     }
 
-    // 2. Open simulated Razorpay Gateway sheet
+    // 2. Process via Yatra Wallet Points (1 pt = ₹1) or Razorpay UPI/Card sheet
     if (!mounted) return;
-    final paymentSuccess = await _showRazorpaySimulatedSheet(reservation.id, _totalPrice);
+    bool? paymentSuccess;
+    String payIdPrefix = 'pay';
+
+    if (_selectedPaymentMethod == 'yatra_wallet') {
+      final neededPts = _totalPrice.round();
+      final err = await ref.read(predictionWalletProvider.notifier).spendPoints(
+            points: neededPts,
+            description: 'Booking: ${widget.serviceName} (${widget.businessName})',
+          );
+      if (err != null) {
+        if (mounted) {
+          setState(() => _isProcessing = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(err), backgroundColor: Colors.red),
+          );
+        }
+        return;
+      }
+      paymentSuccess = true;
+      payIdPrefix = 'wallet_pay';
+    } else {
+      paymentSuccess =
+          await _showRazorpaySimulatedSheet(reservation.id, _totalPrice);
+    }
 
     if (paymentSuccess == true) {
-      final fakePayId = 'pay_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
+      final fakePayId =
+          '${payIdPrefix}_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
       final fakeOrderId = 'order_${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}';
 
       final confirmed = await controller.confirmBookingWithPayment(
@@ -369,6 +394,17 @@ class _BookingCheckoutScreenState extends ConsumerState<BookingCheckoutScreen> {
             // Payment Options
             Text('Select Payment Method', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
+            Builder(
+              builder: (context) {
+                final walletPts =
+                    ref.watch(predictionWalletProvider).pointsBalance;
+                return _buildPaymentOption(
+                  'yatra_wallet',
+                  'Yatra Wallet Points ($walletPts pts • 1 pt = ₹1)',
+                  Icons.stars_rounded,
+                );
+              },
+            ),
             _buildPaymentOption('upi_gpay', 'Google Pay (UPI)', Icons.account_balance_wallet_outlined),
             _buildPaymentOption('upi_phonepe', 'PhonePe / Paytm (UPI)', Icons.phone_android_outlined),
             _buildPaymentOption('netbanking', 'NetBanking (SBI, HDFC, ICICI, etc.)', Icons.account_balance_outlined),

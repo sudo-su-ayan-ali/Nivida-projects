@@ -46,8 +46,8 @@ final predictionWalletProvider =
 );
 
 class PredictionWalletController extends Notifier<PredictionWalletState> {
-  /// Configurable conversion rate: 10 Points = ₹1
-  static const int pointsPerInr = 10;
+  /// Configurable conversion rate: 1 Point = ₹1 (100 Points = ₹100)
+  static const int pointsPerInr = 1;
   static const double minWithdrawalInr = 100.0;
   static const double minUpiTopUpInr = 10.0;
 
@@ -283,6 +283,22 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
       withdrawableInr: state.withdrawableInr + inr,
       transactions: [tx, ...state.transactions],
     );
+
+    final supabase = _client;
+    final uid = supabase?.auth.currentUser?.id;
+    if (supabase != null && uid != null) {
+      supabase
+          .from('yatra_wallet_transactions')
+          .insert({
+            'user_id': uid,
+            'type': 'conversion',
+            'description': tx.description,
+            'points_delta': -points,
+            'inr_delta': inr,
+          })
+          .then((_) {})
+          .catchError((Object _) {});
+    }
     return null;
   }
 
@@ -312,6 +328,71 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
     state = state.copyWith(
       withdrawableInr: state.withdrawableInr - amountInr,
       withdrawals: [req, ...state.withdrawals],
+      transactions: [tx, ...state.transactions],
+    );
+
+    final supabase = _client;
+    final uid = supabase?.auth.currentUser?.id;
+    if (supabase != null && uid != null) {
+      supabase
+          .from('yatra_withdrawal_requests')
+          .insert({
+            'user_id': uid,
+            'amount_inr': amountInr,
+            'method': method,
+            'status': 'pending',
+          })
+          .then((_) => supabase.from('yatra_wallet_transactions').insert({
+                'user_id': uid,
+                'type': 'withdrawal',
+                'description': tx.description,
+                'points_delta': 0,
+                'inr_delta': -amountInr,
+              }))
+          .catchError((Object _) {});
+    }
+    return null;
+  }
+
+  /// Deducts wallet points for bookings or in-app services (1 pt = ₹1).
+  Future<String?> spendPoints({
+    required int points,
+    required String description,
+  }) async {
+    if (points <= 0) return 'Invalid points amount.';
+    if (points > state.pointsBalance) {
+      return 'Insufficient Yatra Wallet points (need $points pts).';
+    }
+
+    var newBalance = state.pointsBalance - points;
+    final supabase = _client;
+    final uid = supabase?.auth.currentUser?.id;
+    if (supabase != null && uid != null) {
+      try {
+        final res = await supabase.rpc<Map<String, dynamic>>(
+          'debit_wallet_points',
+          params: {
+            'p_points': points,
+            'p_description': description,
+          },
+        );
+        newBalance = (res['points_balance'] as int?) ?? newBalance;
+      } catch (e) {
+        return 'Wallet payment failed: $e';
+      }
+    }
+
+    final tx = WalletTransaction(
+      id: 'tx-pay-${DateTime.now().millisecondsSinceEpoch}',
+      type: 'payment',
+      description: description,
+      pointsDelta: -points,
+      inrDelta: -points.toDouble(),
+      createdAt: DateTime.now(),
+    );
+
+    state = state.copyWith(
+      pointsBalance: newBalance,
       transactions: [tx, ...state.transactions],
     );
     return null;
@@ -366,7 +447,7 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
     }
   }
 
-  /// Creates a UPI top-up transaction and credits points (10 pts = ₹1).
+  /// Creates a UPI top-up transaction and credits points (1 pt = ₹1).
   /// Returns `null` on success or an error message string.
   Future<String?> topUpWithUpi({
     required double amountInr,

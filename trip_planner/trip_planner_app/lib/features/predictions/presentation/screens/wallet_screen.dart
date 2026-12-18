@@ -117,12 +117,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   style: TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  '${state.pointsBalance} pts',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.bold,
+                TweenAnimationBuilder<int>(
+                  tween: IntTween(begin: 0, end: state.pointsBalance),
+                  duration: const Duration(milliseconds: 450),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, value, _) => Text(
+                    '$value pts (₹$value)',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -175,8 +180,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   Wrap(
                     spacing: 8,
                     children: [50, 100, 500].map((amt) {
+                      final pts = amt * PredictionWalletController.pointsPerInr;
                       return ActionChip(
-                        label: Text('₹$amt (${amt * 10} pts)'),
+                        label: Text('₹$amt ($pts pts)'),
                         onPressed: () {
                           setState(() => _upiAmountCtrl.text = '$amt');
                         },
