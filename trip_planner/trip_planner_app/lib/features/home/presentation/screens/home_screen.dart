@@ -249,7 +249,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final tabs = [
       _buildHomeDashboard(displayName, user, l10n),
       const DiscoveryScreen(showAppBar: false),
-      const ReelsFeedScreen(),
+      ReelsFeedScreen(isTabActive: _selectedTabIndex == 2),
       const MessagesInboxScreen(),
       _buildProfileTab(user, l10n),
     ];

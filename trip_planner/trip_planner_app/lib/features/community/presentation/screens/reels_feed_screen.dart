@@ -15,7 +15,9 @@ import '../widgets/in_app_reel_player.dart';
 /// Scrollable social feed of Yatra Moments (reels, snaps, and posts)
 /// where each card automatically resizes to its media aspect ratio.
 class ReelsFeedScreen extends ConsumerStatefulWidget {
-  const ReelsFeedScreen({super.key});
+  final bool isTabActive;
+
+  const ReelsFeedScreen({super.key, this.isTabActive = true});
 
   @override
   ConsumerState<ReelsFeedScreen> createState() => _ReelsFeedScreenState();
@@ -188,7 +190,7 @@ class _ReelsFeedScreenState extends ConsumerState<ReelsFeedScreen> {
                 return _ReelPageItem(
                   story: story,
                   isLiked: isLiked,
-                  isActive: story.id == effectiveActiveId,
+                  isActive: widget.isTabActive && story.id == effectiveActiveId,
                   onActivate: () {
                     if (_activeStoryId != story.id) {
                       setState(() => _activeStoryId = story.id);
