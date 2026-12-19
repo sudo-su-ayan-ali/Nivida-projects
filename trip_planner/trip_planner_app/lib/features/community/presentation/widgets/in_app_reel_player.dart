@@ -22,6 +22,7 @@ class InAppReelPlayer extends StatefulWidget {
   final String? photoUrl;
   final bool isActive;
   final VoidCallback? onDoubleTap;
+  final bool isFullScreenOverlay;
 
   const InAppReelPlayer({
     super.key,
@@ -29,6 +30,7 @@ class InAppReelPlayer extends StatefulWidget {
     this.photoUrl,
     this.isActive = true,
     this.onDoubleTap,
+    this.isFullScreenOverlay = false,
   });
 
   @override
@@ -617,23 +619,27 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
             ),
           if (!_isInitializing && _webController != null)
             Positioned(
-              top: 12,
+              top: widget.isFullScreenOverlay ? 56 : 12,
               right: 12,
-              child: GestureDetector(
-                onTap: _toggleMute,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.black54,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white30),
-                  ),
-                  child: Icon(
-                    _isMuted
-                        ? Icons.volume_off_rounded
-                        : Icons.volume_up_rounded,
-                    color: Colors.white,
-                    size: 18,
+              child: SafeArea(
+                bottom: false,
+                top: widget.isFullScreenOverlay,
+                child: GestureDetector(
+                  onTap: _toggleMute,
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: Colors.black54,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white30),
+                    ),
+                    child: Icon(
+                      _isMuted
+                          ? Icons.volume_off_rounded
+                          : Icons.volume_up_rounded,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                   ),
                 ),
               ),
@@ -642,65 +648,69 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
             Positioned(
               left: 10,
               right: 10,
-              bottom: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  children: [
-                    GestureDetector(
-                      onTap: _toggleYtPlayPause,
-                      child: Icon(
-                        _isYtPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
-                        color: Colors.white,
-                        size: 22,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      _formatDuration(_ytPositionSec),
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                    ),
-                    Expanded(
-                      child: SliderTheme(
-                        data: SliderTheme.of(context).copyWith(
-                          trackHeight: 2.5,
-                          thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 5,
-                          ),
-                          overlayShape: const RoundSliderOverlayShape(
-                            overlayRadius: 10,
-                          ),
-                          activeTrackColor: AppColors.saffronPrimary,
-                          inactiveTrackColor: Colors.white30,
-                          thumbColor: AppColors.saffronPrimary,
-                        ),
-                        child: Slider(
-                          value: _ytDurationSec > 0
-                              ? _ytPositionSec.clamp(0, _ytDurationSec)
-                              : 0,
-                          max: _ytDurationSec > 0 ? _ytDurationSec : 1,
-                          onChangeStart: (_) =>
-                              setState(() => _isSeeking = true),
-                          onChanged: (v) =>
-                              setState(() => _ytPositionSec = v),
-                          onChangeEnd: (v) {
-                            setState(() => _isSeeking = false);
-                            _seekYt(v);
-                          },
+              bottom: widget.isFullScreenOverlay ? 4 : 10,
+              child: SafeArea(
+                top: false,
+                bottom: widget.isFullScreenOverlay,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        onTap: _toggleYtPlayPause,
+                        child: Icon(
+                          _isYtPlaying
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 22,
                         ),
                       ),
-                    ),
-                    Text(
-                      _formatDuration(_ytDurationSec),
-                      style: const TextStyle(color: Colors.white70, fontSize: 11),
-                    ),
-                  ],
+                      const SizedBox(width: 6),
+                      Text(
+                        _formatDuration(_ytPositionSec),
+                        style: const TextStyle(color: Colors.white, fontSize: 11),
+                      ),
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 2.5,
+                            thumbShape: const RoundSliderThumbShape(
+                              enabledThumbRadius: 5,
+                            ),
+                            overlayShape: const RoundSliderOverlayShape(
+                              overlayRadius: 10,
+                            ),
+                            activeTrackColor: AppColors.saffronPrimary,
+                            inactiveTrackColor: Colors.white30,
+                            thumbColor: AppColors.saffronPrimary,
+                          ),
+                          child: Slider(
+                            value: _ytDurationSec > 0
+                                ? _ytPositionSec.clamp(0, _ytDurationSec)
+                                : 0,
+                            max: _ytDurationSec > 0 ? _ytDurationSec : 1,
+                            onChangeStart: (_) =>
+                                setState(() => _isSeeking = true),
+                            onChanged: (v) =>
+                                setState(() => _ytPositionSec = v),
+                            onChangeEnd: (v) {
+                              setState(() => _isSeeking = false);
+                              _seekYt(v);
+                            },
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _formatDuration(_ytDurationSec),
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

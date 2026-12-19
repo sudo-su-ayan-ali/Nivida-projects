@@ -314,6 +314,7 @@ class _VerticalReelsViewerScreenState
                     videoUrl: resolved.videoUrl,
                     photoUrl: resolved.photoUrl,
                     isActive: index == _currentIndex,
+                    isFullScreenOverlay: true,
                     onDoubleTap: () => _onDoubleTap(liveStory.id, isLiked),
                   ),
 
@@ -349,7 +350,7 @@ class _VerticalReelsViewerScreenState
                   // Right-side Instagram Reels vertical actions
                   Positioned(
                     right: 12,
-                    bottom: 28,
+                    bottom: 60,
                     child: SafeArea(
                       top: false,
                       child: Column(
@@ -404,7 +405,7 @@ class _VerticalReelsViewerScreenState
                   Positioned(
                     left: 14,
                     right: 76,
-                    bottom: 28,
+                    bottom: 60,
                     child: SafeArea(
                       top: false,
                       child: Column(
