@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -44,6 +46,11 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
   String? _errorMessage;
   bool _isMuted = _preferredMuted;
   bool _isPausedByUser = false;
+  bool _isYouTubeEmbed = false;
+  bool _isYtPlaying = true;
+  double _ytPositionSec = 0;
+  double _ytDurationSec = 0;
+  bool _isSeeking = false;
 
   MediaUrlKind get _videoKind =>
       MediaUrlHelper.classify(widget.videoUrl, preferVideo: true);
@@ -183,23 +190,45 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
         ),
       );
 
+    _isYouTubeEmbed = ytId != null && ytId.isNotEmpty;
+    _ytPositionSec = 0;
+    _ytDurationSec = 0;
+    _isYtPlaying = true;
+
     if (ytId != null && ytId.isNotEmpty) {
-      final parsedYt = Uri.tryParse(embedUrl);
-      final cleanYtUrl = parsedYt != null
-          ? parsedYt.replace(
-              queryParameters: {
-                ...parsedYt.queryParameters,
-                'controls': '0',
-                'modestbranding': '1',
-                'rel': '0',
-                'showinfo': '0',
-                'iv_load_policy': '3',
-                'playsinline': '1',
-                'enablejsapi': '1',
-                'mute': _isMuted ? '1' : '0',
-              },
-            ).toString()
-          : embedUrl;
+      controller.addJavaScriptChannel(
+        'YTBridge',
+        onMessageReceived: (JavaScriptMessage msg) {
+          if (!mounted) return;
+          try {
+            final data = jsonDecode(msg.message) as Map<String, dynamic>;
+            final type = data['type'] as String?;
+            if (type == 'state') {
+              final code = (data['value'] as num?)?.toInt();
+              setState(() {
+                _isYtPlaying = code == 1 || code == 3;
+                if (code == 0) {
+                  // Loop playback via official API.
+                  controller.runJavaScript(
+                    'window.__byYtPlayer && window.__byYtPlayer.seekTo(0, true); window.__byYtPlayer && window.__byYtPlayer.playVideo();',
+                  ).catchError((_) {});
+                }
+              });
+            } else if (type == 'progress' && !_isSeeking) {
+              final pos = (data['pos'] as num?)?.toDouble() ?? 0;
+              final dur = (data['dur'] as num?)?.toDouble() ?? 0;
+              setState(() {
+                _ytPositionSec = pos.clamp(0, dur > 0 ? dur : 0);
+                _ytDurationSec = dur > 0 ? dur : 0;
+              });
+            } else if (type == 'ready') {
+              setState(() => _isInitializing = false);
+            }
+          } catch (_) {}
+        },
+      );
+
+      final initMute = _isMuted ? 1 : 0;
       final html = '''
 <!DOCTYPE html>
 <html>
@@ -207,16 +236,53 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <style>
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-    iframe { position: fixed; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
+    #player { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
   </style>
 </head>
 <body>
-  <iframe
-    src="$cleanYtUrl"
-    allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-    referrerpolicy="strict-origin-when-cross-origin"
-    allowfullscreen>
-  </iframe>
+  <div id="player"></div>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    var player;
+    function post(obj) {
+      if (window.YTBridge && window.YTBridge.postMessage) {
+        window.YTBridge.postMessage(JSON.stringify(obj));
+      }
+    }
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        videoId: '$ytId',
+        host: 'https://www.youtube-nocookie.com',
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          rel: 0,
+          iv_load_policy: 3,
+          playsinline: 1,
+          disablekb: 1,
+          fs: 0,
+          mute: $initMute
+        },
+        events: {
+          onReady: function() {
+            window.__byYtPlayer = player;
+            post({ type: 'ready' });
+            setInterval(function() {
+              if (!player || typeof player.getCurrentTime !== 'function') return;
+              post({
+                type: 'progress',
+                pos: player.getCurrentTime() || 0,
+                dur: player.getDuration() || 0
+              });
+            }, 350);
+          },
+          onStateChange: function(e) {
+            post({ type: 'state', value: e.data });
+          }
+        }
+      });
+    }
+  </script>
 </body>
 </html>
 ''';
@@ -247,22 +313,6 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
               height: 100% !important;
               overflow: hidden !important;
               background: #000 !important;
-            }
-            .ytp-chrome-top, .ytp-chrome-bottom, .ytp-title,
-            .ytp-title-channel, .ytp-watermark, .ytp-pause-overlay,
-            .ytp-share-button, .ytp-watch-later-button,
-            .ytp-show-cards-title, .ytp-ce-element,
-            .ytp-endscreen-content, .ytp-gradient-top,
-            .ytp-gradient-bottom, .ytp-cards-teaser,
-            .ytp-suggestion-set, .ytp-scroll-min,
-            .ytp-ce-video, .ytp-ce-playlist, .ytp-ce-channel,
-            .ytp-related-videos, .ytp-videowall-still,
-            ytm-related-videos, .reel-player-overlay-actions,
-            [aria-label*="Like"], [aria-label*="Comment"],
-            [aria-label*="Share"], [aria-label*="Watch later"] {
-              display: none !important;
-              opacity: 0 !important;
-              pointer-events: none !important;
             }
           ` : `
             html, body {
@@ -386,24 +436,45 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
     vc?.setVolume(_isMuted ? 0.0 : 1.0);
     final web = _webController;
     if (web != null) {
-      final cmd = _isMuted ? 'mute' : 'unMute';
+      final apiCall = _isMuted ? 'mute()' : 'unMute()';
       final jsMuted = _isMuted ? 'true' : 'false';
       web.runJavaScript('''
         (function() {
+          if (window.__byYtPlayer && typeof window.__byYtPlayer.mute === 'function') {
+            window.__byYtPlayer.$apiCall;
+          }
           document.querySelectorAll('video').forEach(function(v) {
             v.muted = $jsMuted;
-          });
-          document.querySelectorAll('iframe').forEach(function(f) {
-            try {
-              f.contentWindow.postMessage(
-                JSON.stringify({ event: 'command', func: '$cmd', args: '' }),
-                '*'
-              );
-            } catch (_) {}
           });
         })();
       ''').catchError((_) {});
     }
+  }
+
+  void _toggleYtPlayPause() {
+    final web = _webController;
+    if (web == null || !_isYouTubeEmbed) return;
+    final nextPlaying = !_isYtPlaying;
+    setState(() => _isYtPlaying = nextPlaying);
+    final apiCall = nextPlaying ? 'playVideo()' : 'pauseVideo()';
+    web.runJavaScript(
+      'window.__byYtPlayer && window.__byYtPlayer.$apiCall;',
+    ).catchError((_) {});
+  }
+
+  void _seekYt(double seconds) {
+    final web = _webController;
+    if (web == null || !_isYouTubeEmbed) return;
+    web.runJavaScript(
+      'window.__byYtPlayer && window.__byYtPlayer.seekTo($seconds, true);',
+    ).catchError((_) {});
+  }
+
+  String _formatDuration(double seconds) {
+    final total = seconds.isFinite && seconds > 0 ? seconds.floor() : 0;
+    final mins = total ~/ 60;
+    final secs = total % 60;
+    return '$mins:${secs.toString().padLeft(2, '0')}';
   }
 
   Future<void> _openExternalFallback() async {
@@ -564,6 +635,72 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
                     color: Colors.white,
                     size: 18,
                   ),
+                ),
+              ),
+            ),
+          if (!_isInitializing && _webController != null && _isYouTubeEmbed)
+            Positioned(
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _toggleYtPlayPause,
+                      child: Icon(
+                        _isYtPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      _formatDuration(_ytPositionSec),
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                    ),
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 2.5,
+                          thumbShape: const RoundSliderThumbShape(
+                            enabledThumbRadius: 5,
+                          ),
+                          overlayShape: const RoundSliderOverlayShape(
+                            overlayRadius: 10,
+                          ),
+                          activeTrackColor: AppColors.saffronPrimary,
+                          inactiveTrackColor: Colors.white30,
+                          thumbColor: AppColors.saffronPrimary,
+                        ),
+                        child: Slider(
+                          value: _ytDurationSec > 0
+                              ? _ytPositionSec.clamp(0, _ytDurationSec)
+                              : 0,
+                          max: _ytDurationSec > 0 ? _ytDurationSec : 1,
+                          onChangeStart: (_) =>
+                              setState(() => _isSeeking = true),
+                          onChanged: (v) =>
+                              setState(() => _ytPositionSec = v),
+                          onChangeEnd: (v) {
+                            setState(() => _isSeeking = false);
+                            _seekYt(v);
+                          },
+                        ),
+                      ),
+                    ),
+                    Text(
+                      _formatDuration(_ytDurationSec),
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
                 ),
               ),
             ),
