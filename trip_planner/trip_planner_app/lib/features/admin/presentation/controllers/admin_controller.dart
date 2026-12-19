@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../../core/networking/supabase_client.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -98,17 +101,71 @@ final adminControllerProvider =
 
 class AdminController extends Notifier<AdminState> {
   AdminRepository get _repo => ref.read(adminRepositoryProvider);
+  RealtimeChannel? _liveChannel;
+  Timer? _debounce;
 
   @override
   AdminState build() {
+    ref.onDispose(() {
+      _debounce?.cancel();
+      final channel = _liveChannel;
+      if (channel != null) {
+        ref.read(supabaseClientProvider)?.removeChannel(channel);
+        _liveChannel = null;
+      }
+    });
+
     final user = ref.watch(currentUserProvider);
     final isOperator = user != null &&
         (user.role == 'platform_admin' || user.role == 'content_moderator');
     if (user != null && !isOperator) {
       return const AdminState();
     }
-    Future.microtask(loadAll);
+    Future.microtask(() {
+      _subscribeRealtime();
+      loadAll();
+    });
     return const AdminState(isLoading: true);
+  }
+
+  void _subscribeRealtime() {
+    final client = ref.read(supabaseClientProvider);
+    if (client == null || client.auth.currentSession == null || _liveChannel != null) {
+      return;
+    }
+    try {
+      final channel = client.channel('admin-live-sync');
+      for (final table in const [
+        'profiles',
+        'businesses',
+        'destinations',
+        'attractions',
+        'yatra_stories',
+        'bookings',
+        'disputes',
+        'yatra_upi_topups',
+        'yatra_withdrawal_requests',
+        'official_notices',
+        'sponsored_ads',
+        'support_reports',
+      ]) {
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          callback: (_) {
+            _debounce?.cancel();
+            _debounce = Timer(const Duration(milliseconds: 800), () {
+              loadAll();
+            });
+          },
+        );
+      }
+      channel.subscribe();
+      _liveChannel = channel;
+    } catch (_) {
+      // Realtime is best-effort; manual refresh remains available.
+    }
   }
 
   Future<void> loadAll() async {

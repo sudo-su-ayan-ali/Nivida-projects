@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/localization/language_selector.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/services/platform_sync_service.dart';
 import '../../../../core/utils/media_url_helper.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../../community/domain/models/yatra_story_model.dart';
@@ -182,6 +183,9 @@ class _DiscoveryScreenState extends ConsumerState<DiscoveryScreen> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          const SliverToBoxAdapter(
+            child: SponsoredAdBannerCard(placement: 'explore'),
+          ),
           SliverAppBar(
             floating: true,
             snap: true,

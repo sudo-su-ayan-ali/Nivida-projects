@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/localization/generated/app_localizations.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/services/platform_sync_service.dart';
 import '../../../../core/widgets/app_scaffold.dart';
 import '../../../../core/widgets/offline_banner.dart';
 import '../../../auth/domain/models/user_profile.dart';
@@ -63,6 +64,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const TextStyle(fontWeight: FontWeight.bold, fontSize: 20),
               ),
               actions: [
+                IconButton(
+                  tooltip: 'Report / Support',
+                  icon: const Icon(Icons.support_agent_outlined,
+                      color: AppColors.saffronPrimary),
+                  onPressed: () => showSupportReportDialog(context, ref),
+                ),
                 IconButton(
                   tooltip: 'Pilgrim Emergency SOS',
                   icon: const Icon(Icons.emergency_outlined,
@@ -171,6 +178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           children: [
             const OfflineBanner(),
+            if (_selectedTabIndex == 0) const OfficialNoticesBanner(),
             Expanded(
               child: _buildCurrentTab(displayName, user, l10n),
             ),

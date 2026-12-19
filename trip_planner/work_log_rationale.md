@@ -2474,3 +2474,15 @@ This document serves as the chronological audit trail and engineering decision r
   - Live PostgREST test as `admin@bharatyatra.app`: `admin_dashboard_summary` returned HTTP 200; all admin RPCs & SELECT queries passed inside rolled-back transaction.
   - `flutter analyze`: 0 errors, 0 warnings (1 pre-existing info hint for `anonKey` deprecation).
   - `flutter test test/admin_controller_test.dart`: `00:00 +1: All tests passed!`
+
+---
+
+## 2026-12-19 — End-to-End App <-> Admin Live Synchronization
+- **What Changed**:
+  - `trip_planner_app/lib/core/services/platform_sync_service.dart`: Added `officialNoticesProvider`, `activeSponsoredAdsProvider(placement)`, `PlatformSyncService.submitSupportReport(...)`, `OfficialNoticesBanner`, `SponsoredAdBannerCard`, and `showSupportReportDialog(...)`.
+  - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`: Rendered `OfficialNoticesBanner` at top of Home feed and added **Report / Support** AppBar action writing directly to `public.support_reports`.
+  - `trip_planner_app/lib/features/discovery/presentation/screens/discovery_screen.dart`: Rendered `SponsoredAdBannerCard(placement: 'explore')` synced live from `public.sponsored_ads`.
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`: Added Supabase Realtime subscription (`admin-live-sync`) across 12 operational tables (`profiles`, `businesses`, `destinations`, `attractions`, `yatra_stories`, `bookings`, `disputes`, `yatra_upi_topups`, `yatra_withdrawal_requests`, `official_notices`, `sponsored_ads`, `support_reports`) with 800ms debounced auto-refresh and clean `onDispose` teardown.
+- **Verification**:
+  - `flutter analyze`: 0 errors, 0 warnings (2 pre-existing `prefer_const_declarations` info hints in `home_screen.dart`).
+  - `flutter test test/admin_controller_test.dart test/prediction_wallet_controller_test.dart`: `00:00 +3: All tests passed!`
