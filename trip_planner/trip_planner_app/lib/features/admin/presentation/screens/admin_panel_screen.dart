@@ -78,7 +78,8 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         OutlinedButton(
-                          onPressed: () => context.go('/home'),
+                          onPressed: () =>
+                              GoRouter.maybeOf(context)?.go('/home'),
                           child: const Text('Back to App'),
                         ),
                         const SizedBox(width: 12),
@@ -87,7 +88,9 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                             await ref
                                 .read(authControllerProvider.notifier)
                                 .signOut();
-                            if (context.mounted) context.go('/auth/login');
+                            if (context.mounted) {
+                              GoRouter.maybeOf(context)?.go('/auth/login');
+                            }
                           },
                           child: const Text('Switch Account'),
                         ),
@@ -157,7 +160,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
   }
 
   Widget _buildSidebar(String role) {
-    return Container(
+    return Material(
       color: const Color(0xFF1E293B),
       child: SafeArea(
         child: Column(
@@ -238,7 +241,7 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                   color: Colors.white70, size: 20),
               title: const Text('Back to App',
                   style: TextStyle(color: Colors.white70, fontSize: 13)),
-              onTap: () => context.go('/home'),
+              onTap: () => GoRouter.maybeOf(context)?.go('/home'),
             ),
           ],
         ),
