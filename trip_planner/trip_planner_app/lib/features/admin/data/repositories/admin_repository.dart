@@ -84,7 +84,7 @@ class AdminRepository {
     if (supabase == null) return [];
     final rows = await supabase!
         .from('destinations')
-        .select('id, name_en, state, circuit, is_active')
+        .select('id, name_en, state, is_active')
         .order('name_en', ascending: true)
         .limit(100);
     return (rows as List)
@@ -103,7 +103,6 @@ class AdminRepository {
     await supabase!.from('destinations').insert({
       'name_en': nameEn.trim(),
       'state': state.trim(),
-      'circuit': circuit.trim(),
       'description_en': descriptionEn.trim(),
       'is_active': true,
     });
