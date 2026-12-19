@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/errors/failures.dart';
 import '../../../../core/networking/supabase_client.dart';
 import '../../../../core/storage/secure_storage_service.dart';
+import '../../../community/data/services/youtube_channel_sync_service.dart';
 import '../../domain/models/user_profile.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -418,12 +419,14 @@ class AuthRepositoryImpl implements IAuthRepository {
 
   @override
   Future<void> signOut() async {
+    final currentUserId = supabase?.auth.currentUser?.id;
     if (supabase != null) {
       await supabase!.auth.signOut();
     }
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
+    await YoutubeChannelSyncService.clearLocalCache(userId: currentUserId);
     await secureStorage.clearAll();
     _authStateController.add(null);
   }

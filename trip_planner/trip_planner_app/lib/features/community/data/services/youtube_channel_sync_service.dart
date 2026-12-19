@@ -87,7 +87,17 @@ class YoutubeSyncResult {
 /// Service for connecting a creator's YouTube channel and syncing Shorts &
 /// long-form videos via the `sync-youtube-channel` Supabase Edge Function.
 class YoutubeChannelSyncService {
-  static const _prefsKey = 'youtube_connected_channel_v1';
+  static const _legacyPrefsKey = 'youtube_connected_channel_v1';
+  static String _prefsKeyFor(String userId) =>
+      'youtube_connected_channel_v2_$userId';
+
+  static Future<void> clearLocalCache({String? userId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_legacyPrefsKey);
+    if (userId != null && userId.isNotEmpty) {
+      await prefs.remove(_prefsKeyFor(userId));
+    }
+  }
 
   /// Parses an ISO 8601 YouTube duration (e.g. `PT1M45S`, `PT1H2M10S`) into
   /// total seconds.
@@ -124,9 +134,39 @@ class YoutubeChannelSyncService {
     return '@${trimmed.replaceFirst('@', '')}';
   }
 
-  Future<YoutubeChannelConnection?> loadSavedConnection() async {
+  Future<YoutubeChannelConnection?> loadSavedConnection({
+    String? userId,
+    SupabaseClient? supabaseClient,
+  }) async {
+    if (userId == null || userId.isEmpty) return null;
+
+    if (supabaseClient != null) {
+      try {
+        final row = await supabaseClient
+            .from('creator_social_connections')
+            .select('channel_handle, channel_title, default_destination, last_synced_at')
+            .eq('user_id', userId)
+            .eq('platform', 'youtube')
+            .maybeSingle();
+        if (row != null) {
+          final conn = YoutubeChannelConnection(
+            channelInput: row['channel_handle'] as String? ?? '',
+            channelTitle: row['channel_title'] as String?,
+            defaultDestination: row['default_destination'] as String? ?? 'India',
+            lastSyncedAt: row['last_synced_at'] != null
+                ? DateTime.tryParse(row['last_synced_at'] as String)
+                : null,
+          );
+          await _writeLocalCache(userId, conn);
+          return conn;
+        }
+      } catch (_) {
+        // Fall through to user-scoped local cache when offline.
+      }
+    }
+
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_prefsKey);
+    final raw = prefs.getString(_prefsKeyFor(userId));
     if (raw == null || raw.isEmpty) return null;
     try {
       return YoutubeChannelConnection.fromJson(
@@ -137,20 +177,62 @@ class YoutubeChannelSyncService {
     }
   }
 
-  Future<void> saveConnection(YoutubeChannelConnection connection) async {
+  Future<void> _writeLocalCache(
+    String userId,
+    YoutubeChannelConnection connection,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_prefsKey, jsonEncode(connection.toJson()));
+    await prefs.setString(_prefsKeyFor(userId), jsonEncode(connection.toJson()));
   }
 
-  Future<void> disconnect() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_prefsKey);
+  Future<void> saveConnection(
+    YoutubeChannelConnection connection, {
+    String? userId,
+    SupabaseClient? supabaseClient,
+  }) async {
+    if (userId == null || userId.isEmpty) return;
+    await _writeLocalCache(userId, connection);
+
+    if (supabaseClient != null) {
+      try {
+        await supabaseClient.from('creator_social_connections').upsert(
+          {
+            'user_id': userId,
+            'platform': 'youtube',
+            'channel_handle': connection.channelInput,
+            'channel_title': connection.channelTitle,
+            'default_destination': connection.defaultDestination,
+            'last_synced_at': connection.lastSyncedAt?.toIso8601String(),
+          },
+          onConflict: 'user_id,platform',
+        );
+      } catch (_) {
+        // Best-effort remote sync; RLS enforces auth.uid() = user_id.
+      }
+    }
+  }
+
+  Future<void> disconnect({
+    String? userId,
+    SupabaseClient? supabaseClient,
+  }) async {
+    await clearLocalCache(userId: userId);
+    if (supabaseClient != null && userId != null && userId.isNotEmpty) {
+      try {
+        await supabaseClient
+            .from('creator_social_connections')
+            .delete()
+            .eq('user_id', userId)
+            .eq('platform', 'youtube');
+      } catch (_) {}
+    }
   }
 
   Future<YoutubeSyncResult> syncChannel({
     required SupabaseClient? supabaseClient,
     required String channelInput,
     required String defaultDestination,
+    String? userId,
   }) async {
     final normalized = extractChannelIdentifier(channelInput);
     if (normalized.isEmpty) {
@@ -185,7 +267,11 @@ class YoutubeChannelSyncService {
             defaultDestination: dest,
             lastSyncedAt: DateTime.now(),
           );
-          await saveConnection(connection);
+          await saveConnection(
+            connection,
+            userId: userId ?? supabaseClient.auth.currentUser?.id,
+            supabaseClient: supabaseClient,
+          );
           return YoutubeSyncResult(connection: connection, items: items);
         }
       } catch (_) {

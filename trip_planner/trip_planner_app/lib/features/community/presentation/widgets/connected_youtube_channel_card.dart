@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/networking/supabase_client.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/services/youtube_channel_sync_service.dart';
 import '../controllers/community_controller.dart';
 
@@ -24,6 +25,7 @@ class _ConnectedYoutubeChannelCardState
   final _destinationCtrl = TextEditingController(text: 'India');
 
   YoutubeChannelConnection? _connection;
+  String? _loadedUserId;
   bool _isLoading = true;
   bool _isSyncing = false;
   String? _statusMessage;
@@ -32,7 +34,8 @@ class _ConnectedYoutubeChannelCardState
   @override
   void initState() {
     super.initState();
-    _loadSaved();
+    _loadedUserId = ref.read(currentUserProvider)?.id;
+    _loadSaved(_loadedUserId);
   }
 
   @override
@@ -42,14 +45,31 @@ class _ConnectedYoutubeChannelCardState
     super.dispose();
   }
 
-  Future<void> _loadSaved() async {
-    final saved = await _service.loadSavedConnection();
-    if (!mounted) return;
+  Future<void> _loadSaved(String? userId) async {
+    if (userId == null || userId.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _connection = null;
+        _channelCtrl.clear();
+        _statusMessage = null;
+        _isLoading = false;
+      });
+      return;
+    }
+    final supabase = ref.read(supabaseClientProvider);
+    final saved = await _service.loadSavedConnection(
+      userId: userId,
+      supabaseClient: supabase,
+    );
+    if (!mounted || _loadedUserId != userId) return;
     setState(() {
       _connection = saved;
       if (saved != null) {
         _channelCtrl.text = saved.channelInput;
         _destinationCtrl.text = saved.defaultDestination;
+      } else {
+        _channelCtrl.clear();
+        _destinationCtrl.text = 'India';
       }
       _isLoading = false;
     });
@@ -73,8 +93,11 @@ class _ConnectedYoutubeChannelCardState
 
     try {
       final supabase = ref.read(supabaseClientProvider);
+      final userId = ref.read(currentUserProvider)?.id ??
+          supabase?.auth.currentUser?.id;
       final result = await _service.syncChannel(
         supabaseClient: supabase,
+        userId: userId,
         channelInput: input,
         defaultDestination: _destinationCtrl.text.trim(),
       );
@@ -105,7 +128,10 @@ class _ConnectedYoutubeChannelCardState
   }
 
   Future<void> _disconnect() async {
-    await _service.disconnect();
+    final supabase = ref.read(supabaseClientProvider);
+    final userId =
+        ref.read(currentUserProvider)?.id ?? supabase?.auth.currentUser?.id;
+    await _service.disconnect(userId: userId, supabaseClient: supabase);
     if (!mounted) return;
     setState(() {
       _connection = null;
@@ -117,6 +143,11 @@ class _ConnectedYoutubeChannelCardState
 
   @override
   Widget build(BuildContext context) {
+    final currentUserId = ref.watch(currentUserProvider.select((u) => u?.id));
+    if (currentUserId != _loadedUserId) {
+      _loadedUserId = currentUserId;
+      Future.microtask(() => _loadSaved(currentUserId));
+    }
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18.0),
