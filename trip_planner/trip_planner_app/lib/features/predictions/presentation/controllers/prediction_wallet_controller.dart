@@ -291,7 +291,7 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
           .from('yatra_wallet_transactions')
           .insert({
             'user_id': uid,
-            'type': 'conversion',
+            'tx_type': 'conversion',
             'description': tx.description,
             'points_delta': -points,
             'inr_delta': inr,
@@ -339,12 +339,12 @@ class PredictionWalletController extends Notifier<PredictionWalletState> {
           .insert({
             'user_id': uid,
             'amount_inr': amountInr,
-            'method': method,
+            'payout_method': method,
             'status': 'pending',
           })
           .then((_) => supabase.from('yatra_wallet_transactions').insert({
                 'user_id': uid,
-                'type': 'withdrawal',
+                'tx_type': 'withdrawal',
                 'description': tx.description,
                 'points_delta': 0,
                 'inr_delta': -amountInr,

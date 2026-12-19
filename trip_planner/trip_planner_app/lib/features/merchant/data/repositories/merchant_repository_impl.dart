@@ -233,7 +233,6 @@ class MerchantRepositoryImpl implements MerchantRepository {
           'business_id': businessId,
           'trip_date': tripDate.toIso8601String().split('T').first,
           'passenger_count': passengerCount,
-          'notes': notes,
           'status': 'pending',
         });
       } catch (_) {

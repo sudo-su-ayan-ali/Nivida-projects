@@ -165,7 +165,6 @@ class BookingRepositoryImpl implements BookingRepository {
               'status': 'confirmed',
               'razorpay_payment_id': razorpayPaymentId,
               'razorpay_order_id': razorpayOrderId,
-              'razorpay_signature': razorpaySignature,
               'updated_at': DateTime.now().toIso8601String(),
             })
             .eq('id', bookingId)
@@ -281,12 +280,11 @@ class BookingRepositoryImpl implements BookingRepository {
             .from('disputes')
             .insert({
               'booking_id': bookingId,
-              'user_id': currentUserId,
+              'complainant_id': currentUserId,
               'reason': reason,
               'description': description,
               'status': 'open',
               'created_at': DateTime.now().toIso8601String(),
-              'updated_at': DateTime.now().toIso8601String(),
             })
             .select()
             .single();

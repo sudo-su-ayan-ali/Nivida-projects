@@ -198,13 +198,15 @@ class AdminBookingRow {
   });
 
   factory AdminBookingRow.fromJson(Map<String, dynamic> json) {
+    final paymentId = json['razorpay_payment_id'] as String?;
     return AdminBookingRow(
       id: json['id'] as String? ?? '',
-      serviceName: json['service_name'] as String? ?? 'Booking',
-      businessName: json['business_name'] as String? ?? '',
+      serviceName: (json['service_name'] ?? json['service_type']) as String? ?? 'Booking',
+      businessName: (json['business_name'] ?? json['business_id']) as String? ?? '',
       totalAmount: (json['total_amount'] as num?)?.toDouble() ?? 0,
       status: json['status'] as String? ?? 'pending_payment',
-      paymentStatus: json['payment_status'] as String? ?? 'unpaid',
+      paymentStatus: json['payment_status'] as String? ??
+          (paymentId != null && paymentId.isNotEmpty ? 'paid' : 'unpaid'),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.now(),
     );
@@ -446,14 +448,20 @@ class AdminAttractionRow {
   });
 
   factory AdminAttractionRow.fromJson(Map<String, dynamic> json) {
+    final openTime = json['opening_time'] as String?;
+    final closeTime = json['closing_time'] as String?;
+    final hours = json['opening_hours'] as String? ??
+        (openTime != null && closeTime != null ? '$openTime - $closeTime' : openTime);
     return AdminAttractionRow(
       id: json['id'] as String? ?? '',
       nameEn: (json['name_en'] ?? json['name'] ?? '') as String,
       category: json['category'] as String? ?? 'temple',
       destinationId: json['destination_id'] as String?,
-      openingHours: json['opening_hours'] as String?,
+      openingHours: hours,
       wheelchairAccessible: (json['wheelchair_accessible'] as bool?) ?? false,
-      seniorFriendly: (json['senior_friendly'] as bool?) ?? true,
+      seniorFriendly: (json['senior_friendly'] as bool?) ??
+          ((json['ropeway_available'] as bool?) ??
+              ((json['wheelchair_accessible'] as bool?) ?? true)),
     );
   }
 }

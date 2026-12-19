@@ -132,7 +132,7 @@ class AdminRepository {
     if (supabase == null) return [];
     final rows = await supabase!
         .from('bookings')
-        .select('id, service_name, business_name, total_amount, status, payment_status, created_at')
+        .select('id, service_type, business_id, total_amount, status, razorpay_payment_id, created_at')
         .order('created_at', ascending: false)
         .limit(100);
     return (rows as List)
@@ -401,7 +401,7 @@ class AdminRepository {
     try {
       final rows = await supabase!
           .from('attractions')
-          .select('id, name_en, category, destination_id, opening_hours, wheelchair_accessible, senior_friendly')
+          .select('id, name_en, category, destination_id, opening_time, closing_time, wheelchair_accessible, ropeway_available')
           .order('name_en', ascending: true)
           .limit(100);
       return (rows as List)
@@ -423,11 +423,11 @@ class AdminRepository {
     if (supabase == null) return;
     await supabase!.from('attractions').insert({
       'name_en': nameEn.trim(),
+      'name_hi': nameEn.trim(),
+      'name_gu': nameEn.trim(),
       'category': category,
-      if (openingHours != null && openingHours.trim().isNotEmpty)
-        'opening_hours': openingHours.trim(),
       'wheelchair_accessible': wheelchairAccessible,
-      'senior_friendly': seniorFriendly,
+      'ropeway_available': seniorFriendly,
     });
   }
 
