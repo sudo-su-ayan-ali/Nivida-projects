@@ -37,10 +37,12 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
   VideoPlayerController? _videoController;
   WebViewController? _webController;
 
+  static bool _preferredMuted = false;
+
   bool _isInitializing = false;
   bool _hasError = false;
   String? _errorMessage;
-  bool _isMuted = kIsWeb;
+  bool _isMuted = _preferredMuted;
   bool _isPausedByUser = false;
 
   MediaUrlKind get _videoKind =>
@@ -193,6 +195,8 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
                 'showinfo': '0',
                 'iv_load_policy': '3',
                 'playsinline': '1',
+                'enablejsapi': '1',
+                'mute': _isMuted ? '1' : '0',
               },
             ).toString()
           : embedUrl;
@@ -250,6 +254,10 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
             .ytp-show-cards-title, .ytp-ce-element,
             .ytp-endscreen-content, .ytp-gradient-top,
             .ytp-gradient-bottom, .ytp-cards-teaser,
+            .ytp-suggestion-set, .ytp-scroll-min,
+            .ytp-ce-video, .ytp-ce-playlist, .ytp-ce-channel,
+            .ytp-related-videos, .ytp-videowall-still,
+            ytm-related-videos, .reel-player-overlay-actions,
             [aria-label*="Like"], [aria-label*="Comment"],
             [aria-label*="Share"], [aria-label*="Watch later"] {
               display: none !important;
@@ -371,8 +379,31 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
 
   void _toggleMute() {
     final vc = _videoController;
-    setState(() => _isMuted = !_isMuted);
+    setState(() {
+      _isMuted = !_isMuted;
+      _preferredMuted = _isMuted;
+    });
     vc?.setVolume(_isMuted ? 0.0 : 1.0);
+    final web = _webController;
+    if (web != null) {
+      final cmd = _isMuted ? 'mute' : 'unMute';
+      final jsMuted = _isMuted ? 'true' : 'false';
+      web.runJavaScript('''
+        (function() {
+          document.querySelectorAll('video').forEach(function(v) {
+            v.muted = $jsMuted;
+          });
+          document.querySelectorAll('iframe').forEach(function(f) {
+            try {
+              f.contentWindow.postMessage(
+                JSON.stringify({ event: 'command', func: '$cmd', args: '' }),
+                '*'
+              );
+            } catch (_) {}
+          });
+        })();
+      ''').catchError((_) {});
+    }
   }
 
   Future<void> _openExternalFallback() async {
@@ -512,6 +543,29 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
                   ),
                 ),
               ],
+            ),
+          if (!_isInitializing && _webController != null)
+            Positioned(
+              top: 12,
+              right: 12,
+              child: GestureDetector(
+                onTap: _toggleMute,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white30),
+                  ),
+                  child: Icon(
+                    _isMuted
+                        ? Icons.volume_off_rounded
+                        : Icons.volume_up_rounded,
+                    color: Colors.white,
+                    size: 18,
+                  ),
+                ),
+              ),
             ),
         ],
       );
