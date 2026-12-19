@@ -447,11 +447,13 @@ class _ReelPageItemState extends State<_ReelPageItem> {
               title: const Text('Copy Link'),
               onTap: () {
                 Navigator.pop(ctx);
+                final link = story.videoUrl ?? story.photoUrl ?? '';
                 final shareText =
                     '🙏 Watch this sacred ${story.mediaType.toUpperCase()} on Bharat Yatra:\n'
                     '"${story.title}"\n'
                     'Destination: ${story.targetDestination}\n'
-                    'By: ${story.authorName}';
+                    'By: ${story.authorName}'
+                    '${link.isNotEmpty ? "\n$link" : ""}';
                 Clipboard.setData(ClipboardData(text: shareText));
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
