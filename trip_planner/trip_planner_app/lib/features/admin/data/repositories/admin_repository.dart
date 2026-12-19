@@ -102,8 +102,11 @@ class AdminRepository {
     if (supabase == null) return;
     await supabase!.from('destinations').insert({
       'name_en': nameEn.trim(),
+      'name_hi': nameEn.trim(),
+      'name_gu': nameEn.trim(),
       'state': state.trim(),
       'description_en': descriptionEn.trim(),
+      'coordinates': 'SRID=4326;POINT(78.9629 20.5937)',
       'is_active': true,
     });
   }
@@ -416,16 +419,31 @@ class AdminRepository {
   Future<void> createAttraction({
     required String nameEn,
     required String category,
+    String? destinationId,
     String? openingHours,
     bool wheelchairAccessible = false,
     bool seniorFriendly = true,
   }) async {
     if (supabase == null) return;
+    var destId = destinationId;
+    if (destId == null || destId.isEmpty) {
+      final first = await supabase!
+          .from('destinations')
+          .select('id')
+          .limit(1)
+          .maybeSingle();
+      destId = first?['id'] as String?;
+    }
+    if (destId == null || destId.isEmpty) {
+      throw StateError('Create a destination before adding an attraction.');
+    }
     await supabase!.from('attractions').insert({
+      'destination_id': destId,
       'name_en': nameEn.trim(),
       'name_hi': nameEn.trim(),
       'name_gu': nameEn.trim(),
       'category': category,
+      'coordinates': 'SRID=4326;POINT(78.9629 20.5937)',
       'wheelchair_accessible': wheelchairAccessible,
       'ropeway_available': seniorFriendly,
     });

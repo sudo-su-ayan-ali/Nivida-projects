@@ -52,9 +52,25 @@ class BharatYatraAdminWebApp extends ConsumerWidget {
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      home: authState is AuthUnauthenticated
-          ? const GoogleLoginScreen()
-          : const AdminPanelScreen(),
+      home: switch (authState) {
+        AuthLoading(:final message) => Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  if (message.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(message),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        AuthAuthenticated() || AuthNeedsProfileCompletion() =>
+          const AdminPanelScreen(),
+        _ => const GoogleLoginScreen(),
+      },
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/networking/supabase_client.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../../domain/models/admin_models.dart';
 
@@ -100,11 +101,22 @@ class AdminController extends Notifier<AdminState> {
 
   @override
   AdminState build() {
+    final user = ref.watch(currentUserProvider);
+    final isOperator = user != null &&
+        (user.role == 'platform_admin' || user.role == 'content_moderator');
+    if (user != null && !isOperator) {
+      return const AdminState();
+    }
     Future.microtask(loadAll);
     return const AdminState(isLoading: true);
   }
 
   Future<void> loadAll() async {
+    final client = ref.read(supabaseClientProvider);
+    if (client != null && client.auth.currentSession == null) {
+      state = state.copyWith(isLoading: false, errorMessage: null);
+      return;
+    }
     state = state.copyWith(isLoading: true, errorMessage: null);
     try {
       final summary = await _repo.fetchSummary();

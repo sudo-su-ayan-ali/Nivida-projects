@@ -2455,3 +2455,22 @@ This document serves as the chronological audit trail and engineering decision r
   - `supabase db push`: `Finished supabase db push.`
   - `flutter analyze trip_planner_app/lib/features/admin/ trip_planner_app/test/admin_controller_test.dart`: `No issues found! (ran in 3.0s)`
   - `flutter test test/admin_controller_test.dart`: `00:00 +1: All tests passed!`
+
+---
+
+## 2026-12-19 — Fix Admin RBAC Race Condition & Live RPC Schema Mismatches
+- **Root Cause**:
+  - `admin_main.dart` mounted `AdminPanelScreen` during `AuthLoading` / before `authState` settled, and `AdminController` never watched `currentUserProvider` or checked `currentSession != null`, causing stale `Forbidden: Operator role required` (`P0001`) errors to persist after switching accounts.
+  - Live SQL audit also revealed 3 RPC bugs: `admin_verify_business` / `admin_bulk_verify_pending_businesses` referenced `businesses.verification_status` (actual column: `kyc_status`), `admin_resolve_dispute` referenced `disputes.updated_at` (actual column: `resolved_at`), and `admin_process_withdrawal` referenced missing `yatra_withdrawal_requests.processed_at`.
+  - `createDestination` and `createAttraction` omitted `NOT NULL` columns (`name_hi`, `name_gu`, `coordinates`, `destination_id`).
+- **What Changed**:
+  - `supabase/migrations/20261219000003_fix_admin_rpcs_and_columns.sql`: Added `yatra_withdrawal_requests.processed_at` and fixed `admin_verify_business`, `admin_bulk_verify_pending_businesses`, `admin_resolve_dispute`, and `admin_process_withdrawal`. Applied via `supabase db push`.
+  - `trip_planner_app/lib/admin_main.dart`: Only mount `AdminPanelScreen` on `AuthAuthenticated` / `AuthNeedsProfileCompletion`; show loading spinner during `AuthLoading`.
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`: Watch `currentUserProvider` and skip `loadAll()` when non-operator or `currentSession == null`.
+  - `trip_planner_app/lib/features/admin/domain/models/admin_models.dart`: Mapped `kyc_status`, `operating_town`, `phone` in `AdminBusinessRow.fromJson`.
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`: Supplied required `NOT NULL` columns on destination and attraction inserts.
+- **Verification**:
+  - `supabase db push`: `Finished supabase db push.`
+  - Live PostgREST test as `admin@bharatyatra.app`: `admin_dashboard_summary` returned HTTP 200; all admin RPCs & SELECT queries passed inside rolled-back transaction.
+  - `flutter analyze`: 0 errors, 0 warnings (1 pre-existing info hint for `anonKey` deprecation).
+  - `flutter test test/admin_controller_test.dart`: `00:00 +1: All tests passed!`

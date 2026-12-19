@@ -107,11 +107,11 @@ class AdminBusinessRow {
       id: json['id'] as String? ?? '',
       name: (json['business_name'] ?? json['name'] ?? 'Business') as String,
       category: json['category'] as String? ?? 'stay',
-      city: json['city'] as String? ?? '',
+      city: (json['city'] ?? json['operating_town']) as String? ?? '',
       state: json['state'] as String? ?? '',
       isVerified: (json['is_verified'] as bool?) ?? false,
-      verificationStatus: json['verification_status'] as String? ?? 'pending',
-      phone: json['contact_phone'] as String?,
+      verificationStatus: (json['kyc_status'] ?? json['verification_status']) as String? ?? 'pending',
+      phone: (json['contact_phone'] ?? json['phone']) as String?,
     );
   }
 }
