@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../domain/models/chat_models.dart';
 
 class MessagingState {
@@ -58,8 +59,12 @@ class MessagingController extends Notifier<MessagingState> {
 
   @override
   MessagingState build() {
+    // Rebuild & clear cached threads/realtime channel whenever the signed-in user changes.
+    ref.watch(currentUserProvider.select((u) => u?.id));
+
     ref.onDispose(() {
       _dmChannel?.unsubscribe();
+      _dmChannel = null;
     });
 
     final now = DateTime.now();
