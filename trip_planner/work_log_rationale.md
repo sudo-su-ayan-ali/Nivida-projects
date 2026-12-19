@@ -2441,3 +2441,17 @@ This document serves as the chronological audit trail and engineering decision r
 - **Next Actions / Open Questions**:
   - Review PRD and ADR-0001 with stakeholders.
   - Initialize the Flutter app shell and Supabase migration scaffolding.
+
+---
+
+## 2026-12-19 — Admin Web Panel Enhancements (Analytics, Attractions CMS, Sponsored Ads, Support Queue, CSV & Bulk Actions)
+- **What Changed**:
+  - `supabase/migrations/20261219000002_admin_enhancements.sql`: Added `public.sponsored_ads`, `public.support_reports` with operator RLS policies, and audited RPCs `admin_toggle_ad`, `admin_reply_support_report`, and `admin_bulk_verify_pending_businesses`. Applied remotely via `supabase db push`.
+  - `trip_planner_app/lib/features/admin/domain/models/admin_models.dart`: Added `AdminAttractionRow`, `AdminSponsoredAdRow`, and `AdminSupportReportRow`.
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`: Added Attractions & Aarti CRUD (`fetchAttractions`, `createAttraction`, `deleteAttraction`), Sponsored Ads CRUD/toggle (`fetchAds`, `createAd`, `toggleAd`), Support Queue (`fetchSupportReports`, `replySupportReport`), `bulkVerifyPendingBusinesses()`, and live `verify-razorpay-payment` health check.
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`: Wired new data collections and mutation actions into `AdminState` and `AdminController`.
+  - `trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart`: Added 4 new sidebar sections (`Analytics & CSV`, `Attractions & Aarti`, `Sponsored Ads`, `Support Queue`), one-click clipboard CSV export across Users, Businesses, Bookings, UPI Top-Ups, and Audit Logs, plus **Bulk Verify Pending** in Businesses & KYC.
+- **Verification**:
+  - `supabase db push`: `Finished supabase db push.`
+  - `flutter analyze trip_planner_app/lib/features/admin/ trip_planner_app/test/admin_controller_test.dart`: `No issues found! (ran in 3.0s)`
+  - `flutter test test/admin_controller_test.dart`: `00:00 +1: All tests passed!`

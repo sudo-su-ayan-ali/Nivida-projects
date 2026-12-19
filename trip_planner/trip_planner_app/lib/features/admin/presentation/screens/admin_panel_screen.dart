@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -30,6 +31,10 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
     (label: 'Wallet, UPI & Polls', icon: Icons.account_balance_wallet_rounded),
     (label: 'Official Notices', icon: Icons.campaign_rounded),
     (label: 'Audit & Health', icon: Icons.security_rounded),
+    (label: 'Analytics & CSV', icon: Icons.analytics_rounded),
+    (label: 'Attractions & Aarti', icon: Icons.temple_hindu_rounded),
+    (label: 'Sponsored Ads', icon: Icons.ads_click_rounded),
+    (label: 'Support Queue', icon: Icons.support_agent_rounded),
   ];
 
   @override
@@ -297,8 +302,16 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
         return _buildWalletAndPolls(state, currentRole);
       case 8:
         return _buildOfficialNotices(state);
-      default:
+      case 9:
         return _buildAuditAndHealth(state);
+      case 10:
+        return _buildAnalyticsAndCsv(state);
+      case 11:
+        return _buildAttractionsCms(state);
+      case 12:
+        return _buildSponsoredAds(state);
+      default:
+        return _buildSupportQueue(state);
     }
   }
 
@@ -409,12 +422,37 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: TextField(
-            onChanged: (v) => setState(() => _userSearch = v),
-            decoration: const InputDecoration(
-              hintText: 'Search users by email, @username, or name...',
-              prefixIcon: Icon(Icons.search_rounded),
-            ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  onChanged: (v) => setState(() => _userSearch = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Search users by email, @username, or name...',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              OutlinedButton.icon(
+                onPressed: () => _exportCsv(
+                  'Users',
+                  ['ID', 'Email', 'Username', 'Full Name', 'Role', 'Home City'],
+                  filtered
+                      .map((u) => [
+                            u.id,
+                            u.email,
+                            u.username ?? '',
+                            u.fullName ?? '',
+                            u.role,
+                            u.homeCity ?? '',
+                          ])
+                      .toList(),
+                ),
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('Export CSV'),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -484,17 +522,52 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
-          child: Row(
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               for (final f in const ['all', 'pending', 'verified'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(f.toUpperCase()),
-                    selected: _businessFilter == f,
-                    onSelected: (_) => setState(() => _businessFilter = f),
-                  ),
+                ChoiceChip(
+                  label: Text(f.toUpperCase()),
+                  selected: _businessFilter == f,
+                  onSelected: (_) => setState(() => _businessFilter = f),
                 ),
+              const SizedBox(width: 8),
+              if (state.businesses.any((b) => !b.isVerified))
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    final count = await ref
+                        .read(adminControllerProvider.notifier)
+                        .bulkVerifyPendingBusinesses();
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('Bulk verified $count pending businesses.')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.done_all_rounded, size: 16),
+                  label: const Text('Bulk Verify Pending'),
+                ),
+              OutlinedButton.icon(
+                onPressed: () => _exportCsv(
+                  'Businesses',
+                  ['ID', 'Name', 'Category', 'City', 'State', 'Status', 'Verified'],
+                  list
+                      .map((b) => [
+                            b.id,
+                            b.name,
+                            b.category,
+                            b.city,
+                            b.state,
+                            b.verificationStatus,
+                            b.isVerified.toString(),
+                          ])
+                      .toList(),
+                ),
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('Export CSV'),
+              ),
             ],
           ),
         ),
@@ -709,8 +782,31 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
             ),
           ),
         const SizedBox(height: 18),
-        const Text('Recent Bookings',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Recent Bookings',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            OutlinedButton.icon(
+              onPressed: () => _exportCsv(
+                'Bookings',
+                ['ID', 'Service', 'Business', 'AmountINR', 'Status', 'PaymentStatus'],
+                state.bookings
+                    .map((b) => [
+                          b.id,
+                          b.serviceName,
+                          b.businessName,
+                          b.totalAmount.toStringAsFixed(2),
+                          b.status,
+                          b.paymentStatus,
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: const Text('Export CSV'),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         ...state.bookings.map(
           (b) => Card(
@@ -999,8 +1095,31 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        const Text('Immutable Operator Audit Trail',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text('Immutable Operator Audit Trail',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            OutlinedButton.icon(
+              onPressed: () => _exportCsv(
+                'Audit Logs',
+                ['ID', 'Action', 'TargetTable', 'TargetID', 'ActorEmail', 'Details'],
+                state.auditLogs
+                    .map((a) => [
+                          a.id,
+                          a.action,
+                          a.targetTable,
+                          a.targetId,
+                          a.actorEmail,
+                          a.details.toString(),
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: const Text('Export CSV'),
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         if (state.auditLogs.isEmpty)
           const Card(
@@ -1024,6 +1143,571 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
             ),
           ),
       ],
+    );
+  }
+
+  void _exportCsv(
+      String label, List<String> headers, List<List<String>> rows) {
+    String esc(String v) => '"${v.replaceAll('"', '""')}"';
+    final lines = [
+      headers.map(esc).join(','),
+      ...rows.map((r) => r.map(esc).join(',')),
+    ];
+    Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+          content: Text('$label CSV (${rows.length} rows) copied to clipboard!')),
+    );
+  }
+
+  Widget _buildAnalyticsAndCsv(AdminState state) {
+    final totalBookingInr =
+        state.bookings.fold<double>(0, (sum, b) => sum + b.totalAmount);
+    final verifiedBusinesses =
+        state.businesses.where((b) => b.isVerified).length;
+    final activeAds = state.sponsoredAds.where((a) => a.isActive).length;
+    final openReports =
+        state.supportReports.where((r) => r.status == 'open').length;
+
+    final barItems = [
+      ('Users', state.summary.totalUsers, AppColors.saffronPrimary),
+      ('Destinations', state.summary.totalDestinations, AppColors.satvikGreen),
+      ('Attractions', state.attractions.length, AppColors.marigoldSecondary),
+      ('Stories & Reels', state.summary.totalStories, AppColors.peacockTeal),
+      ('Verified Biz', verifiedBusinesses, AppColors.satvikGreen),
+      ('Bookings', state.bookings.length, AppColors.saffronPrimary),
+    ];
+    final maxVal = barItems
+        .map((e) => e.$2)
+        .fold<int>(1, (m, v) => v > m ? v : m);
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            _statPill('Booking Volume', '₹${totalBookingInr.toStringAsFixed(0)}',
+                AppColors.peacockTeal),
+            _statPill('UPI Top-Ups', '₹${state.summary.upiTopupsInr.toStringAsFixed(0)}',
+                AppColors.satvikGreen),
+            _statPill('Active Sponsored Ads', '$activeAds', AppColors.saffronPrimary),
+            _statPill('Open Support Queue', '$openReports', AppColors.errorRed),
+          ],
+        ),
+        const SizedBox(height: 20),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Platform Content & Ecosystem Breakdown',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                ...barItems.map((item) {
+                  final ratio = item.$2 / maxVal;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 120,
+                          child: Text(item.$1,
+                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                        Expanded(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: LinearProgressIndicator(
+                              value: ratio,
+                              minHeight: 14,
+                              backgroundColor: AppColors.stoneBorder.withAlpha(80),
+                              valueColor: AlwaysStoppedAnimation<Color>(item.$3),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        SizedBox(
+                          width: 44,
+                          child: Text('${item.$2}',
+                              textAlign: TextAlign.right,
+                              style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
+                      ],
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('One-Click CSV Exports (Copied to Clipboard)',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            ElevatedButton.icon(
+              onPressed: () => _exportCsv(
+                'Users',
+                ['ID', 'Email', 'Username', 'Full Name', 'Role', 'Home City'],
+                state.users
+                    .map((u) => [
+                          u.id,
+                          u.email,
+                          u.username ?? '',
+                          u.fullName ?? '',
+                          u.role,
+                          u.homeCity ?? '',
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Export Users (${state.users.length})'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _exportCsv(
+                'Businesses',
+                ['ID', 'Name', 'Category', 'City', 'State', 'Status', 'Verified'],
+                state.businesses
+                    .map((b) => [
+                          b.id,
+                          b.name,
+                          b.category,
+                          b.city,
+                          b.state,
+                          b.verificationStatus,
+                          b.isVerified.toString(),
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Export Businesses (${state.businesses.length})'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _exportCsv(
+                'Bookings',
+                ['ID', 'Service', 'Business', 'AmountINR', 'Status', 'PaymentStatus'],
+                state.bookings
+                    .map((b) => [
+                          b.id,
+                          b.serviceName,
+                          b.businessName,
+                          b.totalAmount.toStringAsFixed(2),
+                          b.status,
+                          b.paymentStatus,
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Export Bookings (${state.bookings.length})'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _exportCsv(
+                'UPI Top-Ups',
+                ['ID', 'AmountINR', 'PointsCredited', 'UpiVPA', 'TxnRef', 'Status'],
+                state.upiTopups
+                    .map((t) => [
+                          t.id,
+                          t.amountInr.toStringAsFixed(2),
+                          '${t.pointsCredited}',
+                          t.upiVpa,
+                          t.upiTxnRef,
+                          t.status,
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Export UPI Top-Ups (${state.upiTopups.length})'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => _exportCsv(
+                'Audit Logs',
+                ['ID', 'Action', 'TargetTable', 'TargetID', 'ActorEmail', 'Details'],
+                state.auditLogs
+                    .map((a) => [
+                          a.id,
+                          a.action,
+                          a.targetTable,
+                          a.targetId,
+                          a.actorEmail,
+                          a.details.toString(),
+                        ])
+                    .toList(),
+              ),
+              icon: const Icon(Icons.download_rounded, size: 16),
+              label: Text('Export Audit Trail (${state.auditLogs.length})'),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _statPill(String title, String value, Color color) {
+    return SizedBox(
+      width: 210,
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      fontSize: 20, fontWeight: FontWeight.w800, color: color)),
+              const SizedBox(height: 4),
+              Text(title,
+                  style: const TextStyle(
+                      fontSize: 12.5, color: Colors.grey)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttractionsCms(AdminState state) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('${state.attractions.length} Attractions & Aarti Timings',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              ElevatedButton.icon(
+                onPressed: _showAddAttractionDialog,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Add Attraction / Aarti'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: state.attractions.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, i) {
+              final a = state.attractions[i];
+              return Card(
+                child: ListTile(
+                  leading: const Icon(Icons.temple_hindu_rounded,
+                      color: AppColors.marigoldSecondary),
+                  title: Text(a.nameEn,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    '${a.category} • Hours: ${a.openingHours ?? "06:00 - 21:00"}'
+                    '${a.wheelchairAccessible ? " • Wheelchair OK" : ""}'
+                    '${a.seniorFriendly ? " • Senior Friendly" : ""}',
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        color: AppColors.errorRed),
+                    onPressed: () => ref
+                        .read(adminControllerProvider.notifier)
+                        .deleteAttraction(a.id),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showAddAttractionDialog() async {
+    final nameCtrl = TextEditingController();
+    final hoursCtrl = TextEditingController(text: '05:30 AM - 09:00 PM');
+    var category = 'temple';
+    var wheelchair = true;
+    var senior = true;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('Add Attraction / Aarti Timing'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Attraction Name'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: category,
+                  decoration: const InputDecoration(labelText: 'Category'),
+                  items: const ['temple', 'ghat', 'heritage', 'museum', 'viewpoint']
+                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                      .toList(),
+                  onChanged: (v) => setDState(() => category = v ?? 'temple'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: hoursCtrl,
+                  decoration: const InputDecoration(labelText: 'Opening / Aarti Hours'),
+                ),
+                CheckboxListTile(
+                  value: wheelchair,
+                  onChanged: (v) => setDState(() => wheelchair = v ?? false),
+                  title: const Text('Wheelchair Accessible'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+                CheckboxListTile(
+                  value: senior,
+                  onChanged: (v) => setDState(() => senior = v ?? false),
+                  title: const Text('Senior Friendly'),
+                  contentPadding: EdgeInsets.zero,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (nameCtrl.text.trim().isEmpty) return;
+                Navigator.pop(ctx);
+                await ref
+                    .read(adminControllerProvider.notifier)
+                    .createAttraction(
+                      nameEn: nameCtrl.text,
+                      category: category,
+                      openingHours: hoursCtrl.text,
+                      wheelchairAccessible: wheelchair,
+                      seniorFriendly: senior,
+                    );
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSponsoredAds(AdminState state) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('${state.sponsoredAds.length} Sponsored Campaigns',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              ElevatedButton.icon(
+                onPressed: _showAddAdDialog,
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Create Sponsored Ad'),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: state.sponsoredAds.isEmpty
+              ? const Center(child: Text('No sponsored ads configured yet.'))
+              : ListView.separated(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: state.sponsoredAds.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, i) {
+                    final ad = state.sponsoredAds[i];
+                    return Card(
+                      child: ListTile(
+                        leading: Icon(
+                          Icons.ads_click_rounded,
+                          color: ad.isActive
+                              ? AppColors.satvikGreen
+                              : Colors.grey,
+                        ),
+                        title: Text(ad.title,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                            'Sponsor: ${ad.sponsorName} • Placement: ${ad.placement.toUpperCase()} • ${ad.destinationName} • ${ad.impressions} views / ${ad.clicks} clicks'),
+                        trailing: Switch(
+                          value: ad.isActive,
+                          onChanged: (v) => ref
+                              .read(adminControllerProvider.notifier)
+                              .toggleAd(ad.id, v),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _showAddAdDialog() async {
+    final titleCtrl = TextEditingController();
+    final sponsorCtrl = TextEditingController();
+    final destCtrl = TextEditingController(text: 'Varanasi');
+    final targetCtrl = TextEditingController();
+    var placement = 'moments';
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('Create Sponsored Ad'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'Campaign Title'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: sponsorCtrl,
+                  decoration: const InputDecoration(labelText: 'Sponsor / Business Name'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: placement,
+                  decoration: const InputDecoration(labelText: 'Placement'),
+                  items: const ['moments', 'explore']
+                      .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                      .toList(),
+                  onChanged: (v) => setDState(() => placement = v ?? 'moments'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: destCtrl,
+                  decoration: const InputDecoration(labelText: 'Target Destination'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: targetCtrl,
+                  decoration: const InputDecoration(labelText: 'Landing URL (optional)'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty ||
+                    sponsorCtrl.text.trim().isEmpty) {
+                  return;
+                }
+                Navigator.pop(ctx);
+                await ref.read(adminControllerProvider.notifier).createAd(
+                      title: titleCtrl.text,
+                      sponsorName: sponsorCtrl.text,
+                      placement: placement,
+                      destinationName: destCtrl.text,
+                      targetUrl: targetCtrl.text,
+                    );
+              },
+              child: const Text('Launch Ad'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSupportQueue(AdminState state) {
+    if (state.supportReports.isEmpty) {
+      return const Center(
+          child: Text('No flagged items or support tickets in queue.'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: state.supportReports.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final r = state.supportReports[i];
+        return Card(
+          child: ListTile(
+            leading: Icon(
+              r.status == 'resolved'
+                  ? Icons.check_circle_rounded
+                  : Icons.flag_rounded,
+              color: r.status == 'resolved'
+                  ? AppColors.satvikGreen
+                  : AppColors.errorRed,
+            ),
+            title: Text('[${r.targetType.toUpperCase()}] ${r.reason}',
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            subtitle: Text(
+              'From: ${r.reporterEmail} • Status: ${r.status}'
+              '${r.adminReply != null && r.adminReply!.isNotEmpty ? "\nReply: ${r.adminReply}" : ""}',
+            ),
+            trailing: ElevatedButton(
+              onPressed: () => _showSupportReplyDialog(r.id, r.adminReply ?? ''),
+              child: Text(r.status == 'resolved' ? 'Update' : 'Reply & Resolve'),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _showSupportReplyDialog(String reportId, String currentReply) async {
+    final replyCtrl = TextEditingController(text: currentReply);
+    var status = 'resolved';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDState) => AlertDialog(
+          title: const Text('Reply & Resolve Support Ticket'),
+          content: SizedBox(
+            width: 400,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: status,
+                  decoration: const InputDecoration(labelText: 'Resolution Status'),
+                  items: const ['in_review', 'resolved', 'dismissed']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) => setDState(() => status = v ?? 'resolved'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: replyCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Admin Reply'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await ref
+                    .read(adminControllerProvider.notifier)
+                    .replySupportReport(reportId, status, replyCtrl.text);
+              },
+              child: const Text('Submit'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -20,6 +20,9 @@ class AdminState {
   final List<AdminNoticeRow> notices;
   final List<AdminAuditLogRow> auditLogs;
   final List<AdminServiceHealth> healthChecks;
+  final List<AdminAttractionRow> attractions;
+  final List<AdminSponsoredAdRow> sponsoredAds;
+  final List<AdminSupportReportRow> supportReports;
 
   const AdminState({
     this.isLoading = false,
@@ -37,6 +40,9 @@ class AdminState {
     this.notices = const [],
     this.auditLogs = const [],
     this.healthChecks = const [],
+    this.attractions = const [],
+    this.sponsoredAds = const [],
+    this.supportReports = const [],
   });
 
   AdminState copyWith({
@@ -55,6 +61,9 @@ class AdminState {
     List<AdminNoticeRow>? notices,
     List<AdminAuditLogRow>? auditLogs,
     List<AdminServiceHealth>? healthChecks,
+    List<AdminAttractionRow>? attractions,
+    List<AdminSponsoredAdRow>? sponsoredAds,
+    List<AdminSupportReportRow>? supportReports,
   }) {
     return AdminState(
       isLoading: isLoading ?? this.isLoading,
@@ -72,6 +81,9 @@ class AdminState {
       notices: notices ?? this.notices,
       auditLogs: auditLogs ?? this.auditLogs,
       healthChecks: healthChecks ?? this.healthChecks,
+      attractions: attractions ?? this.attractions,
+      sponsoredAds: sponsoredAds ?? this.sponsoredAds,
+      supportReports: supportReports ?? this.supportReports,
     );
   }
 }
@@ -108,6 +120,9 @@ class AdminController extends Notifier<AdminState> {
         _repo.fetchWithdrawals(),
         _repo.fetchNotices(),
         _repo.fetchAuditLogs(),
+        _repo.fetchAttractions(),
+        _repo.fetchAds(),
+        _repo.fetchSupportReports(),
       ]);
       final health = await _repo.checkSystemHealth();
 
@@ -125,6 +140,9 @@ class AdminController extends Notifier<AdminState> {
         withdrawals: results[8] as List<AdminWithdrawalRow>,
         notices: results[9] as List<AdminNoticeRow>,
         auditLogs: results[10] as List<AdminAuditLogRow>,
+        attractions: results[11] as List<AdminAttractionRow>,
+        sponsoredAds: results[12] as List<AdminSponsoredAdRow>,
+        supportReports: results[13] as List<AdminSupportReportRow>,
         healthChecks: health,
       );
     } catch (e) {
@@ -192,5 +210,66 @@ class AdminController extends Notifier<AdminState> {
       sourceUrl: sourceUrl,
     );
     await loadAll();
+  }
+
+  Future<void> createAttraction({
+    required String nameEn,
+    required String category,
+    String? openingHours,
+    bool wheelchairAccessible = false,
+    bool seniorFriendly = true,
+  }) async {
+    await _repo.createAttraction(
+      nameEn: nameEn,
+      category: category,
+      openingHours: openingHours,
+      wheelchairAccessible: wheelchairAccessible,
+      seniorFriendly: seniorFriendly,
+    );
+    await loadAll();
+  }
+
+  Future<void> deleteAttraction(String id) async {
+    await _repo.deleteAttraction(id);
+    await loadAll();
+  }
+
+  Future<void> createAd({
+    required String title,
+    required String sponsorName,
+    required String placement,
+    required String destinationName,
+    String? imageUrl,
+    String? targetUrl,
+  }) async {
+    await _repo.createAd(
+      title: title,
+      sponsorName: sponsorName,
+      placement: placement,
+      destinationName: destinationName,
+      imageUrl: imageUrl,
+      targetUrl: targetUrl,
+    );
+    await loadAll();
+  }
+
+  Future<void> toggleAd(String adId, bool active) async {
+    await _repo.toggleAd(adId, active);
+    await loadAll();
+  }
+
+  Future<void> replySupportReport(
+    String reportId,
+    String status,
+    String reply,
+  ) async {
+    await _repo.replySupportReport(reportId, status, reply);
+    await loadAll();
+  }
+
+  Future<int> bulkVerifyPendingBusinesses() async {
+    final count = await _repo.bulkVerifyPendingBusinesses();
+    await loadAll();
+    return count;
   }
 }

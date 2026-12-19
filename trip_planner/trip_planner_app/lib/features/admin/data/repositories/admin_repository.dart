@@ -75,7 +75,7 @@ class AdminRepository {
       params: {
         'p_business_id': businessId,
         'p_verified': verified,
-        if (notes != null) 'p_notes': notes,
+        'p_notes': ?notes,
       },
     );
   }
@@ -367,6 +367,158 @@ class AdminRepository {
       ));
     }
 
+    // 4. Razorpay Verify Edge Function check
+    final verifySw = Stopwatch()..start();
+    try {
+      final res = await supabase!.functions.invoke(
+        'verify-razorpay-payment',
+        body: {
+          'razorpay_order_id': 'order_health_01',
+          'razorpay_payment_id': 'pay_health_01',
+        },
+      );
+      verifySw.stop();
+      results.add(AdminServiceHealth(
+        name: 'Edge: verify-razorpay-payment',
+        healthy: res.status == 200,
+        latencyMs: verifySw.elapsedMilliseconds,
+        detail: 'HTTP ${res.status}',
+      ));
+    } catch (e) {
+      verifySw.stop();
+      results.add(AdminServiceHealth(
+        name: 'Edge: verify-razorpay-payment',
+        healthy: false,
+        latencyMs: verifySw.elapsedMilliseconds,
+        detail: e.toString(),
+      ));
+    }
+
     return results;
+  }
+
+  Future<List<AdminAttractionRow>> fetchAttractions() async {
+    if (supabase == null) return [];
+    try {
+      final rows = await supabase!
+          .from('attractions')
+          .select('id, name_en, category, destination_id, opening_hours, wheelchair_accessible, senior_friendly')
+          .order('name_en', ascending: true)
+          .limit(100);
+      return (rows as List)
+          .map((r) =>
+              AdminAttractionRow.fromJson(Map<String, dynamic>.from(r as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> createAttraction({
+    required String nameEn,
+    required String category,
+    String? openingHours,
+    bool wheelchairAccessible = false,
+    bool seniorFriendly = true,
+  }) async {
+    if (supabase == null) return;
+    await supabase!.from('attractions').insert({
+      'name_en': nameEn.trim(),
+      'category': category,
+      if (openingHours != null && openingHours.trim().isNotEmpty)
+        'opening_hours': openingHours.trim(),
+      'wheelchair_accessible': wheelchairAccessible,
+      'senior_friendly': seniorFriendly,
+    });
+  }
+
+  Future<void> deleteAttraction(String id) async {
+    if (supabase == null) return;
+    await supabase!.from('attractions').delete().eq('id', id);
+  }
+
+  Future<List<AdminSponsoredAdRow>> fetchAds() async {
+    if (supabase == null) return [];
+    try {
+      final rows = await supabase!
+          .from('sponsored_ads')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(60);
+      return (rows as List)
+          .map((r) =>
+              AdminSponsoredAdRow.fromJson(Map<String, dynamic>.from(r as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> createAd({
+    required String title,
+    required String sponsorName,
+    required String placement,
+    required String destinationName,
+    String? imageUrl,
+    String? targetUrl,
+  }) async {
+    if (supabase == null) return;
+    await supabase!.from('sponsored_ads').insert({
+      'title': title.trim(),
+      'sponsor_name': sponsorName.trim(),
+      'placement': placement,
+      'destination_name': destinationName.trim(),
+      if (imageUrl != null && imageUrl.trim().isNotEmpty)
+        'image_url': imageUrl.trim(),
+      if (targetUrl != null && targetUrl.trim().isNotEmpty)
+        'target_url': targetUrl.trim(),
+    });
+  }
+
+  Future<void> toggleAd(String adId, bool active) async {
+    if (supabase == null) return;
+    await supabase!.rpc<void>(
+      'admin_toggle_ad',
+      params: {'p_ad_id': adId, 'p_active': active},
+    );
+  }
+
+  Future<List<AdminSupportReportRow>> fetchSupportReports() async {
+    if (supabase == null) return [];
+    try {
+      final rows = await supabase!
+          .from('support_reports')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(60);
+      return (rows as List)
+          .map((r) => AdminSupportReportRow.fromJson(
+              Map<String, dynamic>.from(r as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> replySupportReport(
+    String reportId,
+    String status,
+    String reply,
+  ) async {
+    if (supabase == null) return;
+    await supabase!.rpc<void>(
+      'admin_reply_support_report',
+      params: {
+        'p_report_id': reportId,
+        'p_status': status,
+        'p_reply': reply,
+      },
+    );
+  }
+
+  Future<int> bulkVerifyPendingBusinesses() async {
+    if (supabase == null) return 0;
+    final res = await supabase!.rpc<int>('admin_bulk_verify_pending_businesses');
+    return res;
   }
 }

@@ -425,3 +425,112 @@ class AdminServiceHealth {
     required this.detail,
   });
 }
+
+class AdminAttractionRow {
+  final String id;
+  final String nameEn;
+  final String category;
+  final String? destinationId;
+  final String? openingHours;
+  final bool wheelchairAccessible;
+  final bool seniorFriendly;
+
+  const AdminAttractionRow({
+    required this.id,
+    required this.nameEn,
+    required this.category,
+    this.destinationId,
+    this.openingHours,
+    this.wheelchairAccessible = false,
+    this.seniorFriendly = true,
+  });
+
+  factory AdminAttractionRow.fromJson(Map<String, dynamic> json) {
+    return AdminAttractionRow(
+      id: json['id'] as String? ?? '',
+      nameEn: (json['name_en'] ?? json['name'] ?? '') as String,
+      category: json['category'] as String? ?? 'temple',
+      destinationId: json['destination_id'] as String?,
+      openingHours: json['opening_hours'] as String?,
+      wheelchairAccessible: (json['wheelchair_accessible'] as bool?) ?? false,
+      seniorFriendly: (json['senior_friendly'] as bool?) ?? true,
+    );
+  }
+}
+
+class AdminSponsoredAdRow {
+  final String id;
+  final String title;
+  final String sponsorName;
+  final String placement;
+  final String destinationName;
+  final String? imageUrl;
+  final String? targetUrl;
+  final bool isActive;
+  final int impressions;
+  final int clicks;
+
+  const AdminSponsoredAdRow({
+    required this.id,
+    required this.title,
+    required this.sponsorName,
+    required this.placement,
+    required this.destinationName,
+    this.imageUrl,
+    this.targetUrl,
+    required this.isActive,
+    this.impressions = 0,
+    this.clicks = 0,
+  });
+
+  factory AdminSponsoredAdRow.fromJson(Map<String, dynamic> json) {
+    return AdminSponsoredAdRow(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      sponsorName: json['sponsor_name'] as String? ?? '',
+      placement: json['placement'] as String? ?? 'moments',
+      destinationName: json['destination_name'] as String? ?? 'Pan-India',
+      imageUrl: json['image_url'] as String?,
+      targetUrl: json['target_url'] as String?,
+      isActive: (json['is_active'] as bool?) ?? true,
+      impressions: (json['impressions'] as num?)?.toInt() ?? 0,
+      clicks: (json['clicks'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+class AdminSupportReportRow {
+  final String id;
+  final String reporterEmail;
+  final String targetType;
+  final String? targetId;
+  final String reason;
+  final String status;
+  final String? adminReply;
+  final DateTime createdAt;
+
+  const AdminSupportReportRow({
+    required this.id,
+    required this.reporterEmail,
+    required this.targetType,
+    this.targetId,
+    required this.reason,
+    required this.status,
+    this.adminReply,
+    required this.createdAt,
+  });
+
+  factory AdminSupportReportRow.fromJson(Map<String, dynamic> json) {
+    return AdminSupportReportRow(
+      id: json['id'] as String? ?? '',
+      reporterEmail: json['reporter_email'] as String? ?? 'User',
+      targetType: json['target_type'] as String? ?? 'general',
+      targetId: json['target_id'] as String?,
+      reason: json['reason'] as String? ?? '',
+      status: json['status'] as String? ?? 'open',
+      adminReply: json['admin_reply'] as String?,
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
+}
