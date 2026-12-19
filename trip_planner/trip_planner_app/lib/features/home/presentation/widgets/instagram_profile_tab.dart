@@ -244,7 +244,11 @@ class _InstagramStyleProfileTabState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final user = widget.user;
-    final stories = ref.watch(communityControllerProvider).stories;
+    final allStories = ref.watch(communityControllerProvider).stories;
+    final currentUserId = user?.id;
+    final stories = (currentUserId != null && currentUserId.isNotEmpty)
+        ? allStories.where((s) => s.userId == currentUserId).toList()
+        : const <YatraStoryModel>[];
 
     final displayName = user?.fullName?.isNotEmpty == true
         ? user!.fullName!
