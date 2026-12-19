@@ -182,6 +182,20 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
       );
 
     if (ytId != null && ytId.isNotEmpty) {
+      final parsedYt = Uri.tryParse(embedUrl);
+      final cleanYtUrl = parsedYt != null
+          ? parsedYt.replace(
+              queryParameters: {
+                ...parsedYt.queryParameters,
+                'controls': '0',
+                'modestbranding': '1',
+                'rel': '0',
+                'showinfo': '0',
+                'iv_load_policy': '3',
+                'playsinline': '1',
+              },
+            ).toString()
+          : embedUrl;
       final html = '''
 <!DOCTYPE html>
 <html>
@@ -194,7 +208,7 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
 </head>
 <body>
   <iframe
-    src="$embedUrl"
+    src="$cleanYtUrl"
     allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
     referrerpolicy="strict-origin-when-cross-origin"
     allowfullscreen>
@@ -230,6 +244,18 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
               overflow: hidden !important;
               background: #000 !important;
             }
+            .ytp-chrome-top, .ytp-chrome-bottom, .ytp-title,
+            .ytp-title-channel, .ytp-watermark, .ytp-pause-overlay,
+            .ytp-share-button, .ytp-watch-later-button,
+            .ytp-show-cards-title, .ytp-ce-element,
+            .ytp-endscreen-content, .ytp-gradient-top,
+            .ytp-gradient-bottom, .ytp-cards-teaser,
+            [aria-label*="Like"], [aria-label*="Comment"],
+            [aria-label*="Share"], [aria-label*="Watch later"] {
+              display: none !important;
+              opacity: 0 !important;
+              pointer-events: none !important;
+            }
           ` : `
             html, body {
               margin: 0 !important;
@@ -243,6 +269,8 @@ class _InAppReelPlayerState extends State<InAppReelPlayer> {
             .HoverCard, .Caption, .Feedback, .EmbedSidecar,
             [class*="Header"], [class*="Footer"], [class*="SocialProof"],
             [class*="WatchOn"], [class*="Feedback"], [class*="Caption"],
+            [class*="LikeButton"], [class*="CommentButton"], [class*="ShareButton"],
+            [aria-label="Like"], [aria-label="Comment"], [aria-label="Share"],
             [role="dialog"], [data-testid="login-modal"],
             a[href*="instagram.com"] {
               display: none !important;
