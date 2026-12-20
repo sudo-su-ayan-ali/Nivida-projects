@@ -220,7 +220,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
       ),
     );
     await speech.stop();
-    ctrl.dispose();
+    Future.delayed(const Duration(milliseconds: 500), ctrl.dispose);
   }
 
   @override
@@ -630,48 +630,135 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                 ),
               ),
               const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: isWide ? 4 : 2,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: isWide ? 1.4 : 1.38,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                children: [
-                  _BentoTile(
-                    icon: Icons.storefront_rounded,
-                    iconColor: const Color(0xFF0D9488),
-                    iconBg: const Color(0xFFF0FDFA),
-                    title: 'Services',
-                    subtitle: 'Verified stays & taxis',
-                    onTap: () => context.push('/services'),
-                  ),
-                  _BentoTile(
-                    icon: Icons.calendar_month_rounded,
-                    iconColor: const Color(0xFF059669),
-                    iconBg: const Color(0xFFECFDF5),
-                    title: 'My Bookings',
-                    subtitle: 'Active trips & passes',
-                    onTap: () => context.push('/bookings'),
-                  ),
-                  _BentoTile(
-                    icon: Icons.support_agent_rounded,
-                    iconColor: const Color(0xFFEA580C),
-                    iconBg: const Color(0xFFFFF3E8),
-                    title: 'Yatra Mitra',
-                    subtitle: '24×7 AI companion',
-                    onTap: () => context.push('/yatra-mitra'),
-                  ),
-                  _BentoTile(
-                    icon: Icons.groups_rounded,
-                    iconColor: const Color(0xFF2563EB),
-                    iconBg: const Color(0xFFEFF6FF),
-                    title: 'Join Network',
-                    subtitle: 'List your local service',
-                    onTap: () => context.push('/merchant/onboard'),
-                  ),
-                ],
-              ),
+              // Bento Grid (using Rows/Columns for zero overflow across Web & Mobile)
+              if (isWide)
+                Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 120,
+                        child: _BentoTile(
+                          icon: Icons.storefront_rounded,
+                          iconColor: const Color(0xFF0D9488),
+                          iconBg: const Color(0xFFF0FDFA),
+                          title: 'Services',
+                          subtitle: 'Verified stays & taxis',
+                          onTap: () => context.push('/services'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 120,
+                        child: _BentoTile(
+                          icon: Icons.calendar_month_rounded,
+                          iconColor: const Color(0xFF059669),
+                          iconBg: const Color(0xFFECFDF5),
+                          title: 'My Bookings',
+                          subtitle: 'Active trips & passes',
+                          onTap: () => context.push('/bookings'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 120,
+                        child: _BentoTile(
+                          icon: Icons.support_agent_rounded,
+                          iconColor: const Color(0xFFEA580C),
+                          iconBg: const Color(0xFFFFF3E8),
+                          title: 'Yatra Mitra',
+                          subtitle: '24×7 AI companion',
+                          onTap: () => context.push('/yatra-mitra'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 120,
+                        child: _BentoTile(
+                          icon: Icons.groups_rounded,
+                          iconColor: const Color(0xFF2563EB),
+                          iconBg: const Color(0xFFEFF6FF),
+                          title: 'Join Network',
+                          subtitle: 'List your local service',
+                          onTap: () => context.push('/merchant/onboard'),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else
+                Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 120,
+                            child: _BentoTile(
+                              icon: Icons.storefront_rounded,
+                              iconColor: const Color(0xFF0D9488),
+                              iconBg: const Color(0xFFF0FDFA),
+                              title: 'Services',
+                              subtitle: 'Verified stays & taxis',
+                              onTap: () => context.push('/services'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 120,
+                            child: _BentoTile(
+                              icon: Icons.calendar_month_rounded,
+                              iconColor: const Color(0xFF059669),
+                              iconBg: const Color(0xFFECFDF5),
+                              title: 'My Bookings',
+                              subtitle: 'Active trips & passes',
+                              onTap: () => context.push('/bookings'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SizedBox(
+                            height: 120,
+                            child: _BentoTile(
+                              icon: Icons.support_agent_rounded,
+                              iconColor: const Color(0xFFEA580C),
+                              iconBg: const Color(0xFFFFF3E8),
+                              title: 'Yatra Mitra',
+                              subtitle: '24×7 AI companion',
+                              onTap: () => context.push('/yatra-mitra'),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: SizedBox(
+                            height: 120,
+                            child: _BentoTile(
+                              icon: Icons.groups_rounded,
+                              iconColor: const Color(0xFF2563EB),
+                              iconBg: const Color(0xFFEFF6FF),
+                              title: 'Join Network',
+                              subtitle: 'List your local service',
+                              onTap: () => context.push('/merchant/onboard'),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
             ],
           ),
         ),
