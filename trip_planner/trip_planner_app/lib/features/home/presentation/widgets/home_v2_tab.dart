@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/domain/models/user_profile.dart';
@@ -42,8 +43,184 @@ class _HomeV2TabState extends State<HomeV2Tab> {
     super.dispose();
   }
 
-  void _openPlanner() {
-    context.push('/planner');
+  void _sendToYatraMitra([String? promptOverride]) {
+    final text = (promptOverride ?? _queryCtrl.text).trim();
+    if (text.isEmpty) {
+      context.push('/yatra-mitra');
+      return;
+    }
+    _queryCtrl.clear();
+    context.push('/yatra-mitra?prompt=${Uri.encodeComponent(text)}');
+  }
+
+  void _openPlanner() => _sendToYatraMitra();
+
+  Future<void> _showCustomizePromptSheet(String basePrompt) async {
+    final ctrl = TextEditingController(text: basePrompt);
+    final speech = stt.SpeechToText();
+    var isListening = false;
+    final selectedTags = <String>{};
+    const quickTags = [
+      'Senior-friendly',
+      'Satvik food',
+      'Budget',
+      'With family',
+      'Solo trip',
+    ];
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.pureWhite,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          Future<void> toggleDictate() async {
+            if (isListening) {
+              await speech.stop();
+              setSheetState(() => isListening = false);
+              return;
+            }
+            final ok = await speech.initialize(
+              onStatus: (s) {
+                if ((s == 'done' || s == 'notListening') && ctx.mounted) {
+                  setSheetState(() => isListening = false);
+                }
+              },
+            );
+            if (!ok) {
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                    content: Text('Microphone / speech recognition unavailable.'),
+                  ),
+                );
+              }
+              return;
+            }
+            setSheetState(() => isListening = true);
+            await speech.listen(
+              onResult: (res) {
+                if (ctx.mounted && res.recognizedWords.isNotEmpty) {
+                  setSheetState(() {
+                    ctrl.text = '$basePrompt. ${res.recognizedWords}';
+                    ctrl.selection = TextSelection.fromPosition(
+                      TextPosition(offset: ctrl.text.length),
+                    );
+                  });
+                }
+              },
+            );
+          }
+
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              18,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Customize Your Trip Prompt',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: isListening ? 'Stop dictation' : 'Dictate',
+                      onPressed: toggleDictate,
+                      icon: Icon(
+                        isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
+                        color: isListening
+                            ? Colors.redAccent
+                            : const Color(0xFFEA580C),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: ctrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    hintText: 'Type or dictate extra details (days, budget, pace)...',
+                    filled: true,
+                    fillColor: AppColors.templeStoneSurface,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: Color(0xFFECE7DF)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: quickTags.map((tag) {
+                    final active = selectedTags.contains(tag);
+                    return FilterChip(
+                      label: Text(tag, style: const TextStyle(fontSize: 12)),
+                      selected: active,
+                      selectedColor: const Color(0xFFFFF3E8),
+                      checkmarkColor: const Color(0xFFEA580C),
+                      onSelected: (v) {
+                        setSheetState(() {
+                          if (v) {
+                            selectedTags.add(tag);
+                          } else {
+                            selectedTags.remove(tag);
+                          }
+                        });
+                      },
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: () {
+                    speech.stop();
+                    final base = ctrl.text.trim();
+                    final extra = selectedTags.isEmpty
+                        ? ''
+                        : ' (Preferences: ${selectedTags.join(', ')})';
+                    final finalPrompt = '$base$extra'.trim();
+                    Navigator.pop(ctx);
+                    _sendToYatraMitra(finalPrompt);
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFF97316),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: const Text(
+                    'Send to Yatra Mitra AI',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    await speech.stop();
+    ctrl.dispose();
   }
 
   @override
@@ -178,9 +355,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                   itemBuilder: (context, i) {
                     final d = _destinations[i];
                     return GestureDetector(
-                      onTap: () {
-                        setState(() => _queryCtrl.text = d.$3);
-                      },
+                      onTap: () => _showCustomizePromptSheet(d.$3),
                       child: Column(
                         children: [
                           Container(
@@ -347,7 +522,9 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                             ),
                           ),
                           OutlinedButton(
-                            onPressed: _openPlanner,
+                            onPressed: () => _showCustomizePromptSheet(
+                              'Plan a 3-day Ambaji & Mount Abu family trip with Gabbar Ropeway, Dilwara Temples, and Nakki Lake',
+                            ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF0F172A),
                               side: const BorderSide(

@@ -126,7 +126,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/yatra-mitra',
-        builder: (context, state) => const YatraMitraChatScreen(),
+        builder: (context, state) {
+          final prompt = state.uri.queryParameters['prompt'];
+          return YatraMitraChatScreen(initialPrompt: prompt);
+        },
       ),
       GoRoute(
         path: '/aarti-live',

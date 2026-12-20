@@ -10,7 +10,9 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../core/utils/map_navigation_helper.dart';
 
 class YatraMitraChatScreen extends ConsumerStatefulWidget {
-  const YatraMitraChatScreen({super.key});
+  final String? initialPrompt;
+
+  const YatraMitraChatScreen({super.key, this.initialPrompt});
 
   @override
   ConsumerState<YatraMitraChatScreen> createState() => _YatraMitraChatScreenState();
@@ -31,6 +33,12 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
     super.initState();
     _speech = stt.SpeechToText();
     _initSpeech();
+    final prompt = widget.initialPrompt?.trim();
+    if (prompt != null && prompt.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _sendMessage(prompt);
+      });
+    }
   }
 
   Future<void> _initSpeech() async {
