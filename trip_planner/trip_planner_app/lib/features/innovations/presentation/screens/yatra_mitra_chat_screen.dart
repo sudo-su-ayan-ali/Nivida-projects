@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../../domain/models/chat_message.dart';
 import '../../domain/models/recommended_place.dart';
@@ -27,18 +30,112 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
   bool _speechAvailable = false;
 
   String? _speechErrorMsg;
+  static const _sessionsKey = 'yatra_mitra_sessions_v1';
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  List<Map<String, dynamic>> _sessions = [];
+  String? _activeSessionId;
+  List<ChatMessage>? _viewedHistoryMessages;
 
   @override
   void initState() {
     super.initState();
     _speech = stt.SpeechToText();
     _initSpeech();
+    _loadSessions();
     final prompt = widget.initialPrompt?.trim();
     if (prompt != null && prompt.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _sendMessage(prompt);
       });
     }
+  }
+
+  Future<void> _loadSessions() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_sessionsKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _sessions = list
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _persistSessions() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_sessionsKey, jsonEncode(_sessions));
+  }
+
+  void _recordUserPromptToSession(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+    if (_activeSessionId == null) {
+      final id = 'chat-${DateTime.now().millisecondsSinceEpoch}';
+      _activeSessionId = id;
+      _sessions.insert(0, {
+        'id': id,
+        'title': trimmed.length > 34 ? '${trimmed.substring(0, 34)}…' : trimmed,
+        'updatedAt': DateTime.now().toIso8601String(),
+        'messages': [
+          {'sender': 'user', 'text': trimmed},
+        ],
+      });
+    } else {
+      final idx = _sessions.indexWhere((s) => s['id'] == _activeSessionId);
+      if (idx != -1) {
+        final msgs = List<Map<String, dynamic>>.from(
+          (_sessions[idx]['messages'] as List<dynamic>? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map)),
+        );
+        msgs.add({'sender': 'user', 'text': trimmed});
+        _sessions[idx]['messages'] = msgs;
+        _sessions[idx]['updatedAt'] = DateTime.now().toIso8601String();
+      }
+    }
+    _persistSessions();
+  }
+
+  void _startNewChat() {
+    setState(() {
+      _activeSessionId = null;
+      _viewedHistoryMessages = null;
+    });
+    _scaffoldKey.currentState?.closeDrawer();
+  }
+
+  void _openSession(Map<String, dynamic> session) {
+    final rawMsgs = session['messages'] as List<dynamic>? ?? [];
+    final parsed = rawMsgs.asMap().entries.map((entry) {
+      final m = Map<String, dynamic>.from(entry.value as Map);
+      return ChatMessage(
+        id: 'hist-${session['id']}-${entry.key}',
+        text: m['text'] as String? ?? '',
+        sender: (m['sender'] as String?) == 'user'
+            ? MessageSender.user
+            : MessageSender.ai,
+        timestamp: DateTime.now(),
+      );
+    }).toList();
+    setState(() {
+      _activeSessionId = session['id'] as String?;
+      _viewedHistoryMessages = parsed;
+    });
+    _scaffoldKey.currentState?.closeDrawer();
+  }
+
+  void _deleteSession(String id) {
+    setState(() {
+      _sessions.removeWhere((s) => s['id'] == id);
+      if (_activeSessionId == id) {
+        _activeSessionId = null;
+        _viewedHistoryMessages = null;
+      }
+    });
+    _persistSessions();
   }
 
   Future<void> _initSpeech() async {
@@ -169,187 +266,369 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
   }
 
   void _sendMessage(String text) {
-    if (text.trim().isEmpty) return;
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
     _textController.clear();
-    ref.read(innovationsControllerProvider.notifier).sendUserMessage(text);
+    setState(() => _viewedHistoryMessages = null);
+    _recordUserPromptToSession(trimmed);
+    ref.read(innovationsControllerProvider.notifier).sendUserMessage(trimmed);
     _scrollToBottom();
+  }
+
+  Widget _buildSidePanel(bool isWide) {
+    return Material(
+      color: const Color(0xFFF7F5F0),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+              child: OutlinedButton.icon(
+                onPressed: _startNewChat,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.pureWhite,
+                  foregroundColor: AppColors.darkSlate,
+                  side: const BorderSide(color: AppColors.stoneBorder),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'New trip chat',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Text(
+                'CONVERSATIONS & PLANS',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: AppColors.subtleGrey,
+                ),
+              ),
+            ),
+            Expanded(
+              child: _sessions.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Text(
+                        'Your saved conversations and trip plans will appear here.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.subtleGrey,
+                          height: 1.4,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      itemCount: _sessions.length,
+                      itemBuilder: (ctx, i) {
+                        final s = _sessions[i];
+                        final id = s['id'] as String? ?? '';
+                        final isSelected = id == _activeSessionId;
+                        return ListTile(
+                          dense: true,
+                          selected: isSelected,
+                          selectedTileColor:
+                              AppColors.saffronPrimary.withAlpha(24),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          leading: Icon(
+                            Icons.chat_bubble_outline_rounded,
+                            size: 16,
+                            color: isSelected
+                                ? AppColors.saffronPrimary
+                                : AppColors.subtleGrey,
+                          ),
+                          title: Text(
+                            s['title'] as String? ?? 'Trip Chat',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight:
+                                  isSelected ? FontWeight.w700 : FontWeight.w500,
+                              color: isSelected
+                                  ? AppColors.saffronPrimary
+                                  : AppColors.darkSlate,
+                            ),
+                          ),
+                          trailing: IconButton(
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 16,
+                              color: AppColors.subtleGrey,
+                            ),
+                            onPressed: () => _deleteSession(id),
+                          ),
+                          onTap: () => _openSession(s),
+                        );
+                      },
+                    ),
+            ),
+            const Divider(height: 1, color: AppColors.stoneBorder),
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.home_outlined, size: 18),
+              title: const Text(
+                'Back to Home',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              onTap: () {
+                _scaffoldKey.currentState?.closeDrawer();
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/home');
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(innovationsControllerProvider);
     final theme = Theme.of(context);
+    final isWide = MediaQuery.of(context).size.width >= 900;
+    final visibleMessages = _viewedHistoryMessages ?? state.chatMessages;
 
     ref.listen(innovationsControllerProvider, (_, _) => _scrollToBottom());
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: AppColors.saffronPrimary.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.auto_awesome, color: AppColors.saffronPrimary, size: 20),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Yatra Mitra', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text('Sacred Pilgrimage AI Companion', style: TextStyle(fontSize: 11, color: AppColors.subtleGrey)),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.schedule_outlined),
-            tooltip: 'Live Aarti Schedules',
-            onPressed: () => context.push('/aarti-live'),
+    final chatColumn = Column(
+      children: [
+        // Minimal ChatGPT-style Top Bar
+        Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: const BoxDecoration(
+            color: AppColors.pureWhite,
+            border: Border(bottom: BorderSide(color: AppColors.stoneBorder)),
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          // Trust Banner
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: AppColors.saffronPrimary.withValues(alpha: 0.08),
-            child: const Row(
+          child: SafeArea(
+            bottom: false,
+            child: Row(
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: AppColors.saffronPrimary),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Sacred Rule Engine Active: Verified Aarti timings, elderly accessibility & Chauvihar guidance.',
-                    style: TextStyle(fontSize: 11, color: AppColors.saffronPrimary, fontWeight: FontWeight.w600),
+                if (!isWide)
+                  IconButton(
+                    icon: const Icon(Icons.menu_rounded),
+                    tooltip: 'Conversations',
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                   ),
+                const SizedBox(width: 4),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: AppColors.saffronPrimary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'Yatra Mitra AI',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.darkSlate,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.edit_note_rounded),
+                  tooltip: 'New chat',
+                  onPressed: _startNewChat,
                 ),
               ],
             ),
           ),
+        ),
 
-          // Chat messages list
-          Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(16),
-              itemCount: state.chatMessages.length,
-              itemBuilder: (context, index) {
-                final msg = state.chatMessages[index];
-                return _buildMessageBubble(msg, theme);
+        // Messages area
+        Expanded(
+          child: visibleMessages.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Where are we travelling today?',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.darkSlate,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            for (final p in const [
+                              '3-day Ambaji & Mount Abu plan',
+                              'Senior-friendly Varanasi darshan',
+                              'Budget Somnath–Dwarka weekend',
+                              'Satvik food near Kashi Vishwanath',
+                            ])
+                              ActionChip(
+                                label: Text(p, style: const TextStyle(fontSize: 12)),
+                                backgroundColor: AppColors.pureWhite,
+                                side: const BorderSide(color: AppColors.stoneBorder),
+                                onPressed: () => _sendMessage(p),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: visibleMessages.length,
+                  itemBuilder: (context, index) {
+                    final msg = visibleMessages[index];
+                    return _buildMessageBubble(msg, theme);
+                  },
+                ),
+        ),
+
+        // Suggested quick-prompt chips (from latest AI message)
+        if (_viewedHistoryMessages == null &&
+            state.chatMessages.isNotEmpty &&
+            state.chatMessages.last.suggestedReplies != null &&
+            state.chatMessages.last.suggestedReplies!.isNotEmpty &&
+            !state.isChatLoading)
+          Container(
+            height: 44,
+            margin: const EdgeInsets.only(bottom: 6),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: state.chatMessages.last.suggestedReplies!.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final chipText = state.chatMessages.last.suggestedReplies![idx];
+                return ActionChip(
+                  label: Text(chipText, style: const TextStyle(fontSize: 12)),
+                  backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  side: BorderSide(color: AppColors.saffronPrimary.withValues(alpha: 0.3)),
+                  onPressed: () => _sendMessage(chipText),
+                );
               },
             ),
           ),
 
-          // Suggested quick-prompt chips (from latest AI message)
-          if (state.chatMessages.isNotEmpty &&
-              state.chatMessages.last.suggestedReplies != null &&
-              state.chatMessages.last.suggestedReplies!.isNotEmpty &&
-              !state.isChatLoading)
-            Container(
-              height: 44,
-              margin: const EdgeInsets.only(bottom: 6),
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: state.chatMessages.last.suggestedReplies!.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 8),
-                itemBuilder: (context, idx) {
-                  final chipText = state.chatMessages.last.suggestedReplies![idx];
-                  return ActionChip(
-                    label: Text(chipText, style: const TextStyle(fontSize: 12)),
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
-                    side: BorderSide(color: AppColors.saffronPrimary.withValues(alpha: 0.3)),
-                    onPressed: () => _sendMessage(chipText),
-                  );
-                },
-              ),
-            ),
-
-          if (state.isChatLoading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                  SizedBox(width: 10),
-                  Text('Yatra Mitra is consulting sacred timings...', style: TextStyle(fontSize: 12, color: AppColors.subtleGrey)),
-                ],
-              ),
-            ),
-
-          // Text input field
-          SafeArea(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: theme.scaffoldBackgroundColor,
-                border: const Border(top: BorderSide(color: AppColors.stoneBorder)),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _textController,
-                      minLines: 1,
-                      maxLines: 5,
-                      keyboardType: TextInputType.multiline,
-                      textInputAction: TextInputAction.newline,
-                      decoration: InputDecoration(
-                        hintText: 'Ask about elders, food, or aarti timings...',
-                        hintStyle: const TextStyle(fontSize: 13, color: AppColors.subtleGrey),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          borderSide: const BorderSide(color: AppColors.stoneBorder),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          borderSide: const BorderSide(color: AppColors.stoneBorder),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          borderSide: const BorderSide(color: AppColors.saffronPrimary, width: 1.5),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  // Microphone / Voice Typing button
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: IconButton(
-                      icon: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: _isListening
-                            ? const Icon(Icons.mic, color: Colors.red, key: ValueKey('mic_on'))
-                            : const Icon(Icons.mic_none_rounded, color: AppColors.saffronPrimary, key: ValueKey('mic_off')),
-                      ),
-                      tooltip: _isListening ? 'Listening... Tap to stop' : 'Tap to speak',
-                      onPressed: _toggleVoiceInput,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: IconButton.filled(
-                      style: IconButton.styleFrom(backgroundColor: AppColors.saffronPrimary),
-                      icon: const Icon(Icons.arrow_upward, color: Colors.white, size: 20),
-                      onPressed: () => _sendMessage(_textController.text),
-                    ),
-                  ),
-                ],
-              ),
+        if (state.isChatLoading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 10),
+                Text('Yatra Mitra is planning your journey...', style: TextStyle(fontSize: 12, color: AppColors.subtleGrey)),
+              ],
             ),
           ),
-        ],
-      ),
+
+        // ChatGPT-style Sticky Pill Composer
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+            color: AppColors.pureWhite,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 4, 6, 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F2ED),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(color: AppColors.stoneBorder),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _textController,
+                          minLines: 1,
+                          maxLines: 5,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: _sendMessage,
+                          decoration: const InputDecoration(
+                            hintText: 'Ask Yatra Mitra AI...',
+                            hintStyle: TextStyle(fontSize: 14, color: AppColors.subtleGrey),
+                            border: InputBorder.none,
+                            contentPadding: EdgeInsets.symmetric(vertical: 10),
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: _isListening
+                              ? const Icon(Icons.mic, color: Colors.red, key: ValueKey('mic_on'))
+                              : const Icon(Icons.mic_none_rounded, color: AppColors.saffronPrimary, key: ValueKey('mic_off')),
+                        ),
+                        tooltip: _isListening ? 'Listening... Tap to stop' : 'Tap to speak',
+                        onPressed: _toggleVoiceInput,
+                      ),
+                      IconButton.filled(
+                        style: IconButton.styleFrom(backgroundColor: AppColors.darkSlate),
+                        icon: const Icon(Icons.arrow_upward, color: Colors.white, size: 18),
+                        onPressed: () => _sendMessage(_textController.text),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Yatra Mitra AI can make mistakes. Verify timings & advisories.',
+                  style: TextStyle(fontSize: 10.5, color: AppColors.subtleGrey),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: AppColors.pureWhite,
+      drawer: isWide ? null : Drawer(width: 272, child: _buildSidePanel(false)),
+      body: isWide
+          ? Row(
+              children: [
+                SizedBox(width: 268, child: _buildSidePanel(true)),
+                const VerticalDivider(width: 1, color: AppColors.stoneBorder),
+                Expanded(child: chatColumn),
+              ],
+            )
+          : chatColumn,
     );
   }
 
