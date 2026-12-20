@@ -555,31 +555,47 @@ class _HomeV2TabState extends State<HomeV2Tab> {
               ),
               const SizedBox(height: 16),
 
-              // Yatra Wellness (Steps & Hydration) Card
+              // Yatra Wellness (Steps & Hydration) Card — App Light Theme
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(18),
+                  color: AppColors.pureWhite,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.stoneBorder),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.darkSlate.withAlpha(12),
+                      blurRadius: 16,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        const Icon(
-                          Icons.favorite_rounded,
-                          color: Color(0xFF22C55E),
-                          size: 18,
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: AppColors.satvikGreen.withAlpha(24),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.favorite_rounded,
+                            color: AppColors.satvikGreen,
+                            size: 16,
+                          ),
                         ),
                         const SizedBox(width: 8),
                         const Expanded(
                           child: Text(
                             'Yatra Wellness • Today',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
+                              color: AppColors.darkSlate,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
                             ),
                           ),
                         ),
@@ -589,15 +605,15 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.white.withAlpha(24),
+                            color: AppColors.saffronPrimary.withAlpha(22),
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Text(
                             'Daily Goal',
                             style: TextStyle(
-                              color: Colors.white70,
+                              color: AppColors.saffronPrimary,
                               fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -611,8 +627,9 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(18),
+                              color: AppColors.templeStoneSurface,
                               borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.stoneBorder),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -621,14 +638,14 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                   children: [
                                     const Icon(
                                       Icons.directions_walk_rounded,
-                                      color: Color(0xFFFB923C),
+                                      color: AppColors.saffronPrimary,
                                       size: 16,
                                     ),
                                     const SizedBox(width: 4),
                                     const Text(
                                       'Steps',
                                       style: TextStyle(
-                                        color: Colors.white70,
+                                        color: AppColors.darkSlate,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -642,9 +659,9 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                       child: const Text(
                                         '+500',
                                         style: TextStyle(
-                                          color: Color(0xFFFB923C),
+                                          color: AppColors.saffronPrimary,
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
@@ -654,7 +671,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                 Text(
                                   '$_steps / $_stepsGoal',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.darkSlate,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -665,10 +682,11 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                   child: LinearProgressIndicator(
                                     value: (_steps / _stepsGoal).clamp(0.0, 1.0),
                                     minHeight: 5,
-                                    backgroundColor: Colors.white12,
+                                    backgroundColor:
+                                        AppColors.saffronPrimary.withAlpha(32),
                                     valueColor:
                                         const AlwaysStoppedAnimation<Color>(
-                                      Color(0xFFFB923C),
+                                      AppColors.saffronPrimary,
                                     ),
                                   ),
                                 ),
@@ -682,8 +700,9 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(18),
+                              color: AppColors.templeStoneSurface,
                               borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.stoneBorder),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -692,14 +711,14 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                   children: [
                                     const Icon(
                                       Icons.water_drop_rounded,
-                                      color: Color(0xFF38BDF8),
+                                      color: AppColors.peacockTeal,
                                       size: 16,
                                     ),
                                     const SizedBox(width: 4),
                                     const Text(
                                       'Water',
                                       style: TextStyle(
-                                        color: Colors.white70,
+                                        color: AppColors.darkSlate,
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -713,9 +732,9 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                       child: const Text(
                                         '+1',
                                         style: TextStyle(
-                                          color: Color(0xFF38BDF8),
+                                          color: AppColors.peacockTeal,
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                          fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
@@ -725,7 +744,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                 Text(
                                   '$_waterGlasses / $_waterGoal glasses',
                                   style: const TextStyle(
-                                    color: Colors.white,
+                                    color: AppColors.darkSlate,
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -737,10 +756,11 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                     value: (_waterGlasses / _waterGoal)
                                         .clamp(0.0, 1.0),
                                     minHeight: 5,
-                                    backgroundColor: Colors.white12,
+                                    backgroundColor:
+                                        AppColors.peacockTeal.withAlpha(32),
                                     valueColor:
                                         const AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF38BDF8),
+                                      AppColors.peacockTeal,
                                     ),
                                   ),
                                 ),
