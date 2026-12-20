@@ -1436,24 +1436,33 @@ After these artifacts are reviewed, proceed to the first implementation mileston
 
 ---
 
-## 22. CURRENT IMPLEMENTATION STATUS & PROGRESS (Updated Dec 2026)
+## 22. CURRENT IMPLEMENTATION STATUS & PROGRESS (Updated 2026-12-20)
 
-The project has successfully progressed through foundational architecture, Supabase backend development, wallet/payment integrations, social moments/predictions, and the Enterprise Admin & Operations Portal:
+Synced from [work_log_rationale.md](work_log_rationale.md), the project has progressed through foundational governance/architecture docs, Supabase backend development, wallet/payment integrations, social Moments/Explore/Reels, and the Enterprise Admin & Operations Web Panel:
 
-1. **Enterprise Admin & Operations Portal (Module 8)**:
-   - Server-side PostgreSQL RBAC (`platform_operator`, `platform_admin`), audit logging (`admin_audit_logs`), official notices, and audited RPCs.
-   - Responsive web dashboard (`AdminPanelScreen`, `lib/admin_main.dart`) covering 10 operational modules (Users, Businesses/KYC, Destinations, Moderation, Bookings/Disputes, Crowd Reports, Wallet/Withdrawals, Official Notices, Audit Logs, and Realtime App Sync).
+1. **Enterprise Admin & Operations Web Panel (Module 8)**:
+   - Server-side PostgreSQL RBAC (`is_platform_operator`, `is_platform_admin`), immutable audit logging (`admin_audit_logs`), `official_notices`, `sponsored_ads`, `support_reports`, and audited RPCs (`admin_dashboard_summary`, `admin_update_user_role`, `admin_verify_business`, `admin_bulk_verify_pending_businesses`, `admin_moderate_story`, `admin_resolve_dispute`, `admin_process_withdrawal`, `admin_publish_notice`, `admin_toggle_ad`, `admin_reply_support_report`).
+   - Standalone Web entrypoint (`lib/admin_main.dart`, `/admin` route) with auth-loading guard and `currentUserProvider`-reactive `AdminController` covering **14 modules**: Overview, Users & Roles, Businesses & KYC (with Bulk Verify Pending), Destinations CMS, Content Moderation, Bookings & Disputes, Crowd Reports, Wallet/UPI/Polls, Official Notices, Audit & Health (including `verify-razorpay-payment`), **Analytics & CSV** (one-click clipboard CSV export), **Attractions & Aarti Timings CMS**, **Sponsored Ads**, and **Support Queue**.
+   - Live SQL RPC & column fixes applied via `20261219000003_fix_admin_rpcs_and_columns.sql` (`kyc_status`, `resolved_at`, `processed_at`, and `NOT NULL` defaults on destination/attraction inserts).
 
-2. **Razorpay Payments & Webhook Reconciliation**:
-   - Supabase Edge Functions (`create-razorpay-order`, `verify-razorpay-payment`, `razorpay-webhook`) configured for HMAC-SHA256 signature verification and automated database reconciliation (wallet top-ups and booking status updates).
+2. **End-to-End App <-> Admin Live Synchronization**:
+   - `platform_sync_service.dart` wires `OfficialNoticesBanner` (Home feed), `SponsoredAdBannerCard` (Explore), and **Report / Support** dialog (`public.support_reports`) directly into the app.
+   - `AdminController` subscribes to a debounced Supabase Realtime channel (`admin-live-sync`) across 12 operational tables (`profiles`, `businesses`, `destinations`, `attractions`, `yatra_stories`, `bookings`, `disputes`, `yatra_upi_topups`, `yatra_withdrawal_requests`, `official_notices`, `sponsored_ads`, `support_reports`).
 
-3. **Wallet & Points Standardization (`1 Point = ₹1`)**:
-   - Standardized `1 pt = ₹1` conversion rule across UPI wallet top-ups, prediction reward pools, and booking checkouts. Atomic SQL RPCs (`credit_wallet_via_upi`, `debit_wallet_points`) ensure ledger integrity.
+3. **Razorpay Payments, Wallet & Blind Prediction Polls (`1 Point = ₹1`)**:
+   - Supabase Edge Functions (`create-razorpay-order`, `verify-razorpay-payment`, `razorpay-webhook`) handle order creation, HMAC-SHA256 verification, sandbox test fallback, and automated DB reconciliation.
+   - Standardized `1 pt = ₹1` across UPI top-ups, prediction reward pools, and booking checkouts with atomic RPCs (`credit_wallet_via_upi`, `debit_wallet_points`).
+   - Blind prediction polls with confirmation dialog, 4-digit Wallet PIN verification, and immutable locked picks.
 
-4. **Moments, Blind Predictions & Social Features**:
-   - Instagram-style ephemeral stories viewer with long-press pause, double-tap heart animations, public comments, and likes.
-   - Blind prediction polls with 4-digit Wallet PIN confirmation and immutable option locking.
-   - Live app-to-admin synchronization across 12 operational tables via Supabase Realtime with debounced auto-refresh.
+4. **Moments, Explore, Reels & Social Isolation**:
+   - Shared `InAppReelPlayer` uses the official YouTube IFrame Player API (`controls: 0`, `rel: 0`, `iv_load_policy: 3`, `playsinline: 1`, `disablekb: 1`, `fs: 0`) with app-native Play/Pause, persistent Mute/Unmute (unmuted by default), and seekable progress bar (`YTBridge`), with safe-area spacing in `VerticalReelsViewerScreen`.
+   - `ReelsFeedScreen` (Moments) and `VerticalReelsViewerScreen` (Explore) share `communityControllerProvider` for Like, Comment, and Share (including media URL on copy).
+   - Fixed messaging account-switch leakage (`MessagingController` watches `currentUserProvider` and resets its realtime channel) and YouTube sync/profile isolation (`creator_social_connections` with RLS, user-scoped `SharedPreferences` cache cleared on `signOut()`, and `InstagramProfileTab` filtered by `userId`).
+
+5. **Security & Verification Baseline**:
+   - Gemini traffic routed through the server-side `gemini-proxy` Edge Function so API keys never leave the server.
+   - Live Supabase schema audit completed against 38 tables and 805 functions; Flutter query/model mismatches resolved across admin, booking, wallet, and merchant repositories.
+   - Latest documented verification: `supabase db push` applied cleanly, `flutter analyze` passed with 0 errors across touched modules, and unit tests (`admin_controller_test.dart`, `prediction_wallet_controller_test.dart`, `messaging_controller_test.dart`, `youtube_channel_sync_service_test.dart`) passed.
 
 The objective is not simply to produce a Flutter application connected to Supabase.
 
