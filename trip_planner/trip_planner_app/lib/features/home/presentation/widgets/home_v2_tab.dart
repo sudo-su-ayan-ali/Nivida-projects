@@ -4,13 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/domain/models/user_profile.dart';
 
-/// Modern V2 Home tab inspired by Airbnb x Perplexity Travel:
-/// - AI Trip Search Pill
-/// - Story-style Destination Bubbles
-/// - Featured AI Pick Card
-/// - Live Aarti & Crowd Pulse Strip
-/// - Responsive 2x2 / 4-column Bento Grid (Services, Bookings, Yatra Mitra, Join Network)
-class HomeV2Tab extends StatefulWidget {
+/// Clean V2 Home tab focused on destinations, local services, bookings,
+/// Yatra Mitra, and partner onboarding.
+class HomeV2Tab extends StatelessWidget {
   final String displayName;
   final UserProfile? user;
 
@@ -20,31 +16,14 @@ class HomeV2Tab extends StatefulWidget {
     this.user,
   });
 
-  @override
-  State<HomeV2Tab> createState() => _HomeV2TabState();
-}
-
-class _HomeV2TabState extends State<HomeV2Tab> {
-  final _queryCtrl = TextEditingController();
-
   static const _destinations = [
-    ('Ambaji', 'A', 'Ambaji & Mount Abu 3 days', [Color(0xFFEA580C), Color(0xFFF59E0B)]),
-    ('Kashi', 'K', 'Varanasi 2 days senior friendly', [Color(0xFF0D9488), Color(0xFF06B6D4)]),
-    ('Somnath', 'S', 'Somnath Jyotirlinga weekend', [Color(0xFF1D4ED8), Color(0xFF3B82F6)]),
-    ('Dwarka', 'D', 'Dwarka & Bet Dwarka 2 days', [Color(0xFF7C3AED), Color(0xFFA855F7)]),
-    ('Mt. Abu', 'M', 'Mount Abu family trip', [Color(0xFF059669), Color(0xFF10B981)]),
-    ('Rishikesh', 'R', 'Rishikesh spiritual retreat', [Color(0xFFBE123C), Color(0xFFF43F5E)]),
+    ('Ambaji', 'A', [Color(0xFFEA580C), Color(0xFFF59E0B)]),
+    ('Kashi', 'K', [Color(0xFF0D9488), Color(0xFF06B6D4)]),
+    ('Somnath', 'S', [Color(0xFF1D4ED8), Color(0xFF3B82F6)]),
+    ('Dwarka', 'D', [Color(0xFF7C3AED), Color(0xFFA855F7)]),
+    ('Mt. Abu', 'M', [Color(0xFF059669), Color(0xFF10B981)]),
+    ('Rishikesh', 'R', [Color(0xFFBE123C), Color(0xFFF43F5E)]),
   ];
-
-  @override
-  void dispose() {
-    _queryCtrl.dispose();
-    super.dispose();
-  }
-
-  void _openPlanner() {
-    context.push('/planner');
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +45,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Namaste, ${widget.displayName}',
+                          'Namaste, $displayName',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -76,7 +55,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                         ),
                         const SizedBox(height: 2),
                         const Text(
-                          'Plan your next Yatra',
+                          'Explore Bharat Yatra',
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
@@ -91,8 +70,8 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                     radius: 20,
                     backgroundColor: AppColors.saffronPrimary.withAlpha(28),
                     child: Text(
-                      widget.displayName.isNotEmpty
-                          ? widget.displayName[0].toUpperCase()
+                      displayName.isNotEmpty
+                          ? displayName[0].toUpperCase()
                           : 'Y',
                       style: const TextStyle(
                         fontWeight: FontWeight.w800,
@@ -102,68 +81,78 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
-              // AI Trip Search Pill
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
-                decoration: BoxDecoration(
-                  color: AppColors.pureWhite,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: const Color(0xFFECE7DF), width: 1.5),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withAlpha(14),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: Color(0xFFEA580C),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _queryCtrl,
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: (_) => _openPlanner(),
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: 'Ask AI: 3-day Ambaji trip under ₹10k...',
-                          hintStyle: TextStyle(
-                            fontSize: 13.5,
-                            color: Color(0xFF94A3B8),
+              // AI Chat & Plan (Yatra Mitra) Hero Card
+              Material(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(22),
+                child: InkWell(
+                  onTap: () => context.push('/yatra-mitra'),
+                  borderRadius: BorderRadius.circular(22),
+                  child: Padding(
+                    padding: const EdgeInsets.all(18),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF97316).withAlpha(42),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFFFB923C),
+                            size: 26,
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    FilledButton(
-                      onPressed: _openPlanner,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF97316),
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 10,
+                        const SizedBox(width: 14),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'AI Chat & Trip Assistant',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(height: 3),
+                              Text(
+                                'Ask Yatra Mitra to plan & guide your journey.',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                        shape: const StadiumBorder(),
-                      ),
-                      child: const Text(
-                        'Plan',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF97316),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Text(
+                            'Chat',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12.5,
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: 18),
@@ -178,9 +167,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                   itemBuilder: (context, i) {
                     final d = _destinations[i];
                     return GestureDetector(
-                      onTap: () {
-                        setState(() => _queryCtrl.text = d.$3);
-                      },
+                      onTap: () => context.push('/services'),
                       child: Column(
                         children: [
                           Container(
@@ -203,7 +190,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                                   width: 2.5,
                                 ),
                                 gradient: LinearGradient(
-                                  colors: d.$4,
+                                  colors: d.$3,
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
@@ -232,213 +219,6 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                       ),
                     );
                   },
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              // AI Pick for You Header
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'AI Pick for You',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFF0F172A),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _openPlanner,
-                    child: const Text(
-                      'Customize',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFEA580C),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-
-              // Featured AI Itinerary Card
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.pureWhite,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFECE7DF)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withAlpha(12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    Container(
-                      height: 146,
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color(0xFF7C2D12),
-                            Color(0xFFEA580C),
-                            Color(0xFFF59E0B),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _GlassChip('Senior-Friendly'),
-                              _GlassChip('Satvik Food'),
-                              _GlassChip('3 Days'),
-                            ],
-                          ),
-                          const Text(
-                            'Ambaji & Mount Abu',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Gabbar Ropeway • Dilwara • Nakki Lake',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: Color(0xFF475569),
-                                  ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  'Est. ₹8,900 / family',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF059669),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          OutlinedButton(
-                            onPressed: _openPlanner,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: const Color(0xFF0F172A),
-                              side: const BorderSide(
-                                color: Color(0xFF0F172A),
-                                width: 1.4,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Text(
-                              'Open Plan',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Live Aarti & Crowd Pulse Strip
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF22C55E),
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF22C55E).withAlpha(110),
-                            blurRadius: 8,
-                            spreadRadius: 2,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Aarti Live & Crowd Pulse',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                            ),
-                          ),
-                          Text(
-                            'Ambaji: Moderate wait • 25 min',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.push('/aarti-live'),
-                      style: TextButton.styleFrom(
-                        backgroundColor: Colors.white.withAlpha(34),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                      child: const Text(
-                        'Watch',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ),
               const SizedBox(height: 20),
@@ -497,30 +277,6 @@ class _HomeV2TabState extends State<HomeV2Tab> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GlassChip extends StatelessWidget {
-  final String label;
-  const _GlassChip(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withAlpha(56),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
         ),
       ),
     );

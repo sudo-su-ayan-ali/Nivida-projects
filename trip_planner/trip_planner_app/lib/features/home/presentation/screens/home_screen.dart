@@ -393,18 +393,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 const SizedBox(height: 12),
                 _buildCreationOption(
                   ctx,
-                  icon: Icons.add_road_rounded,
-                  title: 'Create Custom Pilgrimage Plan',
-                  subtitle: 'Craft and share your own personalized pilgrimage itinerary',
-                  color: AppColors.marigoldSecondary,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    context.push('/planner');
-                  },
-                ),
-                const SizedBox(height: 12),
-                _buildCreationOption(
-                  ctx,
                   icon: Icons.storefront_rounded,
                   title: 'Register Local Pilgrim Service',
                   subtitle: 'List your dharamshala, taxi, bhojanalaya, or guide service',
