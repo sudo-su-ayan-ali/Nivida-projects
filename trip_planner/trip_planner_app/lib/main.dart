@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app/app.dart';
+import 'core/services/wellness_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(WellnessService.instance.initialize());
 
   const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',

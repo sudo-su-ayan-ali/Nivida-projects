@@ -2495,3 +2495,133 @@ This document serves as the chronological audit trail and engineering decision r
   - `trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`: Replaced `_buildHomeDashboard(...)` with `HomeV2Tab(displayName: displayName, user: user)` and removed unused `_buildHomeDashboard` and `app_theme.dart` import. Existing AppBar (`+` Create, Support, SOS), `OfficialNoticesBanner`, `OfflineBanner`, and 5-tab floating bottom dock are preserved.
 - **Verification**:
   - `flutter analyze trip_planner_app/lib/features/home/presentation/widgets/home_v2_tab.dart trip_planner_app/lib/features/home/presentation/screens/home_screen.dart`: 0 errors, 0 warnings (after removing unused import; 3 minor pre-existing/const info hints).
+
+
+---
+
+## 2026-12-20 — Yatra Mitra AI Phone Layout Fixes & Yatra Wellness Auto-Steps + Background Notifications
+- **Task / Feature**:
+  1. Fixed phone status-bar overlay & overflow bugs in `YatraMitraChatScreen`.
+  2. Upgraded `YatraWellnessCard` with hardware pedometer auto step-counting and scheduled background local notifications for water intake, daily step goal check-ins, and medicine/rest reminders.
+- **Rationale**:
+  - `YatraMitraChatScreen` wrapped `SafeArea` *inside* a fixed `height: 54` `Container`, crushing header content on notched phones; place card badge row could overflow horizontally on narrow screens.
+  - `YatraWellnessCard` previously relied solely on manual `+500` taps and non-notifying `SharedPreferences` lists. Real pilgrims need automatic step tracking and OS-scheduled reminders that fire even when the app is killed or in the background.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart`
+  - `trip_planner_app/pubspec.yaml` (`pedometer`, `flutter_local_notifications`, `timezone`)
+  - `trip_planner_app/android/app/src/main/AndroidManifest.xml` (`ACTIVITY_RECOGNITION`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, `SCHEDULE_EXACT_ALARM`, and notification boot receivers)
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/yatra_wellness_card.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Attempted `flutter analyze trip_planner_app/lib/features/innovations/presentation/screens/yatra_mitra_chat_screen.dart`: `flutter: command not found` in this sandbox environment.
+  - Run `flutter pub get && flutter analyze && flutter test` in an environment with Flutter in `PATH`.
+- **Next Actions / Open Questions**:
+  - Clarify which specific features the user wants removed from `YatraMitraChatScreen`.
+  - Test pedometer auto-counting and scheduled notifications on a physical Android/iOS device (emulators lack hardware step sensors).
+
+
+---
+
+## 2026-12-20 — Dedicated Yatra Wellness Screen (`/wellness`) & Local Timezone Alarm Fix
+- **Task / Feature**:
+  1. Fixed local notification timezone bug (`tz.local` defaulted to UTC) and upgraded scheduling to `AndroidScheduleMode.exactAllowWhileIdle` with `Importance.max` / `Priority.max`.
+  2. Created dedicated `YatraWellnessScreen` (`/wellness`) with 14-day steps history, 14-day water history, distance/calorie estimates, background notification toggles, `TimeOfDay`-picked medicine/rest reminders, and nearby pilgrim essentials.
+  3. Made tapping `YatraWellnessCard` navigate to `/wellness`.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/yatra_wellness_screen.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/yatra_wellness_card.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter` not in `PATH` in this environment; user will verify via hot restart (`R`) on RMX3710.
+
+
+---
+
+## 2026-12-20 — Heads-Up System Tray Notifications Upgrade (`yatra_wellness_reminders_v2`)
+- **Task / Feature**: Upgraded `WellnessService` to deliver true Android heads-up / notification-shade alerts (banner + sound + vibration + lock-screen visibility) and initialized the service at app startup.
+- **Rationale**: Android permanently caches notification channel importance after first creation. Bumping to `yatra_wellness_reminders_v2` with `Importance.max`, `Priority.max`, `NotificationVisibility.public`, `AndroidNotificationCategory.reminder`, `channelShowBadge: true`, and calling `WellnessService.instance.initialize()` in `main.dart` ensures reminders behave like standard OS push notifications even on strict OEM ROMs (e.g., Realme UI).
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/main.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter` not in `PATH` in this environment; user to verify via hot restart (`R`) / rebuild and **Send Test Notification Now**.
+
+
+---
+
+## 2026-12-20 — Exact Alarm Permissions, Local Timezone Configuration & AI Pick Auto-Rotation
+- **Task / Feature**:
+  1. Fixed scheduled reminder alarms on Android 14+ / Realme UI by adding `USE_EXACT_ALARM`, `WAKE_LOCK`, and `VIBRATE` permissions in `AndroidManifest.xml`.
+  2. Configured `tz.setLocalLocation()` to match the device's real UTC offset (`Asia/Kolkata` for IST `+05:30`) so `zonedSchedule` with `DateTimeComponents.time` never schedules in UTC.
+  3. Added `scheduleTestAlarmInSeconds(10)` and a **Test 10s Alarm** button in `YatraWellnessScreen`, plus explicit mode/error reporting in the snackbar.
+  4. Fixed destination bubble edge clipping (`Ambaji`, `Kashi`, `Somnath`, `Dwarka`, etc.) and added 6-second auto-rotation across 6 pan-India circuits in `HomeV2Tab`'s **AI Pick for You** card.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/android/app/src/main/AndroidManifest.xml`
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/yatra_wellness_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/home_v2_tab.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - `flutter` not in `PATH` in this environment; user must run a **full rebuild** (`flutter run -d 192.168.1.3:5555`) because `AndroidManifest.xml` changed.
+
+
+---
+
+## 2026-12-20 — Fix Reminder Alarm Initialization Race, Auto-Restore, Time Picker & Diagnostics
+- **Task / Feature**:
+  1. Fixed concurrent initialization race condition in `WellnessService.initialize()` by memoizing `_initFuture` so callers (`main.dart`, `YatraWellnessScreen`, `YatraWellnessCard`) wait for plugin + timezone setup before calling `zonedSchedule`.
+  2. Added `_restoreScheduledAlarms()` on startup to automatically re-register saved water, step-goal, and medicine reminders with the OS `AlarmManager`.
+  3. Ensured `setWaterRemindersEnabled()` and `setStepGoalReminderEnabled()` await `initialize()` and return accurate status messages, and exposed `canScheduleExactAlarms()`, `requestExactAlarmsPermission()`, and `getPendingReminders()`.
+  4. Hardened `WellnessService.parseHourMinute()` (exposed `@visibleForTesting`) to handle Android 15 narrow no-break spaces (`\u202F`, `\u00A0`), `a.m.`/`p.m.`, and strict 12h/24h validation.
+  5. Updated `YatraWellnessScreen` to default new reminders to +5 minutes from now (instead of current minute rolling to tomorrow), display exact-alarm permission warning if off, show live OS pending alarm count, and display SnackBar confirmation for water/step/medicine changes.
+  6. Updated `YatraWellnessCard._showRemindersSheet()` to use `showTimePicker` instead of raw text input (preventing unparseable `"Daily"` entries) and show SnackBar feedback.
+  7. Added unit tests in `trip_planner_app/test/wellness_service_test.dart`.
+- **Rationale**: Ensures reminder alarms are reliably registered, persisted across restarts/updates, parseable across Android locales, and transparently verifiable from the UI.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/yatra_wellness_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/yatra_wellness_card.dart`
+  - `trip_planner_app/test/wellness_service_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Device check via `adb -s 192.168.1.3:5555`: Android 15, `com.bharatyatra.app` installed at `2026-12-20 14:15:33` (`POST_NOTIFICATIONS: granted=true`, `exactAllowReason=permission`, `yatra_wellness_reminders_v2` `mImportance=5`).
+  - `flutter analyze lib/core/services/wellness_service.dart lib/features/home/presentation/screens/yatra_wellness_screen.dart lib/features/home/presentation/widgets/yatra_wellness_card.dart test/wellness_service_test.dart`: `No issues found! (ran in 20.4s)`.
+  - `flutter test test/wellness_service_test.dart`: `00:00 +4: All tests passed!`.
+- **Next Actions / Open Questions**:
+  - Rebuild & install the updated APK on `192.168.1.3:5555` (`flutter run -d 192.168.1.3:5555`) to verify live alarm firing and the new UI status readout (also brings `USE_EXACT_ALARM` from `AndroidManifest.xml` into the installed build).
+
+
+---
+
+## 2026-12-20 — Recreate Background Notifications & Medicine/Rest Reminders Architecture
+- **Task / Feature**:
+  1. **Typed Reminder Model (`trip_planner_app/lib/core/models/wellness_reminder.dart`)**:
+     - Added `WellnessReminder` and `WellnessReminderCategory` (`medicine`, `rest`, `hydration`, `activity`) with stable OS notification ID slots, `enabled` toggle, daily auto-resetting `completedDate` (`isCompletedOn`), `nextTriggerTime` / `Today` or `Tomorrow` labels, JSON serialization, and automatic migration from legacy `yatra_wellness_meds_v1`.
+  2. **Dedicated Alarm & Notification Engine (`trip_planner_app/lib/core/services/wellness_reminder_service.dart`)**:
+     - Created fresh Android notification channels (`yatra_wellness_alarms_v3` with `AudioAttributesUsage.alarm` / `AndroidNotificationCategory.alarm` / `Importance.max`, and `yatra_wellness_hydration_v3`) so OEM ROMs do not reuse stale importance settings.
+     - Memoized initialization, timezone setup (`Asia/Kolkata` + offset lookup), `NotificationHealthStatus` diagnostics, structured `ScheduleSyncResult`, `restoreAllAlarms()`, `sendInstantTestNotification()`, and `scheduleTestAlarm(Duration)`.
+     - Simplified `WellnessService` to handle hardware pedometer step tracking and delegate all notifications to `WellnessReminderService` (preventing duplicate initialization).
+  3. **Recreated Reusable UI (`trip_planner_app/lib/features/home/presentation/widgets/wellness_reminders_section.dart`)**:
+     - Built `BackgroundNotificationsCard` (live permission/exact-alarm/timezone/active-count pills, water & step toggles, **Test Now**, **Test 10s Alarm**, **Re-sync All**) and `PersonalRemindersCard` (category badges, time pills, Today/Tomorrow labels, alarm switch, done-today check, edit/delete, empty state) plus `showWellnessReminderSheet()` (validated Add/Edit sheet with category chips, `showTimePicker`, and quick presets).
+  4. **Wired `YatraWellnessScreen` & `YatraWellnessCard`** to the single shared model, service, and UI widgets.
+  5. **Added Unit Tests** in `trip_planner_app/test/wellness_reminder_test.dart`.
+- **Rationale**: Eliminates duplicated reminder logic, legacy text-only time inputs, stale Android notification channels, and silent scheduling failures.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/core/models/wellness_reminder.dart`
+  - `trip_planner_app/lib/core/services/wellness_reminder_service.dart`
+  - `trip_planner_app/lib/core/services/wellness_service.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/wellness_reminders_section.dart`
+  - `trip_planner_app/lib/features/home/presentation/screens/yatra_wellness_screen.dart`
+  - `trip_planner_app/lib/features/home/presentation/widgets/yatra_wellness_card.dart`
+  - `trip_planner_app/test/wellness_reminder_test.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Fixed `Future<void>.delayed` explicit type argument warning in `wellness_reminders_section.dart`.
+  - `flutter analyze lib/core/models/wellness_reminder.dart lib/core/services/wellness_reminder_service.dart lib/core/services/wellness_service.dart lib/features/home/presentation/widgets/wellness_reminders_section.dart lib/features/home/presentation/screens/yatra_wellness_screen.dart lib/features/home/presentation/widgets/yatra_wellness_card.dart test/wellness_service_test.dart test/wellness_reminder_test.dart`: `No issues found! (ran in 6.0s)`.
+  - `flutter test test/wellness_service_test.dart test/wellness_reminder_test.dart`: `00:00 +9: All tests passed!`.
+- **Next Actions / Open Questions**:
+  - Rebuild on your phone (`flutter run -d 192.168.1.3:5555`), check the live status pills, and tap **Test Now** and **Test 10s Alarm**.

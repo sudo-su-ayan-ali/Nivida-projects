@@ -22,6 +22,7 @@ import '../../features/community/presentation/screens/story_composer_screen.dart
 import '../../features/community/presentation/screens/photo_uploader_screen.dart';
 import '../../features/admin/presentation/screens/admin_panel_screen.dart';
 import '../../features/home/presentation/screens/home_screen.dart';
+import '../../features/home/presentation/screens/yatra_wellness_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
@@ -67,6 +68,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const CompleteProfileScreen(),
       ),
       GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
+      GoRoute(
+        path: '/wellness',
+        builder: (context, state) => const YatraWellnessScreen(),
+      ),
       GoRoute(
         path: '/explore',
         builder: (context, state) => const DiscoveryScreen(),

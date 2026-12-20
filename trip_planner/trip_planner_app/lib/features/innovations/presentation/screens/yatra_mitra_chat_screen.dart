@@ -414,47 +414,54 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
       children: [
         // Minimal ChatGPT-style Top Bar
         Container(
-          height: 54,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: const BoxDecoration(
             color: AppColors.pureWhite,
             border: Border(bottom: BorderSide(color: AppColors.stoneBorder)),
           ),
           child: SafeArea(
             bottom: false,
-            child: Row(
-              children: [
-                if (!isWide)
-                  IconButton(
-                    icon: const Icon(Icons.menu_rounded),
-                    tooltip: 'Conversations',
-                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                  ),
-                const SizedBox(width: 4),
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.saffronPrimary,
-                    shape: BoxShape.circle,
-                  ),
+            child: SizedBox(
+              height: 56,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    if (!isWide)
+                      IconButton(
+                        icon: const Icon(Icons.menu_rounded),
+                        tooltip: 'Conversations',
+                        onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                      ),
+                    const SizedBox(width: 4),
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        color: AppColors.saffronPrimary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Yatra Mitra AI',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.darkSlate,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.edit_note_rounded),
+                      tooltip: 'New chat',
+                      onPressed: _startNewChat,
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  'Yatra Mitra AI',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.darkSlate,
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(Icons.edit_note_rounded),
-                  tooltip: 'New chat',
-                  onPressed: _startNewChat,
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -463,8 +470,8 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
         Expanded(
           child: visibleMessages.isEmpty
               ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -472,7 +479,7 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
                           'Where are we travelling today?',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 22,
+                            fontSize: 21,
                             fontWeight: FontWeight.w800,
                             color: AppColors.darkSlate,
                           ),
@@ -607,6 +614,7 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
                 const SizedBox(height: 4),
                 const Text(
                   'Yatra Mitra AI can make mistakes. Verify timings & advisories.',
+                  textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 10.5, color: AppColors.subtleGrey),
                 ),
               ],
@@ -780,7 +788,11 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Partner Status Badge Row
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
@@ -804,18 +816,21 @@ class _YatraMitraChatScreenState extends ConsumerState<YatraMitraChatScreen> {
                       color: isImpaneled ? AppColors.satvikGreen : Colors.blueGrey,
                     ),
                     const SizedBox(width: 4),
-                    Text(
-                      isImpaneled ? 'Verified Yatra Partner' : 'Non-Impaneled • Public Listing',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                        color: isImpaneled ? AppColors.satvikGreen : Colors.blueGrey.shade800,
+                    Flexible(
+                      child: Text(
+                        isImpaneled ? 'Verified Yatra Partner' : 'Non-Impaneled • Public Listing',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: isImpaneled ? AppColors.satvikGreen : Colors.blueGrey.shade800,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
               if (place.rating != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

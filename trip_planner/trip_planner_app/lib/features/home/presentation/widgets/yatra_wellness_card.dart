@@ -2,10 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/models/wellness_reminder.dart';
+import '../../../../core/services/wellness_reminder_service.dart';
+import '../../../../core/services/wellness_service.dart';
+import 'wellness_reminders_section.dart';
 
 /// Light-themed Yatra Wellness dashboard card matching the Bharat Yatra design system:
 /// - Persistent daily Steps & Water tracking (`SharedPreferences`)
@@ -25,13 +30,17 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
   static const _stepsGoal = 8000;
   static const _waterGoal = 8;
   static const _logKey = 'yatra_wellness_log_v1';
-  static const _medsKey = 'yatra_wellness_meds_v1';
 
   int _steps = 0;
   int _water = 0;
   int _streak = 0;
+  bool _autoStepsActive = false;
+  bool _waterNotifEnabled = false;
+  bool _stepNotifEnabled = false;
+  StreamSubscription<int>? _stepSub;
   Map<String, Map<String, int>> _history = {};
-  List<Map<String, dynamic>> _reminders = [];
+  List<WellnessReminder> _reminders = [];
+  final WellnessReminderService _reminderSvc = WellnessReminderService.instance;
 
   String get _todayKey {
     final now = DateTime.now();
@@ -42,12 +51,43 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
   void initState() {
     super.initState();
     _loadData();
+    _initWellnessService();
+  }
+
+  Future<void> _initWellnessService() async {
+    final svc = WellnessService.instance;
+    await svc.initialize();
+    await _reminderSvc.initialize();
+    final waterEnabled = await _reminderSvc.isWaterReminderEnabled();
+    final stepEnabled = await _reminderSvc.isStepReminderEnabled();
+    if (!mounted) return;
+    setState(() {
+      _autoStepsActive = svc.sensorAvailable;
+      _waterNotifEnabled = waterEnabled;
+      _stepNotifEnabled = stepEnabled;
+    });
+    unawaited(_stepSub?.cancel());
+    _stepSub = svc.dailyStepsStream.listen((autoSteps) {
+      if (!mounted) return;
+      if (autoSteps > _steps || !_autoStepsActive) {
+        setState(() {
+          _autoStepsActive = true;
+          _steps = autoSteps > _steps ? autoSteps : _steps;
+        });
+        _saveToday();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _stepSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadData() async {
     final prefs = await SharedPreferences.getInstance();
     final rawLog = prefs.getString(_logKey);
-    final rawMeds = prefs.getString(_medsKey);
 
     final loadedHistory = <String, Map<String, int>>{};
     if (rawLog != null && rawLog.isNotEmpty) {
@@ -64,27 +104,14 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
     }
 
     final today = loadedHistory[_todayKey] ?? {'steps': 0, 'water': 0};
-    final loadedMeds = <Map<String, dynamic>>[];
-    if (rawMeds != null && rawMeds.isNotEmpty) {
-      try {
-        final list = jsonDecode(rawMeds) as List<dynamic>;
-        for (final item in list) {
-          loadedMeds.add(Map<String, dynamic>.from(item as Map));
-        }
-      } catch (_) {}
-    } else {
-      loadedMeds.addAll([
-        {'title': 'Morning Hydration & Walk', 'time': '07:00 AM', 'done': false},
-        {'title': 'Afternoon Rest Break', 'time': '02:00 PM', 'done': false},
-      ]);
-    }
+    final loadedReminders = await _reminderSvc.loadReminders();
 
     if (!mounted) return;
     setState(() {
       _history = loadedHistory;
       _steps = today['steps'] ?? 0;
       _water = today['water'] ?? 0;
-      _reminders = loadedMeds;
+      _reminders = loadedReminders;
       _streak = _calculateStreak(loadedHistory);
     });
   }
@@ -115,9 +142,21 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
     await prefs.setString(_logKey, jsonEncode(_history));
   }
 
-  Future<void> _saveReminders() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_medsKey, jsonEncode(_reminders));
+  Future<void> _saveReminders(
+    List<WellnessReminder> nextList, {
+    bool showFeedback = true,
+  }) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    setState(() => _reminders = nextList);
+    final result = await _reminderSvc.saveAndSyncReminders(nextList);
+    if (showFeedback && mounted) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(result.message),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   Future<void> _openNearbyEssentials(String query) async {
@@ -128,124 +167,163 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
   }
 
   void _showRemindersSheet() {
-    final titleCtrl = TextEditingController();
-    final timeCtrl = TextEditingController(text: '08:00 AM');
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.pureWhite,
+      backgroundColor: const Color(0xFFF7F5F0),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        builder: (ctx, setSheet) => DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.72,
+          maxChildSize: 0.92,
+          minChildSize: 0.45,
+          builder: (ctx, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
             children: [
-              const Text(
-                'Medicine & Rest Reminders',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.darkSlate,
-                ),
-              ),
-              const SizedBox(height: 10),
-              ..._reminders.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final r = entry.value;
-                return CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeColor: AppColors.satvikGreen,
-                  value: (r['done'] as bool?) ?? false,
-                  title: Text(
-                    r['title'] as String? ?? '',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.darkSlate,
-                    ),
-                  ),
-                  subtitle: Text(r['time'] as String? ?? ''),
-                  secondary: IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                    onPressed: () {
-                      setSheet(() => _reminders.removeAt(idx));
-                      setState(() {});
-                      _saveReminders();
-                    },
-                  ),
-                  onChanged: (v) {
-                    setSheet(() => _reminders[idx]['done'] = v ?? false);
-                    setState(() {});
-                    _saveReminders();
-                  },
-                );
-              }),
-              const Divider(),
               Row(
                 children: [
-                  Expanded(
-                    flex: 2,
-                    child: TextField(
-                      controller: titleCtrl,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: 'Add reminder (e.g. BP tablet)',
+                  const Expanded(
+                    child: Text(
+                      'Wellness Reminders',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.darkSlate,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: timeCtrl,
-                      decoration: const InputDecoration(
-                        isDense: true,
-                        hintText: 'Time',
-                      ),
-                    ),
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      context.push('/wellness');
+                    },
+                    child: const Text('Full Screen'),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.saffronPrimary,
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () {
-                  final t = titleCtrl.text.trim();
-                  if (t.isEmpty) return;
-                  setSheet(() {
-                    _reminders.add({
-                      'title': t,
-                      'time': timeCtrl.text.trim().isEmpty
-                          ? 'Daily'
-                          : timeCtrl.text.trim(),
-                      'done': false,
-                    });
-                  });
-                  setState(() {});
-                  _saveReminders();
-                  titleCtrl.clear();
+              const SizedBox(height: 8),
+              PersonalRemindersCard(
+                reminders: _reminders,
+                onAdd: () async {
+                  final saved = await showWellnessReminderSheet(
+                    context: ctx,
+                    nextId: _reminderSvc.nextAvailableId(_reminders),
+                  );
+                  if (saved == null) return;
+                  final nextList = [..._reminders, saved];
+                  setSheet(() => _reminders = nextList);
+                  await _saveReminders(nextList);
                 },
-                child: const Text('Add Reminder'),
+                onEdit: (rem) async {
+                  final saved = await showWellnessReminderSheet(
+                    context: ctx,
+                    existing: rem,
+                    nextId: rem.id,
+                  );
+                  if (saved == null) return;
+                  final nextList = _reminders
+                      .map((r) => r.id == rem.id ? saved : r)
+                      .toList();
+                  setSheet(() => _reminders = nextList);
+                  await _saveReminders(nextList);
+                },
+                onDelete: (rem) async {
+                  final nextList =
+                      _reminders.where((r) => r.id != rem.id).toList();
+                  setSheet(() => _reminders = nextList);
+                  await _saveReminders(nextList);
+                },
+                onToggleEnabled: (rem, enabled) async {
+                  final nextList = _reminders
+                      .map(
+                        (r) =>
+                            r.id == rem.id ? r.copyWith(enabled: enabled) : r,
+                      )
+                      .toList();
+                  setSheet(() => _reminders = nextList);
+                  await _saveReminders(nextList);
+                },
+                onToggleDoneToday: (rem) async {
+                  final today = WellnessReminder.dateKey(DateTime.now());
+                  final done = rem.isCompletedOn(DateTime.now());
+                  final nextList = _reminders
+                      .map(
+                        (r) => r.id == rem.id
+                            ? r.copyWith(
+                                completedDate: done ? null : today,
+                                clearCompletedDate: done,
+                              )
+                            : r,
+                      )
+                      .toList();
+                  setSheet(() => _reminders = nextList);
+                  await _saveReminders(nextList, showFeedback: false);
+                },
+              ),
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                activeThumbColor: AppColors.peacockTeal,
+                title: const Text(
+                  'Water intake alerts',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  '9 AM, 12 PM, 3 PM, 6 PM & 8 PM daily',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+                value: _waterNotifEnabled,
+                onChanged: (val) async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  setSheet(() => _waterNotifEnabled = val);
+                  setState(() => _waterNotifEnabled = val);
+                  final res = await _reminderSvc.setWaterRemindersEnabled(val);
+                  if (!mounted) return;
+                  messenger?.showSnackBar(
+                    SnackBar(
+                      content: Text(res.message),
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                },
+              ),
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                activeThumbColor: AppColors.saffronPrimary,
+                title: const Text(
+                  'Daily step goal check-in',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                ),
+                subtitle: const Text(
+                  'Evening check-in at 7:00 PM',
+                  style: TextStyle(fontSize: 11.5),
+                ),
+                value: _stepNotifEnabled,
+                onChanged: (val) async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
+                  setSheet(() => _stepNotifEnabled = val);
+                  setState(() => _stepNotifEnabled = val);
+                  final res = await _reminderSvc.setStepGoalReminderEnabled(
+                    val,
+                    _stepsGoal,
+                  );
+                  if (!mounted) return;
+                  messenger?.showSnackBar(
+                    SnackBar(
+                      content: Text(res.message),
+                      duration: const Duration(seconds: 3),
+                    ),
+                  );
+                },
               ),
             ],
           ),
         ),
       ),
-    ).whenComplete(
-      () => Future.delayed(const Duration(milliseconds: 500), () {
-        titleCtrl.dispose();
-        timeCtrl.dispose();
-      }),
     );
   }
 
@@ -365,7 +443,10 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
         ? 'Goal Complete! +10 Wellness pts'
         : 'Tip: Drink extra water during warm temple hours.';
 
-    return Container(
+    return InkWell(
+      onTap: () => context.push('/wellness'),
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.pureWhite,
@@ -457,20 +538,41 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
                             ),
                           ),
                           const Spacer(),
-                          GestureDetector(
-                            onTap: () {
-                              setState(() => _steps = (_steps + 500).clamp(0, 30000));
-                              _saveToday();
-                            },
-                            child: const Text(
-                              '+500',
-                              style: TextStyle(
-                                color: AppColors.saffronPrimary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                          if (_autoStepsActive)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.satvikGreen.withAlpha(24),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'Auto',
+                                style: TextStyle(
+                                  color: AppColors.satvikGreen,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            )
+                          else
+                            GestureDetector(
+                              onTap: () {
+                                setState(() =>
+                                    _steps = (_steps + 500).clamp(0, 30000));
+                                _saveToday();
+                              },
+                              child: const Text(
+                                '+500',
+                                style: TextStyle(
+                                  color: AppColors.saffronPrimary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -628,6 +730,7 @@ class _YatraWellnessCardState extends State<YatraWellnessCard> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

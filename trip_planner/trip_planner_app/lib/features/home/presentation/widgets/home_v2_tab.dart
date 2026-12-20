@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
@@ -28,6 +30,64 @@ class HomeV2Tab extends StatefulWidget {
 
 class _HomeV2TabState extends State<HomeV2Tab> {
   final _queryCtrl = TextEditingController();
+  Timer? _aiPickTimer;
+  int _aiPickIndex = 0;
+
+  static const _aiPicks = [
+    (
+      title: 'Ambaji & Mount Abu',
+      highlights: 'Gabbar Ropeway • Dilwara • Nakki Lake',
+      chips: ['Senior-Friendly', 'Satvik Food', '3 Days'],
+      prompt: '3-day Ambaji & Mount Abu senior-friendly satvik trip',
+      colors: [Color(0xFF7C2D12), Color(0xFFEA580C), Color(0xFFF59E0B)],
+    ),
+    (
+      title: 'Kashi & Ayodhya',
+      highlights: 'Kashi Vishwanath • Ganga Aarti • Ram Mandir',
+      chips: ['Spiritual', 'Senior-Friendly', '3 Days'],
+      prompt: '3-day Kashi Vishwanath and Ayodhya Ram Mandir itinerary',
+      colors: [Color(0xFF115E59), Color(0xFF0D9488), Color(0xFF06B6D4)],
+    ),
+    (
+      title: 'Somnath & Dwarka',
+      highlights: 'Jyotirlinga Darshan • Dwarkadhish • Bet Dwarka',
+      chips: ['Coastal Yatra', 'Family', '3 Days'],
+      prompt: '3-day Somnath and Dwarka family pilgrimage plan',
+      colors: [Color(0xFF1E3A8A), Color(0xFF1D4ED8), Color(0xFF3B82F6)],
+    ),
+    (
+      title: 'Rishikesh & Haridwar',
+      highlights: 'Har Ki Pauri • Triveni Ghat • Ram Jhula',
+      chips: ['Yoga & Peace', 'Budget', '2 Days'],
+      prompt: '2-day Haridwar and Rishikesh spiritual retreat',
+      colors: [Color(0xFF881337), Color(0xFFBE123C), Color(0xFFF43F5E)],
+    ),
+    (
+      title: 'Ujjain & Omkareshwar',
+      highlights: 'Mahakaleshwar • Mahakal Lok • Narmada Ghat',
+      chips: ['Jyotirlinga', '2 Days', 'Satvik Food'],
+      prompt: '2-day Ujjain Mahakaleshwar and Omkareshwar yatra',
+      colors: [Color(0xFF581C87), Color(0xFF7C3AED), Color(0xFFA855F7)],
+    ),
+    (
+      title: 'Tirupati & Kalahasti',
+      highlights: 'Tirumala Darshan • Padmavathi • Kalahasti',
+      chips: ['South India', 'Family', '2 Days'],
+      prompt: '2-day Tirupati Balaji and Srikalahasti trip plan',
+      colors: [Color(0xFF064E3B), Color(0xFF059669), Color(0xFF10B981)],
+    ),
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _aiPickTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+      if (!mounted) return;
+      setState(() {
+        _aiPickIndex = (_aiPickIndex + 1) % _aiPicks.length;
+      });
+    });
+  }
 
   static const _destinations = [
     ('Ambaji', 'A', 'Ambaji & Mount Abu 3 days', [Color(0xFFEA580C), Color(0xFFF59E0B)]),
@@ -40,6 +100,7 @@ class _HomeV2TabState extends State<HomeV2Tab> {
 
   @override
   void dispose() {
+    _aiPickTimer?.cancel();
     _queryCtrl.dispose();
     super.dispose();
   }
@@ -348,63 +409,72 @@ class _HomeV2TabState extends State<HomeV2Tab> {
 
               // Story-style Destination Bubbles
               SizedBox(
-                height: 88,
+                height: 96,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   itemCount: _destinations.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (context, i) {
                     final d = _destinations[i];
-                    return GestureDetector(
-                      onTap: () => _showCustomizePromptSheet(d.$3),
-                      child: Column(
-                        children: [
-                          Container(
-                            width: 60,
-                            height: 60,
-                            padding: const EdgeInsets.all(2.5),
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: [Color(0xFFF97316), Color(0xFFFBBF24)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            child: Container(
-                              decoration: BoxDecoration(
+                    return SizedBox(
+                      width: 68,
+                      child: GestureDetector(
+                        onTap: () => _showCustomizePromptSheet(d.$3),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              padding: const EdgeInsets.all(2.5),
+                              decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: AppColors.templeStoneSurface,
-                                  width: 2.5,
-                                ),
                                 gradient: LinearGradient(
-                                  colors: d.$4,
+                                  colors: [Color(0xFFF97316), Color(0xFFFBBF24)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
                               ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                d.$2,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: AppColors.templeStoneSurface,
+                                    width: 2.5,
+                                  ),
+                                  gradient: LinearGradient(
+                                    colors: d.$4,
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  d.$2,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            d.$1,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF475569),
+                            const SizedBox(height: 6),
+                            Text(
+                              d.$1,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF475569),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -424,91 +494,142 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                       color: Color(0xFF0F172A),
                     ),
                   ),
-                  TextButton(
-                    onPressed: _openPlanner,
-                    child: const Text(
-                      'Customize',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFEA580C),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Next suggestion',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () {
+                          setState(() {
+                            _aiPickIndex = (_aiPickIndex + 1) % _aiPicks.length;
+                          });
+                        },
+                        icon: const Icon(
+                          Icons.refresh_rounded,
+                          size: 18,
+                          color: Color(0xFFEA580C),
+                        ),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: () => _sendToYatraMitra(
+                          _aiPicks[_aiPickIndex].prompt,
+                        ),
+                        child: const Text(
+                          'Customize',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFFEA580C),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
               const SizedBox(height: 4),
 
-              // Featured AI Itinerary Card
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.pureWhite,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFECE7DF)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withAlpha(12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  children: [
-                    Container(
-                      height: 146,
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Color(0xFF7C2D12),
-                            Color(0xFFEA580C),
-                            Color(0xFFF59E0B),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _GlassChip('Senior-Friendly'),
-                              _GlassChip('Satvik Food'),
-                              _GlassChip('3 Days'),
-                            ],
-                          ),
-                          const Text(
-                            'Ambaji & Mount Abu',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
+              // Featured AI Itinerary Card (auto-rotating pan-India picks)
+              Builder(
+                builder: (context) {
+                  final pick = _aiPicks[_aiPickIndex];
+                  return GestureDetector(
+                    onTap: () => _sendToYatraMitra(pick.prompt),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 420),
+                      child: Container(
+                        key: ValueKey(pick.title),
+                        decoration: BoxDecoration(
+                          color: AppColors.pureWhite,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: const Color(0xFFECE7DF)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A).withAlpha(12),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(15),
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Gabbar Ropeway • Dilwara • Nakki Lake',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: Color(0xFF475569),
+                          ],
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          children: [
+                            Container(
+                              height: 146,
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: pick.colors,
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 6,
+                                    children: pick.chips
+                                        .map((c) => _GlassChip(c))
+                                        .toList(),
                                   ),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          pick.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 21,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: List.generate(
+                                          _aiPicks.length,
+                                          (i) => Container(
+                                            width: i == _aiPickIndex ? 14 : 6,
+                                            height: 6,
+                                            margin: const EdgeInsets.only(left: 4),
+                                            decoration: BoxDecoration(
+                                              color: i == _aiPickIndex
+                                                  ? Colors.white
+                                                  : Colors.white54,
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(15),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          pick.highlights,
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: Color(0xFF475569),
+                                          ),
                                 ),
                                 SizedBox(height: 3),
                                 Text(
@@ -523,9 +644,8 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                             ),
                           ),
                           OutlinedButton(
-                            onPressed: () => _showCustomizePromptSheet(
-                              'Plan a 3-day Ambaji & Mount Abu family trip with Gabbar Ropeway, Dilwara Temples, and Nakki Lake',
-                            ),
+                            onPressed: () =>
+                                _showCustomizePromptSheet(pick.prompt),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: const Color(0xFF0F172A),
                               side: const BorderSide(
@@ -549,6 +669,10 @@ class _HomeV2TabState extends State<HomeV2Tab> {
                     ),
                   ],
                 ),
+                      ),
+                    ),
+                  );
+                },
               ),
               const SizedBox(height: 16),
 
