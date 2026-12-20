@@ -8,12 +8,15 @@ import '../../features/auth/presentation/screens/complete_profile_screen.dart';
 import '../../features/auth/presentation/screens/google_login_screen.dart';
 import '../../features/discovery/presentation/screens/attraction_detail_screen.dart';
 import '../../features/discovery/presentation/screens/discovery_screen.dart';
+import '../../features/planner/presentation/screens/trip_planner_form_screen.dart';
+import '../../features/planner/presentation/screens/itinerary_view_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_directory_screen.dart';
 import '../../features/merchant/presentation/screens/business_detail_screen.dart';
 import '../../features/merchant/presentation/screens/merchant_onboarding_screen.dart';
 import '../../features/booking/presentation/screens/my_bookings_screen.dart';
 import '../../features/booking/presentation/screens/booking_checkout_screen.dart';
 import '../../features/innovations/presentation/screens/yatra_mitra_chat_screen.dart';
+import '../../features/innovations/presentation/screens/live_aarti_screen.dart';
 import '../../features/community/presentation/screens/community_feed_screen.dart';
 import '../../features/community/presentation/screens/story_composer_screen.dart';
 import '../../features/community/presentation/screens/photo_uploader_screen.dart';
@@ -69,6 +72,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DiscoveryScreen(),
       ),
       GoRoute(
+        path: '/planner',
+        builder: (context, state) => const TripPlannerFormScreen(),
+      ),
+      GoRoute(
+        path: '/planner/itinerary',
+        builder: (context, state) => const ItineraryViewScreen(),
+      ),
+      GoRoute(
         path: '/attraction/:id',
         builder: (context, state) {
           final id = state.pathParameters['id'] ?? '';
@@ -116,6 +127,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/yatra-mitra',
         builder: (context, state) => const YatraMitraChatScreen(),
+      ),
+      GoRoute(
+        path: '/aarti-live',
+        builder: (context, state) => const LiveAartiScreen(),
       ),
       GoRoute(
         path: '/community',
