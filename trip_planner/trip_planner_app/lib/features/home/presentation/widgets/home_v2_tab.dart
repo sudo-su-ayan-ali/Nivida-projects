@@ -3,10 +3,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/domain/models/user_profile.dart';
+import '../../../innovations/presentation/screens/yatra_mitra_chat_screen.dart';
 
-/// Clean V2 Home tab focused on destinations, local services, bookings,
-/// Yatra Mitra, and partner onboarding.
-class HomeV2Tab extends StatelessWidget {
+/// Clean V2 Home tab focused on an expandable AI Chat & Trip Assistant card,
+/// destinations, local services, bookings, and partner onboarding.
+class HomeV2Tab extends StatefulWidget {
   final String displayName;
   final UserProfile? user;
 
@@ -15,6 +16,13 @@ class HomeV2Tab extends StatelessWidget {
     required this.displayName,
     this.user,
   });
+
+  @override
+  State<HomeV2Tab> createState() => _HomeV2TabState();
+}
+
+class _HomeV2TabState extends State<HomeV2Tab> {
+  bool _isAiExpanded = false;
 
   static const _destinations = [
     ('Ambaji', 'A', [Color(0xFFEA580C), Color(0xFFF59E0B)]),
@@ -37,122 +45,159 @@ class HomeV2Tab extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Greeting Header
-              Row(
+              // Greeting Header (no DP avatar)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Namaste, $displayName',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFEA580C),
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Explore Bharat Yatra',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF0F172A),
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ],
+                  Text(
+                    'Namaste, ${widget.displayName}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFEA580C),
+                      letterSpacing: 0.2,
                     ),
                   ),
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundColor: AppColors.saffronPrimary.withAlpha(28),
-                    child: Text(
-                      displayName.isNotEmpty
-                          ? displayName[0].toUpperCase()
-                          : 'Y',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.saffronPrimary,
-                      ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Explore Bharat Yatra',
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF0F172A),
+                      letterSpacing: -0.4,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
 
-              // AI Chat & Plan (Yatra Mitra) Hero Card
-              Material(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(22),
-                child: InkWell(
-                  onTap: () => context.push('/yatra-mitra'),
+              // Expandable AI Chat & Trip Assistant (Yatra Mitra) Card
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
                   borderRadius: BorderRadius.circular(22),
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF97316).withAlpha(42),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.auto_awesome_rounded,
-                            color: Color(0xFFFB923C),
-                            size: 26,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'AI Chat & Trip Assistant',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              SizedBox(height: 3),
-                              Text(
-                                'Ask Yatra Mitra to plan & guide your journey.',
-                                style: TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF97316),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'Chat',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withAlpha(32),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
                     ),
-                  ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () =>
+                          setState(() => _isAiExpanded = !_isAiExpanded),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF97316).withAlpha(42),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.auto_awesome_rounded,
+                                color: Color(0xFFFB923C),
+                                size: 26,
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'AI Chat & Trip Assistant',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  SizedBox(height: 3),
+                                  Text(
+                                    'Tap to chat with Yatra Mitra right here.',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            if (_isAiExpanded)
+                              IconButton(
+                                tooltip: 'Open full screen',
+                                icon: const Icon(
+                                  Icons.open_in_full_rounded,
+                                  color: Colors.white70,
+                                  size: 18,
+                                ),
+                                onPressed: () => context.push('/yatra-mitra'),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF97316),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    _isAiExpanded ? 'Close' : 'Chat',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    _isAiExpanded
+                                        ? Icons.expand_less_rounded
+                                        : Icons.expand_more_rounded,
+                                    color: Colors.white,
+                                    size: 16,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 280),
+                      curve: Curves.easeOutCubic,
+                      child: _isAiExpanded
+                          ? Container(
+                              height: 460,
+                              margin: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                color: AppColors.pureWhite,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const YatraMitraChatScreen(),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
