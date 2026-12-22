@@ -86,11 +86,13 @@ class _BookingCheckoutScreenState extends ConsumerState<BookingCheckoutScreen> {
     );
 
     if (reservation == null) {
+      final errMsg = ref.read(bookingControllerProvider).errorMessage ??
+          'Reservation hold failed. Capacity may be fully booked for this slot.';
       setState(() => _isProcessing = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Reservation hold failed. Capacity may be fully booked for this slot.'),
+          SnackBar(
+            content: Text(errMsg),
             backgroundColor: Colors.red,
           ),
         );
@@ -217,6 +219,43 @@ class _BookingCheckoutScreenState extends ConsumerState<BookingCheckoutScreen> {
               ),
               const SizedBox(height: 4),
               Text('Merchant: ${widget.businessName}', style: TextStyle(color: Colors.grey.shade700)),
+              if (_selectedPaymentMethod.startsWith('upi_')) ...[
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade50,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.qr_code_2_rounded,
+                        size: 110,
+                        color: Color(0xFF0C2340),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Scan QR with any UPI App',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        'UPI ID: bharatyatra@upi • ₹${amount.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(12),

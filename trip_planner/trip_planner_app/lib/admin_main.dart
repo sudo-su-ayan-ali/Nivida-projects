@@ -31,7 +31,9 @@ void main() async {
         url: supabaseUrl,
         anonKey: supabaseAnonKey,
       );
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('Supabase initialization failed: $error');
+    }
   }
 
   runApp(const ProviderScope(child: BharatYatraAdminWebApp()));

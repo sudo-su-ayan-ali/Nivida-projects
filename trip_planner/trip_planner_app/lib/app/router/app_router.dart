@@ -50,6 +50,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       // 3. Fully completed profile users should bypass auth screens
       if (authState is AuthAuthenticated) {
+        if (state.matchedLocation == '/admin' &&
+            !{'platform_admin', 'content_moderator'}
+                .contains(authState.profile.role)) {
+          return '/home';
+        }
         if (isAuthPath) {
           return '/home';
         }

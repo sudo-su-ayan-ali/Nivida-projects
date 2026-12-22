@@ -84,7 +84,7 @@ class AdminRepository {
     if (supabase == null) return [];
     final rows = await supabase!
         .from('destinations')
-        .select('id, name_en, state, is_active')
+        .select('id, name_en, state, circuit, is_active')
         .order('name_en', ascending: true)
         .limit(100);
     return (rows as List)
@@ -105,6 +105,7 @@ class AdminRepository {
       'name_hi': nameEn.trim(),
       'name_gu': nameEn.trim(),
       'state': state.trim(),
+      'circuit': circuit.trim(),
       'description_en': descriptionEn.trim(),
       'coordinates': 'SRID=4326;POINT(78.9629 20.5937)',
       'is_active': true,
@@ -183,8 +184,9 @@ class AdminRepository {
           .map((r) =>
               AdminCrowdReportRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchCrowdReports error: $e');
+      rethrow;
     }
   }
 
@@ -200,8 +202,9 @@ class AdminRepository {
           .map((r) =>
               AdminUpiTopupRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchUpiTopups error: $e');
+      rethrow;
     }
   }
 
@@ -217,8 +220,9 @@ class AdminRepository {
           .map((r) =>
               AdminWithdrawalRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchWithdrawals error: $e');
+      rethrow;
     }
   }
 
@@ -227,6 +231,22 @@ class AdminRepository {
     await supabase!.rpc<void>(
       'admin_process_withdrawal',
       params: {'p_withdrawal_id': withdrawalId, 'p_status': status},
+    );
+  }
+
+  Future<void> settlePrediction(
+    String marketId,
+    String winningOption, {
+    String? notes,
+  }) async {
+    if (supabase == null) return;
+    await supabase!.rpc<void>(
+      'admin_settle_prediction',
+      params: {
+        'p_market_id': marketId,
+        'p_winning_option': winningOption,
+        'p_notes': ?notes,
+      },
     );
   }
 
@@ -322,9 +342,9 @@ class AdminRepository {
       rzpSw.stop();
       results.add(AdminServiceHealth(
         name: 'Edge: create-razorpay-order',
-        healthy: res.status == 200,
+        healthy: res.status < 500,
         latencyMs: rzpSw.elapsedMilliseconds,
-        detail: 'HTTP ${res.status}',
+        detail: 'HTTP ${res.status} (endpoint reachable)',
       ));
     } catch (e) {
       rzpSw.stop();
@@ -355,9 +375,9 @@ class AdminRepository {
       aiSw.stop();
       results.add(AdminServiceHealth(
         name: 'Edge: gemini-proxy (AI)',
-        healthy: res.status == 200,
+        healthy: res.status < 500,
         latencyMs: aiSw.elapsedMilliseconds,
-        detail: 'HTTP ${res.status}',
+        detail: 'HTTP ${res.status} (endpoint reachable)',
       ));
     } catch (e) {
       aiSw.stop();
@@ -382,9 +402,9 @@ class AdminRepository {
       verifySw.stop();
       results.add(AdminServiceHealth(
         name: 'Edge: verify-razorpay-payment',
-        healthy: res.status == 200,
+        healthy: res.status < 500,
         latencyMs: verifySw.elapsedMilliseconds,
-        detail: 'HTTP ${res.status}',
+        detail: 'HTTP ${res.status} (endpoint reachable)',
       ));
     } catch (e) {
       verifySw.stop();
@@ -411,8 +431,9 @@ class AdminRepository {
           .map((r) =>
               AdminAttractionRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchAttractions error: $e');
+      rethrow;
     }
   }
 
@@ -422,7 +443,6 @@ class AdminRepository {
     String? destinationId,
     String? openingHours,
     bool wheelchairAccessible = false,
-    bool seniorFriendly = true,
   }) async {
     if (supabase == null) return;
     var destId = destinationId;
@@ -437,6 +457,7 @@ class AdminRepository {
     if (destId == null || destId.isEmpty) {
       throw StateError('Create a destination before adding an attraction.');
     }
+    final hours = _parseOpeningHours(openingHours);
     await supabase!.from('attractions').insert({
       'destination_id': destId,
       'name_en': nameEn.trim(),
@@ -445,8 +466,29 @@ class AdminRepository {
       'category': category,
       'coordinates': 'SRID=4326;POINT(78.9629 20.5937)',
       'wheelchair_accessible': wheelchairAccessible,
-      'ropeway_available': seniorFriendly,
+      if (hours != null) ...{
+        'opening_time': hours.$1,
+        'closing_time': hours.$2,
+      },
     });
+  }
+
+  /// Accepts only `HH:mm-HH:mm` (optional whitespace around the hyphen).
+  (String, String)? _parseOpeningHours(String? value) {
+    if (value == null || value.trim().isEmpty) return null;
+    final match = RegExp(
+      r'^([01]\d|2[0-3]):([0-5]\d)\s*-\s*([01]\d|2[0-3]):([0-5]\d)$',
+    ).firstMatch(value.trim());
+    if (match == null) {
+      throw FormatException(
+        'Opening hours must use HH:mm-HH:mm format.',
+        value,
+      );
+    }
+    return (
+      '${match.group(1)}:${match.group(2)}',
+      '${match.group(3)}:${match.group(4)}',
+    );
   }
 
   Future<void> deleteAttraction(String id) async {
@@ -466,8 +508,9 @@ class AdminRepository {
           .map((r) =>
               AdminSponsoredAdRow.fromJson(Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchAds error: $e');
+      rethrow;
     }
   }
 
@@ -512,8 +555,9 @@ class AdminRepository {
           .map((r) => AdminSupportReportRow.fromJson(
               Map<String, dynamic>.from(r as Map)))
           .toList();
-    } catch (_) {
-      return [];
+    } catch (e) {
+      debugPrint('AdminRepository.fetchSupportReports error: $e');
+      rethrow;
     }
   }
 

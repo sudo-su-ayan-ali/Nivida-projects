@@ -156,10 +156,65 @@ class MerchantRepositoryImpl implements MerchantRepository {
     String? description,
     String? baseRate,
   }) async {
+    final userId = _client?.auth.currentUser?.id;
+    String resolvedDestinationId =
+        operatingTown == 'ambaji' ? 'ambaji' : 'mount-abu';
+
+    if (_client != null && userId != null) {
+      // Look up real destination UUID from Supabase
+      final destRows = await _client
+          .from('destinations')
+          .select('id, name_en')
+          .eq('is_active', true)
+          .limit(20);
+      final destList = List<Map<String, dynamic>>.from(destRows as List);
+      if (destList.isNotEmpty) {
+        final townLower = operatingTown.toLowerCase();
+        final match = destList.firstWhere(
+          (d) => (d['name_en'] as String? ?? '')
+              .toLowerCase()
+              .contains(townLower.replaceAll('-', ' ')),
+          orElse: () => destList.first,
+        );
+        resolvedDestinationId = match['id'] as String;
+      }
+
+      final insertPayload = {
+        'owner_id': userId,
+        'destination_id': resolvedDestinationId,
+        'name': name.trim(),
+        'category': category.name,
+        'phone': phone.trim(),
+        'operating_town': operatingTown.trim(),
+        if (address != null && address.trim().isNotEmpty)
+          'address': address.trim(),
+        if (description != null && description.trim().isNotEmpty)
+          'description': description.trim(),
+        'is_verified': false,
+        'kyc_status': 'pending',
+        'pricing_details': {
+          if (baseRate != null) 'base_rate': double.tryParse(baseRate) ?? 500,
+          'unit': 'standard service rate',
+        },
+        'rating': 5.0,
+        'review_count': 0,
+      };
+
+      final inserted = await _client
+          .from('businesses')
+          .insert(insertPayload)
+          .select()
+          .single();
+      final created = BusinessModel.fromJson(
+          Map<String, dynamic>.from(inserted as Map));
+      _registeredBusinesses.add(created);
+      return created;
+    }
+
     final newBusiness = BusinessModel(
       id: 'biz_${DateTime.now().millisecondsSinceEpoch}',
-      ownerId: _client?.auth.currentUser?.id ?? 'current_user',
-      destinationId: operatingTown == 'ambaji' ? 'ambaji' : 'mount-abu',
+      ownerId: userId ?? 'current_user',
+      destinationId: resolvedDestinationId,
       name: name,
       category: category,
       phone: phone,
@@ -176,14 +231,6 @@ class MerchantRepositoryImpl implements MerchantRepository {
       reviewCount: 0,
     );
 
-    if (_client != null) {
-      try {
-        await _client.from('businesses').insert(newBusiness.toJson());
-      } catch (_) {
-        // Fallback store in memory
-      }
-    }
-
     _registeredBusinesses.add(newBusiness);
     return newBusiness;
   }
@@ -195,15 +242,11 @@ class MerchantRepositoryImpl implements MerchantRepository {
     required String documentUrl,
   }) async {
     if (_client != null) {
-      try {
-        await _client.from('businesses').update({
-          'kyc_status': 'pending',
-          'kyc_document_type': documentType,
-          'kyc_document_url': documentUrl,
-        }).eq('id', businessId);
-      } catch (_) {
-        // Handle update
-      }
+      await _client.from('businesses').update({
+        'kyc_status': 'pending',
+        'kyc_document_type': documentType,
+        'kyc_document_url': documentUrl,
+      }).eq('id', businessId);
     }
   }
 

@@ -5,8 +5,8 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
-import '../../../predictions/presentation/controllers/prediction_wallet_controller.dart';
 import '../controllers/admin_controller.dart';
+import '../utils/csv_exporter.dart';
 
 class AdminPanelScreen extends ConsumerStatefulWidget {
   const AdminPanelScreen({super.key});
@@ -321,18 +321,18 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
   Widget _buildOverview(AdminState state) {
     final s = state.summary;
     final kpis = [
-      ('Total Users', '${s.totalUsers}', Icons.people_rounded, AppColors.saffronPrimary),
-      ('Businesses', '${s.totalBusinesses}', Icons.storefront_rounded, AppColors.peacockTeal),
-      ('Pending KYC', '${s.pendingBusinesses}', Icons.pending_actions_rounded, AppColors.errorRed),
-      ('Destinations', '${s.totalDestinations}', Icons.public_rounded, AppColors.satvikGreen),
-      ('Attractions', '${s.totalAttractions}', Icons.temple_hindu_rounded, AppColors.marigoldSecondary),
-      ('Stories & Reels', '${s.totalStories}', Icons.auto_awesome_rounded, AppColors.saffronPrimary),
-      ('Total Bookings', '${s.totalBookings}', Icons.book_online_rounded, AppColors.peacockTeal),
-      ('Open Disputes', '${s.openDisputes}', Icons.gavel_rounded, AppColors.errorRed),
-      ('Pending Withdrawals', '${s.pendingWithdrawals}', Icons.payments_outlined, AppColors.saffronPrimary),
-      ('UPI Top-Ups', '₹${s.upiTopupsInr.toStringAsFixed(0)}', Icons.qr_code_2_rounded, AppColors.satvikGreen),
-      ('Active Polls', '${s.activePredictions}', Icons.poll_rounded, AppColors.peacockTeal),
-      ('Active Notices', '${s.activeNotices}', Icons.campaign_rounded, AppColors.marigoldSecondary),
+      ('Total Users', '${s.totalUsers}', Icons.people_rounded, AppColors.saffronPrimary, 1),
+      ('Businesses', '${s.totalBusinesses}', Icons.storefront_rounded, AppColors.peacockTeal, 2),
+      ('Pending KYC', '${s.pendingBusinesses}', Icons.pending_actions_rounded, AppColors.errorRed, 2),
+      ('Destinations', '${s.totalDestinations}', Icons.public_rounded, AppColors.satvikGreen, 3),
+      ('Attractions', '${s.totalAttractions}', Icons.temple_hindu_rounded, AppColors.marigoldSecondary, 3),
+      ('Stories & Reels', '${s.totalStories}', Icons.auto_awesome_rounded, AppColors.saffronPrimary, 4),
+      ('Total Bookings', '${s.totalBookings}', Icons.book_online_rounded, AppColors.peacockTeal, 5),
+      ('Open Disputes', '${s.openDisputes}', Icons.gavel_rounded, AppColors.errorRed, 5),
+      ('Pending Withdrawals', '${s.pendingWithdrawals}', Icons.payments_outlined, AppColors.saffronPrimary, 7),
+      ('UPI Top-Ups', '₹${s.upiTopupsInr.toStringAsFixed(0)}', Icons.qr_code_2_rounded, AppColors.satvikGreen, 7),
+      ('Active Polls', '${s.activePredictions}', Icons.poll_rounded, AppColors.peacockTeal, 7),
+      ('Active Notices', '${s.activeNotices}', Icons.campaign_rounded, AppColors.marigoldSecondary, 8),
     ];
 
     return SingleChildScrollView(
@@ -348,29 +348,33 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                   (k) => SizedBox(
                     width: 210,
                     child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(k.$3, color: k.$4, size: 22),
-                            const SizedBox(height: 10),
-                            Text(
-                              k.$2,
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.darkSlate,
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => setState(() => _selectedSection = k.$5),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(k.$3, color: k.$4, size: 22),
+                              const SizedBox(height: 10),
+                              Text(
+                                k.$2,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.darkSlate,
+                                ),
                               ),
-                            ),
-                            Text(
-                              k.$1,
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                color: AppColors.subtleGrey,
+                              Text(
+                                k.$1,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppColors.subtleGrey,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -854,9 +858,6 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
   }
 
   Widget _buildWalletAndPolls(AdminState state, String currentRole) {
-    final walletState = ref.watch(predictionWalletProvider);
-    final walletNotifier = ref.read(predictionWalletProvider.notifier);
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -883,15 +884,11 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                         spacing: 8,
                         children: [
                           ElevatedButton(
-                            onPressed: () => ref
-                                .read(adminControllerProvider.notifier)
-                                .processWithdrawal(w.id, 'paid'),
+                            onPressed: () => _confirmWithdrawal(w.id, 'paid'),
                             child: const Text('Mark Paid'),
                           ),
                           OutlinedButton(
-                            onPressed: () => ref
-                                .read(adminControllerProvider.notifier)
-                                .processWithdrawal(w.id, 'rejected'),
+                            onPressed: () => _confirmWithdrawal(w.id, 'rejected'),
                             child: const Text('Reject'),
                           ),
                         ],
@@ -922,39 +919,11 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
         const Text('Prediction Polls Settlement',
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        ...walletState.predictions.map(
-          (p) => Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.question,
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: p.options
-                        .map(
-                          (o) => OutlinedButton(
-                            onPressed: () {
-                              walletNotifier.declareResult(p.id, o.id,
-                                  rankIfWon: 1);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      'Declared Option ${o.label} as winner!'),
-                                ),
-                              );
-                            },
-                            child: Text('Declare Winner: ${o.label}'),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              ),
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'Prediction settlement is unavailable until a server-side audited settlement workflow is deployed. No local-only settlement is offered.',
             ),
           ),
         ),
@@ -1009,9 +978,10 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
           title: const Text('Publish Official Temple / Travel Notice'),
           content: SizedBox(
             width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                 TextField(
                     controller: titleCtrl,
                     decoration: const InputDecoration(labelText: 'Notice Title')),
@@ -1045,7 +1015,8 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                     controller: bodyCtrl,
                     maxLines: 3,
                     decoration: const InputDecoration(labelText: 'Notice Body')),
-              ],
+                ],
+              ),
             ),
           ),
           actions: [
@@ -1149,17 +1120,30 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
     );
   }
 
-  void _exportCsv(
-      String label, List<String> headers, List<List<String>> rows) {
+  Future<void> _exportCsv(
+      String label, List<String> headers, List<List<String>> rows) async {
     String esc(String v) => '"${v.replaceAll('"', '""')}"';
     final lines = [
       headers.map(esc).join(','),
       ...rows.map((r) => r.map(esc).join(',')),
     ];
-    Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    final csvText = lines.join('\n');
+    await Clipboard.setData(ClipboardData(text: csvText));
+    final slug = label
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+    final filename = '${slug.isEmpty ? 'export' : slug}.csv';
+    final downloaded = await downloadCsvFile(filename, csvText);
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-          content: Text('$label CSV (${rows.length} rows) copied to clipboard!')),
+        content: Text(
+          downloaded
+              ? 'Downloaded $filename (${rows.length} rows) & copied to clipboard!'
+              : '$label CSV (${rows.length} rows) copied to clipboard!',
+        ),
+      ),
     );
   }
 
@@ -1408,14 +1392,12 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                   subtitle: Text(
                     '${a.category} • Hours: ${a.openingHours ?? "06:00 - 21:00"}'
                     '${a.wheelchairAccessible ? " • Wheelchair OK" : ""}'
-                    '${a.seniorFriendly ? " • Senior Friendly" : ""}',
+                    '',
                   ),
                   trailing: IconButton(
                     icon: const Icon(Icons.delete_outline_rounded,
                         color: AppColors.errorRed),
-                    onPressed: () => ref
-                        .read(adminControllerProvider.notifier)
-                        .deleteAttraction(a.id),
+                    onPressed: () => _confirmDeleteAttraction(a.id, a.nameEn),
                   ),
                 ),
               );
@@ -1426,12 +1408,52 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
     );
   }
 
+  Future<void> _confirmDeleteAttraction(String id, String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete attraction?'),
+        content: Text('Delete "$name" permanently?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(adminControllerProvider.notifier).deleteAttraction(id);
+    }
+  }
+
+  Future<void> _confirmWithdrawal(String id, String status) async {
+    final action = status == 'paid' ? 'mark this withdrawal as paid' : 'reject this withdrawal';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm withdrawal action'),
+        content: Text('Are you sure you want to $action?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      await ref.read(adminControllerProvider.notifier).processWithdrawal(id, status);
+    }
+  }
+
   Future<void> _showAddAttractionDialog() async {
     final nameCtrl = TextEditingController();
-    final hoursCtrl = TextEditingController(text: '05:30 AM - 09:00 PM');
+    final hoursCtrl = TextEditingController(text: '05:30-21:00');
     var category = 'temple';
     var wheelchair = true;
-    var senior = true;
 
     await showDialog<void>(
       context: context,
@@ -1459,18 +1481,15 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                 const SizedBox(height: 8),
                 TextField(
                   controller: hoursCtrl,
-                  decoration: const InputDecoration(labelText: 'Opening / Aarti Hours'),
+                  decoration: const InputDecoration(
+                    labelText: 'Opening / Aarti Hours',
+                    hintText: 'HH:mm-HH:mm, e.g. 06:00-20:00',
+                  ),
                 ),
                 CheckboxListTile(
                   value: wheelchair,
                   onChanged: (v) => setDState(() => wheelchair = v ?? false),
                   title: const Text('Wheelchair Accessible'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-                CheckboxListTile(
-                  value: senior,
-                  onChanged: (v) => setDState(() => senior = v ?? false),
-                  title: const Text('Senior Friendly'),
                   contentPadding: EdgeInsets.zero,
                 ),
               ],
@@ -1490,7 +1509,6 @@ class _AdminPanelScreenState extends ConsumerState<AdminPanelScreen> {
                       category: category,
                       openingHours: hoursCtrl.text,
                       wheelchairAccessible: wheelchair,
-                      seniorFriendly: senior,
                     );
               },
               child: const Text('Save'),

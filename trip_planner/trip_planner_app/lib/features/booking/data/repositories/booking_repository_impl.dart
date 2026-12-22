@@ -71,11 +71,9 @@ class BookingRepositoryImpl implements BookingRepository {
             .eq('customer_id', currentUserId)
             .order('created_at', ascending: false);
 
-        final list = (response as List<dynamic>)
+        return (response as List<dynamic>)
             .map((e) => BookingModel.fromJson(Map<String, dynamic>.from(e as Map)))
             .toList();
-
-        if (list.isNotEmpty) return list;
       } catch (_) {
         // Fall back to mock bookings if network/table not deployed yet
       }
@@ -98,31 +96,41 @@ class BookingRepositoryImpl implements BookingRepository {
   }) async {
     final currentUserId = client?.auth.currentUser?.id ?? 'usr-pilgrim-current';
 
-    if (client != null && client!.auth.currentUser != null) {
-      try {
-        final dynamic rpcResult = await client!.rpc<dynamic>('create_booking_reservation', params: {
-          'p_business_id': businessId,
-          'p_business_name': businessName,
-          'p_service_name': serviceName,
-          'p_service_type': bookingType,
-          'p_service_date': serviceDate.toIso8601String().split('T')[0],
-          'p_service_time': serviceTime,
-          'p_passenger_count': guestCount,
-          'p_total_amount': totalAmount,
-          'p_special_requests': specialRequests,
-        });
+    final uuidRegex = RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    if (client != null &&
+        client!.auth.currentUser != null &&
+        uuidRegex.hasMatch(businessId)) {
+      final dynamic rpcResult = await client!.rpc<dynamic>('create_booking_reservation', params: {
+        'p_business_id': businessId,
+        'p_service_type': bookingType,
+        'p_service_date': serviceDate.toIso8601String().split('T')[0],
+        'p_passenger_count': guestCount,
+        'p_total_amount': totalAmount,
+        'p_special_requests': specialRequests,
+      });
 
-        if (rpcResult != null) {
-          final data = rpcResult is String ? jsonDecode(rpcResult) : rpcResult;
-          if (data['success'] == true) {
-            return BookingModel.fromJson(Map<String, dynamic>.from(data['booking'] as Map));
-          } else {
-            throw Exception(data['error'] ?? 'Capacity limit exceeded');
+      if (rpcResult != null) {
+        final data = rpcResult is String ? jsonDecode(rpcResult) : rpcResult;
+        if (data is Map && data['success'] == true) {
+          if (data['booking'] is Map) {
+            return BookingModel.fromJson(
+                Map<String, dynamic>.from(data['booking'] as Map));
           }
+          final bookingId = data['booking_id']?.toString();
+          if (bookingId != null && bookingId.isNotEmpty) {
+            final row = await client!
+                .from('bookings')
+                .select()
+                .eq('id', bookingId)
+                .single();
+            return BookingModel.fromJson(Map<String, dynamic>.from(row));
+          }
+        } else if (data is Map) {
+          throw Exception(data['error'] ?? 'Capacity limit exceeded');
         }
-      } catch (e) {
-        // Fallback to local atomic reservation simulation if backend is unavailable
       }
+      throw Exception('Failed to create booking on server');
     }
 
     // Local reservation mock
@@ -274,25 +282,27 @@ class BookingRepositoryImpl implements BookingRepository {
   }) async {
     final currentUserId = client?.auth.currentUser?.id ?? 'usr-pilgrim-current';
 
-    if (client != null) {
-      try {
-        final response = await client!
-            .from('disputes')
-            .insert({
-              'booking_id': bookingId,
-              'complainant_id': currentUserId,
-              'reason': reason,
-              'description': description,
-              'status': 'open',
-              'created_at': DateTime.now().toIso8601String(),
-            })
-            .select()
-            .single();
-
-        return DisputeModel.fromJson(Map<String, dynamic>.from(response));
-      } catch (_) {
-        // Fallback to local
+    if (client != null && client!.auth.currentUser != null) {
+      final uuidRegex = RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+      if (!uuidRegex.hasMatch(bookingId)) {
+        throw Exception(
+            'Sample/demo bookings cannot be disputed. Please create a real booking first.');
       }
+      final response = await client!
+          .from('disputes')
+          .insert({
+            'booking_id': bookingId,
+            'complainant_id': currentUserId,
+            'reason': reason,
+            'description': description,
+            'status': 'open',
+            'created_at': DateTime.now().toIso8601String(),
+          })
+          .select()
+          .single();
+
+      return DisputeModel.fromJson(Map<String, dynamic>.from(response));
     }
 
     final newDispute = DisputeModel(

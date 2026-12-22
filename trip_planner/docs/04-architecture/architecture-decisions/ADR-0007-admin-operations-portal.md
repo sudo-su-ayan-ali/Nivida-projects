@@ -15,3 +15,25 @@
 2. **Flutter Web Admin Portal (`lib/features/admin/` + `lib/admin_main.dart`)**:
    - Responsive sidebar-driven Web Admin Panel accessible both via `/admin` route (role-guarded) and via dedicated web entrypoint `lib/admin_main.dart` (`flutter run -t lib/admin_main.dart -d chrome`).
    - Uses standard authenticated Supabase user JWT + RLS/RPCs (zero `service_role` secrets in client).
+
+## Admin Wiring Remediation (2026-12-21)
+
+- **Status:** Approved for implementation
+- **Scope:** Correct admin-only route handling, preserve backend load failures as visible errors, and align destination/attraction form values with the existing database columns.
+- **Acceptance criteria:**
+  1. Non-operator users are redirected away from `/admin` before the panel is built.
+  2. Failed admin queries are not silently converted into empty successful states.
+  3. Destination circuit values are selected and persisted.
+  4. Attraction opening times are persisted only when supplied in a valid `HH:mm-HH:mm` form; unsupported text is rejected rather than mis-mapped.
+  5. Existing server-side RBAC/RLS and offline test fallback behavior remain unchanged.
+- **Security:** No client privilege is added. The route guard is supplementary; all authorization remains enforced by Supabase RLS and RPC checks.
+- **Verification plan:** Run formatting/static analysis and admin tests when Flutter tooling is available; inspect the final diff and repository status in this environment.
+
+## Remaining Admin Safety Remediation (2026-12-21)
+
+- **Status:** Implemented
+- Removed the local-only prediction result settlement action from the admin UI until a server-side audited settlement RPC is available.
+- Removed the misleading Senior Friendly attraction input because the current schema has no corresponding persisted field.
+- Added confirmation dialogs for withdrawal processing and attraction deletion.
+- Normalized the default attraction-hours input to the repository's strict `HH:mm-HH:mm` contract.
+- **Acceptance evidence:** Admin analysis completed with no errors and `test/admin_controller_test.dart` passed; the existing Supabase `anonKey` deprecation info remains.

@@ -4,6 +4,140 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-22] - Create Project Submission Playbook
+
+- **Task / Feature**: Created [project-submission-playbook.md](docs/15-release-and-maintenance/project-submission-playbook.md) covering repository architecture, Supabase/API setup, environment variables, migration logs, verification commands, and the pre-submission checklist.
+- **Rationale**: Provides a single release/handover reference aligned with [rules.md](rules.md).
+- **Artifacts / Files Changed**:
+  - `docs/15-release-and-maintenance/project-submission-playbook.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Verified all referenced paths, migrations, and RPC names against the repository and live Supabase schema.
+- **Next Actions / Open Questions**: Run `flutter analyze` and `flutter test` before final release build.
+
+---
+
+## [2026-12-21] - Add `admin_settle_prediction` RPC & AdminController Wiring
+
+- **Task / Feature**:
+  1. Created [20261221000002_admin_settle_prediction.sql](supabase/migrations/20261221000002_admin_settle_prediction.sql) with `public.admin_settle_prediction(p_market_id, p_winning_option, p_notes)` (`SECURITY DEFINER`, `is_platform_admin()` guard, `log_admin_action` audit trail) and applied it to Supabase (`yiqmlpzmkujjytomxkme`).
+  2. Added `settlePrediction` to [admin_repository.dart](trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart) and [admin_controller.dart](trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart).
+- **Rationale**: Completes the admin settlement workflow for prediction/poll markets alongside `admin_process_withdrawal` and `credit_wallet_via_upi`.
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261221000002_admin_settle_prediction.sql`
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Migration applied (`201 []`); `flutter analyze lib/features/admin` and `flutter test test/admin_controller_test.dart`.
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Handle `booking_id` Response in `create_booking_reservation`
+
+- **Task / Feature**: Updated `createBooking` in [booking_repository_impl.dart](trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart) to handle `create_booking_reservation` returning `booking_id` without a nested `booking` map by fetching the created row from `public.bookings`.
+- **Rationale**: `data['booking'] as Map` threw `type 'Null' is not a subtype of type 'Map<dynamic, dynamic>'` when the RPC returned `{ "success": true, "booking_id": "..." }`.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: `flutter analyze lib/features/booking` (0 errors, 0 warnings).
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Fix `create_booking_reservation` RPC Parameter Mismatch (PGRST202)
+
+- **Task / Feature**: Removed extra parameters (`p_business_name`, `p_service_name`, `p_service_time`) from the `create_booking_reservation` RPC call in [booking_repository_impl.dart](trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart) to match the PostgreSQL function signature (`p_business_id`, `p_service_type`, `p_service_date`, `p_passenger_count`, `p_total_amount`, `p_special_requests`).
+- **Rationale**: PostgREST returned `PGRST202` because the client passed 3 extra named parameters not present in `public.create_booking_reservation`.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Inspected `pg_get_function_arguments` for `create_booking_reservation` on Supabase (`yiqmlpzmkujjytomxkme`); `flutter analyze lib/features/booking` (0 errors, 0 warnings).
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Fix Booking Reservation Hold & UPI QR Payment Sheet
+
+- **Task / Feature**:
+  1. Guarded `create_booking_reservation` RPC in [booking_repository_impl.dart](trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart) with a UUID check on `businessId` so demo/directory businesses with non-UUID IDs don't fail with `22P02` (`invalid input syntax for type uuid`).
+  2. Updated [booking_checkout_screen.dart](trip_planner_app/lib/features/booking/presentation/screens/booking_checkout_screen.dart) to surface the actual `errorMessage` on reservation failure and render a UPI QR Code + `bharatyatra@upi` section inside the payment sheet when UPI is selected.
+- **Rationale**: Booking a hotel/service from the directory with a non-UUID `businessId` previously failed `create_booking_reservation` and showed a misleading "Capacity may be fully booked" message; UPI checkout also lacked a QR code section.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `trip_planner_app/lib/features/booking/presentation/screens/booking_checkout_screen.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: `flutter analyze lib/features/booking` (0 errors, 0 warnings).
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Fix Dispute Submission on My Bookings & Passes Tab
+
+- **Task / Feature**: Updated `getMyBookings` and `submitDispute` in [booking_repository_impl.dart](trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart) so authenticated users see their real Supabase bookings (instead of falling back to mock `bk-*` IDs when empty) and `submitDispute` validates `bookingId` is a UUID before inserting into `public.disputes`.
+- **Rationale**: `public.disputes.booking_id` is `uuid NOT NULL REFERENCES public.bookings(id)`. Previously, when a user had no real bookings, `getMyBookings` returned `_mockBookings` with non-UUID IDs (`bk-101`), causing `submitDispute` to fail with `22P02` (`invalid input syntax for type uuid`).
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: `flutter analyze lib/features/booking` (0 errors, 0 warnings).
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Fix Bookings & Disputes Sync with Admin Panel
+
+- **Task / Feature**: Removed silent `catch (_) {}` fallbacks in `createBooking` and `submitDispute` in [booking_repository_impl.dart](trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart) so Supabase errors are surfaced instead of silently falling back to in-memory mocks.
+- **Rationale**: When `client != null`, failed Supabase `create_booking_reservation` RPC or `disputes` inserts were silently swallowed, causing bookings/disputes to exist only in local memory and never appear in the Admin Panel's Bookings & Disputes tab.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/booking/data/repositories/booking_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Verified `bookings` and `disputes` queries return HTTP `200` on Supabase (`yiqmlpzmkujjytomxkme`) as `platform_admin`; running `flutter analyze` and `flutter test test/admin_controller_test.dart`.
+- **Next Actions / Open Questions**: None.
+
+---
+
+## [2026-12-21] - Fix Vendor Business Registration & KYC Sync with Admin Panel
+
+- **Task / Feature**: Fixed `registerBusiness` and `submitKycDocument` in [merchant_repository_impl.dart](trip_planner_app/lib/features/merchant/data/repositories/merchant_repository_impl.dart) so vendor onboarding/KYC persists to `public.businesses` in Supabase and syncs with the Admin Panel's Businesses & KYC tab.
+- **Rationale**: `registerBusiness` previously sent non-UUID strings (`biz_<timestamp>` for `id` and `'mount-abu'`/`'ambaji'` for `destination_id`) and silently swallowed the resulting PostgreSQL `22P02` UUID error in `catch (_) {}`, leaving businesses only in memory. It now resolves the real `destinations.id` UUID, lets PostgreSQL generate `businesses.id` (`gen_random_uuid()`), returns the inserted row, and surfaces Supabase errors.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/merchant/data/repositories/merchant_repository_impl.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Verified `public.businesses` schema on Supabase (`yiqmlpzmkujjytomxkme`) requires `uuid` for `id` and `destination_id`. (`flutter` CLI is not installed in this environment, so `flutter analyze`/`flutter test` must be run locally.)
+- **Next Actions / Open Questions**: Run `flutter analyze` and `flutter test` locally, then test vendor registration + KYC submission end-to-end with the Admin Panel.
+
+---
+
+## [2026-12-21] - Interactive Overview Cards & Web CSV File Download in Admin Panel
+
+- **Task / Feature**:
+  1. Made all 12 Overview KPI cards in [admin_panel_screen.dart](trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart) interactive (`InkWell` onTap) so clicking any card navigates to its corresponding admin tab.
+  2. Added [csv_exporter.dart](trip_planner_app/lib/features/admin/presentation/utils/csv_exporter.dart) (with `csv_exporter_web.dart` and `csv_exporter_stub.dart`) and updated `_exportCsv` so exporting from any tab downloads a `.csv` file on Flutter Web in addition to copying to clipboard.
+- **Rationale**: Overview KPI cards previously had no tap handlers, and `_exportCsv` only copied to clipboard without triggering a `.csv` file download.
+- **Artifacts / Files Changed**:
+  - `trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart`
+  - `trip_planner_app/lib/features/admin/presentation/utils/csv_exporter.dart`
+  - `trip_planner_app/lib/features/admin/presentation/utils/csv_exporter_web.dart`
+  - `trip_planner_app/lib/features/admin/presentation/utils/csv_exporter_stub.dart`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: `flutter` CLI is not installed in this environment (`command not found`), so `flutter analyze` / `flutter test` could not be executed here; verified `admin_dashboard_summary` RPC returns HTTP `200` on Supabase (`yiqmlpzmkujjytomxkme`).
+- **Next Actions / Open Questions**: Run `flutter analyze` and `flutter test test/admin_controller_test.dart` in your local Flutter environment.
+
+---
+
+## [2026-12-21] - Add missing `destinations.circuit` column
+
+- **Task / Feature**: Added `circuit TEXT` column and partial index `idx_destinations_circuit` to `public.destinations` via [20261221000001_add_destinations_circuit.sql](supabase/migrations/20261221000001_add_destinations_circuit.sql) and applied it to the live Supabase project (`yiqmlpzmkujjytomxkme`).
+- **Rationale**: [admin_repository.dart](trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart) queries and inserts `destinations.circuit`, which was missing from `public.destinations` and caused `PostgrestException` (`42703`).
+- **Artifacts / Files Changed**:
+  - `supabase/migrations/20261221000001_add_destinations_circuit.sql`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**:
+  - Applied migration via Supabase Management API (`201 []`).
+  - Verified `GET /rest/v1/destinations?select=id,name_en,state,circuit,is_active&limit=1` returned HTTP `200`.
+- **Next Actions / Open Questions**: None.
+
+---
+
 ## [2026-12-19] - Enterprise Admin & Operations Web Panel (Module 8)
 
 - **Task / Feature**:
@@ -34,6 +168,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Razorpay Test API, Payment Verification & Webhook Reconciliation
 
 - **Task / Feature**:
@@ -59,6 +194,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` via `supabase secrets set` whenever you link your Razorpay test/live merchant account.
 
 ---
+
 
 ## [2026-12-18] - 1 Point = ₹1 Rule, Wallet Booking Checkout & Smooth Motion Polish
 
@@ -87,6 +223,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Blind Poll Options, Confirmation + PIN Popup & Option Locking
 
 - **Task / Feature**:
@@ -105,6 +242,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Hot-restart on device to test the confirmation + PIN popup and locked poll state.
 
 ---
+
 
 ## [2026-12-18] - UPI Wallet & Points Top-Up Transactions
 
@@ -130,6 +268,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Instagram-Style Stories Viewer (Comment Bar, Likes & Public Comments)
 
 - **Task / Feature**:
@@ -150,6 +289,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Hot-restart on phone and open any Story ring in **Moments** to test liking, public commenting, and sharing.
 
 ---
+
 
 ## [2026-12-18] - Full-Screen Vertical Reels Viewer & Explore Header SafeArea/Layout Fix
 
@@ -172,6 +312,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Instagram Search & Explore Grid + Unified Moments Feed (YT Long & Shorts)
 
 - **Task / Feature**:
@@ -192,6 +333,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Run `flutter run -d 192.168.1.3:5555` on phone to test Explore search/grid and unified Moments feed.
 
 ---
+
 
 ## [2026-12-18] - Full Instagram & YouTube Social Creator Suite
 
@@ -239,6 +381,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Public Social Persistence, Account Search & Instagram-Style Creator Profiles
 
 - **Task / Feature**:
@@ -272,6 +415,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Instagram-Style Username / Email + Password Fallback Auth
 
 - **Task / Feature**:
@@ -297,6 +441,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Horizontal Sliding `PageView` Tabs & Dock Clearance Fix (`HomeScreen`)
 
 - **Task / Feature**:
@@ -316,6 +461,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Smooth Fade & Slide Tab Transition Animations (`HomeScreen`)
 
 - **Task / Feature**:
@@ -330,6 +476,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Hot-restart / run on connected device to verify tab transitions.
 
 ---
+
 
 ## [2026-12-18] - Animation & Scroll Smoothness Optimizations
 
@@ -354,6 +501,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Run `flutter run -d chrome` locally to verify 60fps scrolling and tab transitions.
 
 ---
+
 
 ## [2026-12-18] - Server-Side `gemini-proxy` Edge Function & `app_secrets` RLS Lockdown
 
@@ -385,6 +533,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-18] - Move Hardcoded Gemini API Key to Supabase `app_secrets` Table
 
 - **Task / Feature**:
@@ -410,6 +559,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Amend/squash commit `8e69668` on `main` (which still contains the old hardcoded key in Git history) before running `git push origin main`.
 
 ---
+
 
 ## [2026-12-17] - Moments-Based Prediction & Reward System + In-App Wallet
 
@@ -441,6 +591,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-17] - Update & Verify Gemini API Key
 
 - **Task / Feature**:
@@ -460,6 +611,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - Fix 18px RenderFlex Overflow in DiscoveryScreen Filter Header
 
 - **Task / Feature**:
@@ -474,6 +626,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-12-11] - Fix ANR & GPU Buffer Exhaustion by Lazy-Loading Active Reel Players
 
@@ -491,6 +644,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Re-run `flutter run -d 192.168.1.5:5555` and verify smooth scrolling without ANR.
 
 ---
+
 
 ## [2026-12-11] - Instagram-Style Profile View (`InstagramStyleProfileTab`)
 
@@ -512,6 +666,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - Add Public YouTube RSS Fallback When Edge Function Returns 404
 
 - **Task / Feature**:
@@ -530,6 +685,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - Fix TextEditingController Disposed-During-Animation Crash in New Chat Dialog
 
 - **Task / Feature**:
@@ -544,6 +700,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-12-11] - Instagram-Style Direct Messaging Tab (Replacing Planner in Dock)
 
@@ -571,6 +728,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Connect `MessagingController` to Supabase Realtime tables when backend chat persistence is scheduled.
 
 ---
+
 
 ## [2026-12-11] - Phase 1: YouTube Channel Auto-Sync (Zero-Storage Media Fetch)
 
@@ -602,6 +760,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - YouTube-Style In-App Watch Screen (`VlogPlayerScreen`) for Explore
 
 - **Task / Feature**:
@@ -621,6 +780,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-12-11] - Separate Short-Form Moments vs Long-Form YouTube Videos in Explore
 
@@ -646,6 +806,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - Fix YouTube In-App WebView Playback (Origin & Privacy-Enhanced Embed)
 
 - **Task / Feature**:
@@ -668,6 +829,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-11] - Auto-Dismiss Instagram Sign-Up Popups in InAppReelPlayer
 
 - **Task / Feature**:
@@ -684,6 +846,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Verify visually on device with an Instagram post link.
 
 ---
+
 
 ## [2026-12-10] - Explore Tab YouTube Integration (In-App Playback), Auto-Hide Upper AppBar & Remove Snapchat
 
@@ -709,6 +872,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Streamlined Post Uploader (Instagram / YouTube / Snapchat Links + Typed Location)
 
 - **Task / Feature**:
@@ -728,6 +892,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Restore Auto-Hide Dock & Add Expandable Full Description
 
 - **Task / Feature**:
@@ -746,6 +911,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-12-10] - Restore Always-Visible Dock & Uniform 4:5 Postcard Size
 
@@ -767,6 +933,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Fixed Card Size & Scroll-Aware Auto-Hide Floating Dock
 
 - **Task / Feature**:
@@ -785,6 +952,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-12-10] - Scrollable Yatra Moments Feed with Auto-Resizing Media Cards
 
@@ -811,6 +979,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Browser-Style Post Card Layout for ReelsFeedScreen
 
 - **Task / Feature**:
@@ -834,6 +1003,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Verify visually on device.
 
 ---
+
 
 ## [2026-12-10] - Restore Light-Themed Reels View While Keeping In-App Video Playback
 
@@ -859,6 +1029,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Zero-Crop Video Fit (BoxFit.contain) & Unified Dark Reels Top Bar
 
 - **Task / Feature**:
@@ -878,6 +1049,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Verify visually on device.
 
 ---
+
 
 ## [2026-12-10] - Smart Aspect-Ratio Fit (No Edge Cropping) & Clean Reels Overlay UI
 
@@ -901,6 +1073,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Fix Reel Video Aspect Ratio & Over-Stretching
 
 - **Task / Feature**:
@@ -918,6 +1091,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Verify visually on device.
 
 ---
+
 
 ## [2026-12-10] - Full-Bleed WebView CSS/JS Injection & Removal of Instagram Embed UI
 
@@ -944,6 +1118,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Edge-to-Edge Full-Screen Reels Layout
 
 - **Task / Feature**:
@@ -968,6 +1143,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Verify on physical Android/iOS devices with notch/cutout displays.
 
 ---
+
 
 ## [2026-12-10] - In-App Reel Playback via video_player & webview_flutter
 
@@ -1001,6 +1177,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-10] - Fix Link-Uploaded Reels Display & Playback in ReelsFeedScreen
 
 - **Task / Feature**:
@@ -1026,6 +1203,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Run `flutter analyze` and `flutter test` locally to verify all tests pass.
 
 ---
+
 
 ## [2026-12-03] - Floating Dock, Full-Screen Light Reels & YouTube-Style Explore Vlogs
 
@@ -1054,6 +1232,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-01] - Remove Custom In-App Camera Screen & In-App Map Route
 
 - **Task / Feature**:
@@ -1080,6 +1259,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-12-01] - Option C Hybrid Navigation: Google Maps Redirection to Destination Coordinates
 
 - **Task / Feature**:
@@ -1103,6 +1283,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Run `flutter pub get` and test on Chrome / Android / iOS devices.
 
 ---
+
 
 ## [2026-11-30] - Real Physical Camera & Torch Access Integration via Official image_picker
 
@@ -1130,6 +1311,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Run `flutter pub get` and build on physical Android or iOS device to test sensor hardware.
 
 ---
+
 
 ## [2026-11-30] - In-App Live Camera Capture, Video Recording & Gallery Picker for Reels/Snaps
 
@@ -1159,6 +1341,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Optional integration with native device hardware camera plugin (`camera`) when platform channel permissions for physical hardware builds are configured.
 
 ---
+
 
 ## [2026-11-30] - Fix Explore Tab Viewport Scroll Constraints & Interactive Reels Comments / Share Desk
 
@@ -1199,6 +1382,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-23] - Merged Community Feed & Reels into Explore Tab + Place-Specific Reels & Snaps
 
 - **Task / Feature**:
@@ -1238,6 +1422,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-23] - Fully Functional Create Action: Yatra Stories, Darshan Photos & Community Feed
 
 - **Task / Feature**:
@@ -1275,6 +1460,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-19] - Header UI Cleanup: Remove Top-Right Language Selector
 
 - **Task / Feature**:
@@ -1294,6 +1480,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-11-19] - Center App Title & Add Top-Left Content Creation Action
 
@@ -1319,6 +1506,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-19] - Dedicated Satellite Aerial Map Layer
 
 - **Task / Feature**:
@@ -1337,6 +1525,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-11-18] - Map Display Theme Switcher & High-Res Retina Tile Integration
 
@@ -1362,6 +1551,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-11-18] - Explore Tab Pan-India Scaling & Live Google Intelligence Discovery
 
@@ -1398,6 +1588,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-18] - Two-Tier Hotel Impanelment, Unconfirmed Price Disclaimers & Voice Input Optimization
 
 - **Task / Feature**:
@@ -1432,6 +1623,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-11-18] - Voice Typing, Interactive Map Place Cards & In-App Navigation Targets
 
@@ -1473,6 +1665,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-18] - Yatra Mitra AI Rich Markdown Rendering & UI Formatting
 
 - **Task / Feature**:
@@ -1495,6 +1688,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-12] - Yatra Mitra AI Live Integration with Gemini 3.5 Flash-Lite
 
 - **Task / Feature**:
@@ -1515,6 +1709,7 @@ This document serves as the chronological audit trail and engineering decision r
   - None.
 
 ---
+
 
 ## [2026-11-07] - Sprint 8: Sacred Innovations, Yatra Mitra AI & Emergency Beacon (55 Story Points)
 
@@ -1563,6 +1758,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Sprint 8 complete! Proceed to Sprint 7 (Production Hardening, DAST Security & App Store / Play Store Release).
 
 ---
+
 
 ## [2026-11-07] - Sprint 6: Commercial Bookings, Payments & Dispute Engine (54 Story Points)
 
@@ -1621,6 +1817,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-06] - Sprint 5: Merchant KYC, Commercial Discovery & Live Crowd Reports (50 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 5 (`SPRINT-05`):
@@ -1668,6 +1865,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Sprint 5 complete. Ready for Sprint 6 (Atomic Commercial Bookings & Razorpay Payments).
 
 ---
+
 
 ## [2026-11-06] - Sprint 4: Offline Engine, Local Caching & Sacred Map Routing (46 Story Points)
 
@@ -1717,6 +1915,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-05] - Sprint 3: AI Generation & Sacred Rules Engine Completion (50 Story Points)
 
 - **Task / Feature**: Delivered all committed deliverables for Sprint 3 (`SPRINT-03`):
@@ -1755,6 +1954,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Sprint 3 complete. Ready for Sprint 4 (Offline Engine, Drift/SQLite Local Caching & Map Routing).
 
 ---
+
 
 ## [2026-11-04] - Sprint 2: Discovery & Master Data Execution (Mount Abu & Ambaji Pilot)
 
@@ -1796,6 +1996,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Sprint 2 complete. Ready for Sprint 3 (AI Itinerary Engine & Sacred Rules).
 
 ---
+
 
 ## [2026-11-03] - Architectural Pivot: Google 1-Tap OAuth & Mandatory Pilgrim Onboarding Profile
 
@@ -1842,6 +2043,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-03] - Remote Supabase Linking, Schema Deployment & Client Configuration
 
 - **Task / Feature**:
@@ -1865,6 +2067,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Ready for Sprint 2 (Discovery & Master Data).
 
 ---
+
 
 ## [2026-11-02] - Sprint 1: Foundation & Authentication Completion (48 Story Points)
 
@@ -1927,6 +2130,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-11-02] - Comprehensive Sprint Directory Structure & Detailed Sprint Tasks (docs/sprints/)
 
 - **Task / Feature**: Created `docs/sprints/` directory containing dedicated subdirectories for all 7 project execution sprints (`sprint-01-foundation-auth` through `sprint-07-hardening-launch`), authored the master tracking document `docs/sprints/sprints_info.md`, and created in-depth `sprint_tasks.md` documents for every sprint.
@@ -1948,6 +2152,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Initiate Sprint 1: Scaffold Flutter client app (`trip_planner_app`) and initialize Supabase database migrations (`00001_initial_schema.sql`).
 
 ---
+
 
 ## [2026-11-02] - Comprehensive In-Depth Task Breakdown Across All 12 Phases (docs/phases/)
 
@@ -1974,6 +2179,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Begin Phase 6 & Phase 5 implementation (Flutter project initialization and Supabase database migrations).
 
 ---
+
 
 ## [2026-11-02] - Phase Directory Structure & Phase Status Tracker (docs/phases/)
 
@@ -2002,6 +2208,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Compliance & Governance Suite Completion (docs/16-compliance-and-governance/)
 
 - **Task / Feature**: Authored and completed all 5 statutory compliance and regulatory governance specifications under `docs/16-compliance-and-governance/` per Section 7 & Section 5 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2021,6 +2228,7 @@ This document serves as the chronological audit trail and engineering decision r
   - All 184 documentation specifications across all 16 taxonomy sections are now 100% complete. Proceed to sprint execution.
 
 ---
+
 
 ## [2026-10-29] - Phase 10 Release & Maintenance Suite Completion (docs/15-release-and-maintenance/)
 
@@ -2042,6 +2250,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 16 Compliance & Governance suite under `docs/16-compliance-and-governance/`.
 
 ---
+
 
 ## [2026-10-29] - Project Management Suite Completion (docs/14-project-management/)
 
@@ -2066,6 +2275,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 7 Business Workflows Suite Completion
 
 - **Task / Feature**: Authored and completed all 7 business workflow specifications under `docs/13-business-workflows/` per Section 7 & Section 8 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2088,6 +2298,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 5/7 API & Data Contracts Suite Completion
 
 - **Task / Feature**: Authored and completed all 5 API and data contracts specifications under `docs/12-api-and-data-contracts/` per Section 7 & Section 11 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2106,6 +2317,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 7 Business Workflows suite under `docs/13-business-workflows/`.
 
 ---
+
 
 ## [2026-10-29] - Phase 10 DevOps & Operations Architecture Suite Completion
 
@@ -2131,6 +2343,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 5/7 API & Data Contracts suite under `docs/12-api-and-data-contracts/`.
 
 ---
+
 
 ## [2026-10-29] - Phase 9 Quality & Testing Strategy Suite Completion
 
@@ -2161,6 +2374,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 8 External Integrations Architecture Suite Completion
 
 - **Task / Feature**: Authored and completed all 9 external integration specifications under `docs/09-integrations/` per Section 7 & Section 11 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2183,6 +2397,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 9 Quality & Testing suite under `docs/10-quality-and-testing/`.
 
 ---
+
 
 ## [2026-10-29] - Phase 8 AI Engine & Data Intelligence Suite Completion
 
@@ -2211,6 +2426,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 8 External Integrations suite under `docs/09-integrations/`.
 
 ---
+
 
 ## [2026-10-29] - Phase 5 Security & Data Privacy Architecture Suite Completion
 
@@ -2243,6 +2459,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 5 Backend & Supabase Architecture Suite Completion
 
 - **Task / Feature**: Authored and completed all 17 Supabase and PostgreSQL backend engineering specifications under `docs/06-backend-supabase/` per Section 7 & Phase 5 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2274,6 +2491,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 5/6 Frontend Flutter Architecture Suite Completion
 
 - **Task / Feature**: Authored and completed all 13 Flutter frontend engineering specifications under `docs/05-frontend-flutter/` per Section 7 & Phase 6 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2301,6 +2519,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 4 System Architecture Suite Completion
 
 - **Task / Feature**: Authored and completed all 9 core architectural specifications under `docs/04-architecture/` per Section 7 & Phase 4 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2323,6 +2542,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 5 (Database, Backend & Security Foundation under `docs/06-backend-supabase/` and `docs/07-security-privacy/`) or Phase 6 (Flutter Application Foundation under `docs/05-frontend-flutter/`).
 
 ---
+
 
 ## [2026-10-29] - Phase 3 UI/UX Design System Suite Completion
 
@@ -2353,6 +2573,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-29] - Phase 2 UX Research & Information Architecture Suite Completion
 
 - **Task / Feature**: Authored and completed all 10 UX research and information architecture documents under `docs/02-ux-research/` per Section 7 & Phase 2 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2376,6 +2597,7 @@ This document serves as the chronological audit trail and engineering decision r
   - Proceed to Phase 3 (UI/UX Design System) or Phase 4 (Architecture & ADRs).
 
 ---
+
 
 ## [2026-10-29] - Phase 1 Product Strategy & Requirements Suite Completion
 
@@ -2402,6 +2624,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-28] - Phase 0 Governance Suite Completion
 
 - **Task / Feature**: Authored and completed all 10 governance documents in `docs/00-governance/` per Section 7 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2424,6 +2647,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## [2026-10-28] - Documentation Scaffolding & Phase 0 Deliverables
 
 - **Task / Feature**: Scaffolding the repository documentation system per Section 7 & Section 20 of [`Project_overview&prompt.md`](Project_overview&prompt.md).
@@ -2444,6 +2668,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## 2026-12-19 — Admin Web Panel Enhancements (Analytics, Attractions CMS, Sponsored Ads, Support Queue, CSV & Bulk Actions)
 - **What Changed**:
   - `supabase/migrations/20261219000002_admin_enhancements.sql`: Added `public.sponsored_ads`, `public.support_reports` with operator RLS policies, and audited RPCs `admin_toggle_ad`, `admin_reply_support_report`, and `admin_bulk_verify_pending_businesses`. Applied remotely via `supabase db push`.
@@ -2457,6 +2682,7 @@ This document serves as the chronological audit trail and engineering decision r
   - `flutter test test/admin_controller_test.dart`: `00:00 +1: All tests passed!`
 
 ---
+
 
 ## 2026-12-19 — Fix Admin RBAC Race Condition & Live RPC Schema Mismatches
 - **Root Cause**:
@@ -2477,6 +2703,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## 2026-12-19 — End-to-End App <-> Admin Live Synchronization
 - **What Changed**:
   - `trip_planner_app/lib/core/services/platform_sync_service.dart`: Added `officialNoticesProvider`, `activeSponsoredAdsProvider(placement)`, `PlatformSyncService.submitSupportReport(...)`, `OfficialNoticesBanner`, `SponsoredAdBannerCard`, and `showSupportReportDialog(...)`.
@@ -2489,6 +2716,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## 2026-12-20 — V2 Home Tab Implementation (`HomeV2Tab`)
 - **What Changed**:
   - `trip_planner_app/lib/features/home/presentation/widgets/home_v2_tab.dart`: Created the V2 Home tab matching the approved desktop prototype (`bharat_yatra_home_design_v2.html`): greeting header with avatar, AI Trip Search Pill (routes to `/planner`), story-style destination bubbles (`Ambaji`, `Kashi`, `Somnath`, `Dwarka`, `Mt. Abu`, `Rishikesh`), Featured AI Pick card (`Ambaji & Mount Abu`), dark-slate **Aarti Live & Crowd Pulse** strip (`/aarti-live`), and responsive 2×2 / 4-column Bento Grid (`Services`, `My Bookings`, `Yatra Mitra`, `Join Network`).
@@ -2498,6 +2726,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 
 ---
+
 
 ## 2026-12-20 — Yatra Mitra AI Phone Layout Fixes & Yatra Wellness Auto-Steps + Background Notifications
 - **Task / Feature**:
@@ -2523,6 +2752,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## 2026-12-20 — Dedicated Yatra Wellness Screen (`/wellness`) & Local Timezone Alarm Fix
 - **Task / Feature**:
   1. Fixed local notification timezone bug (`tz.local` defaulted to UTC) and upgraded scheduling to `AndroidScheduleMode.exactAllowWhileIdle` with `Importance.max` / `Priority.max`.
@@ -2540,6 +2770,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+
 ## 2026-12-20 — Heads-Up System Tray Notifications Upgrade (`yatra_wellness_reminders_v2`)
 - **Task / Feature**: Upgraded `WellnessService` to deliver true Android heads-up / notification-shade alerts (banner + sound + vibration + lock-screen visibility) and initialized the service at app startup.
 - **Rationale**: Android permanently caches notification channel importance after first creation. Bumping to `yatra_wellness_reminders_v2` with `Importance.max`, `Priority.max`, `NotificationVisibility.public`, `AndroidNotificationCategory.reminder`, `channelShowBadge: true`, and calling `WellnessService.instance.initialize()` in `main.dart` ensures reminders behave like standard OS push notifications even on strict OEM ROMs (e.g., Realme UI).
@@ -2552,6 +2783,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 
 ---
+
 
 ## 2026-12-20 — Exact Alarm Permissions, Local Timezone Configuration & AI Pick Auto-Rotation
 - **Task / Feature**:
@@ -2570,6 +2802,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 
 ---
+
 
 ## 2026-12-20 — Fix Reminder Alarm Initialization Race, Auto-Restore, Time Picker & Diagnostics
 - **Task / Feature**:
@@ -2596,6 +2829,7 @@ This document serves as the chronological audit trail and engineering decision r
 
 
 ---
+
 
 ## 2026-12-20 — Recreate Background Notifications & Medicine/Rest Reminders Architecture
 - **Task / Feature**:
@@ -2625,3 +2859,68 @@ This document serves as the chronological audit trail and engineering decision r
   - `flutter test test/wellness_service_test.dart test/wellness_reminder_test.dart`: `00:00 +9: All tests passed!`.
 - **Next Actions / Open Questions**:
   - Rebuild on your phone (`flutter run -d 192.168.1.3:5555`), check the live status pills, and tap **Test Now** and **Test 10s Alarm**.
+## [2026-12-21] - Admin Panel Wiring Hardening and Data Contract Fixes
+
+- **Task / Feature**: Corrected confirmed admin-panel wiring issues without changing database migrations or deployment state.
+- **Rationale**: The audit found that the admin panel could silently show empty data after query failures, expose `/admin` to authenticated non-operators at route level, omit destination circuits, discard attraction opening hours, and misreport reachable Edge Functions as unhealthy when they returned validation responses.
+- **Artifacts / Files Changed**:
+  - `docs/04-architecture/architecture-decisions/ADR-0007-admin-operations-portal.md`
+  - `trip_planner_app/lib/admin_main.dart`
+  - `trip_planner_app/lib/app/router/app_router.dart`
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`
+  - `trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart`
+  - `work_log_rationale.md`
+- **Changes**:
+  - Added a router-level `/admin` role guard while retaining screen-level and server-side authorization.
+  - Logged and rethrew admin list-query failures instead of converting them into empty success states.
+  - Logged Supabase initialization failures in the standalone admin entrypoint.
+  - Selected and persisted the destination `circuit` field.
+  - Persisted attraction opening/closing times after strict `HH:mm-HH:mm` validation; removed the incorrect `seniorFriendly` to `ropeway_available` mapping.
+  - Added an input hint for the accepted attraction-hours format.
+  - Treated HTTP responses below 500 as endpoint reachability in health checks and labelled the result accordingly.
+- **Verification / Test Evidence**:
+  - `git diff --check`: passed.
+  - `git status --short`: only the six documented files above are modified.
+  - Flutter/Dart were unavailable in the environment, so `flutter analyze` and `flutter test` could not be executed.
+  - No migrations, Supabase deployments, or destructive commands were run.
+- **Next Actions / Open Questions**:
+  - Run `flutter analyze` and `flutter test test/admin_controller_test.dart` in an environment with Flutter installed.
+  - Verify the route guard, attraction-hour validation, and live RLS/RPC behavior in a staging/browser session.
+
+## [2026-12-21] - Restore Flutter and Dart Command Availability
+
+- **Task / Feature**: Fixed the local Flutter command environment so repository validation commands resolve the installed SDK.
+- **Rationale**: Flutter 3.47.9 and Dart 3.13.7 were installed at `/home/user/development/flutter`, but the SDK `bin` directories were absent from the interactive Bash `PATH`.
+- **Artifacts / Files Changed**:
+  - `/home/user/.bashrc` (local shell configuration; outside the repository)
+  - `work_log_rationale.md`
+- **Change**: Added the Flutter and Dart SDK bin directories to the interactive Bash `PATH`.
+- **Verification / Test Evidence**:
+  - `flutter --version`: Flutter 3.47.9, Dart 3.13.7.
+  - `dart --version`: Dart 3.13.7.
+  - `flutter analyze lib/admin_main.dart lib/app/router/app_router.dart lib/features/admin`: completed with 0 errors; one existing `anonKey` deprecation info at `lib/admin_main.dart:32`.
+  - `flutter test test/admin_controller_test.dart`: 1 test passed.
+- **Next Actions / Open Questions**:
+  - Replace the deprecated Supabase `anonKey` API in a separately documented compatibility change if desired; it was not changed in this task.
+
+## [2026-12-21] - Complete Remaining Admin Safety Fixes
+
+- **Task / Feature**: Removed unsafe/unpersisted admin actions and added confirmation safeguards.
+- **Rationale**: Prediction settlement was local-only and not server-authorized or audited; the Senior Friendly field was not persisted; destructive and financial actions lacked confirmation.
+- **Artifacts / Files Changed**:
+  - `docs/04-architecture/architecture-decisions/ADR-0007-admin-operations-portal.md`
+  - `trip_planner_app/lib/features/admin/presentation/screens/admin_panel_screen.dart`
+  - `trip_planner_app/lib/features/admin/presentation/controllers/admin_controller.dart`
+  - `trip_planner_app/lib/features/admin/data/repositories/admin_repository.dart`
+  - `work_log_rationale.md`
+- **Changes**:
+  - Replaced local prediction settlement buttons with an explicit unavailable-state message until an audited server workflow exists.
+  - Removed the non-persisted Senior Friendly form control and data parameter.
+  - Added confirmation dialogs for withdrawal actions and attraction deletion.
+  - Updated the default attraction-hours value to `05:30-21:00`.
+- **Verification / Test Evidence**:
+  - Admin analysis: no errors; one existing `anonKey` deprecation info.
+  - `flutter test test/admin_controller_test.dart`: 1 test passed.
+  - Full suite remains `99 passed, 3 unrelated failures` in community, discovery, and Yatra Mitra tests.
+- **Next Actions / Open Questions**:
+  - Implement a dedicated server-side prediction settlement RPC before re-enabling settlement controls.

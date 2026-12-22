@@ -262,6 +262,15 @@ class AdminController extends Notifier<AdminState> {
     await loadAll();
   }
 
+  Future<void> settlePrediction(
+    String marketId,
+    String winningOption, {
+    String? notes,
+  }) async {
+    await _repo.settlePrediction(marketId, winningOption, notes: notes);
+    await loadAll();
+  }
+
   Future<void> publishNotice({
     required String title,
     required String body,
@@ -286,14 +295,12 @@ class AdminController extends Notifier<AdminState> {
     required String category,
     String? openingHours,
     bool wheelchairAccessible = false,
-    bool seniorFriendly = true,
   }) async {
     await _repo.createAttraction(
       nameEn: nameEn,
       category: category,
       openingHours: openingHours,
       wheelchairAccessible: wheelchairAccessible,
-      seniorFriendly: seniorFriendly,
     );
     await loadAll();
   }
