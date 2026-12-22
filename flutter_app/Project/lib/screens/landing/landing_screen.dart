@@ -4,12 +4,12 @@ import '../../theme/app_theme.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/course_filter.dart';
-import 'widgets/landing_categories.dart';
-import 'widgets/landing_course_catalog.dart';
-import 'widgets/landing_footer.dart';
-import 'widgets/landing header.dart';
-import 'widgets/landing_hero.dart';
-import 'widgets/partner_cta_section.dart';
+import 'Widgets/landing_categories.dart';
+import 'Widgets/landing_course_catalog.dart';
+import 'Widgets/landing_footer.dart';
+import 'Widgets/landing header.dart';
+import 'Widgets/landing_hero.dart';
+import 'Widgets/partner_cta_section.dart';
 
 class LandingScreen extends StatefulWidget {
   final NavigationStore app;
