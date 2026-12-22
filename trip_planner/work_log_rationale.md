@@ -4,6 +4,16 @@ This document serves as the chronological audit trail and engineering decision r
 
 ---
 
+## [2026-12-22] - Synchronize Master Project Overview with Implementation and Submission State
+
+- **Task / Feature**: Updated `Project_overview&prompt.md` section 22 to reflect the current Flutter client, Supabase/PostGIS backend, authentication/RBAC, admin operations portal, bookings, KYC, payments, wallet, prediction settlement, social, wellness, verification evidence, release posture, and immediate submission actions.
+- **Rationale**: The previous status stopped at 2026-12-20 and no longer matched the latest work log or `docs/15-release-and-maintenance/project-submission-playbook.md`. The overview now distinguishes implemented capabilities, verified evidence, and remaining release gates without embedding secrets or plaintext passwords.
+- **Artifacts / Files Changed**:
+  - `Project_overview&prompt.md`
+  - `work_log_rationale.md`
+- **Verification / Test Evidence**: Reviewed `rules.md`, the current work log, architecture overview, progress report, submission playbook, Supabase migrations, and the repository status before editing. `git diff --check` passed.
+- **Next Actions / Open Questions**: Run Flutter analysis, focused tests, full tests, and the admin web build before final submission.
+
 ## [2026-12-22] - Create Project Submission Playbook
 
 - **Task / Feature**: Created [project-submission-playbook.md](docs/15-release-and-maintenance/project-submission-playbook.md) covering repository architecture, Supabase/API setup, environment variables, migration logs, verification commands, and the pre-submission checklist.

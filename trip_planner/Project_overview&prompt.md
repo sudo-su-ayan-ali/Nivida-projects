@@ -1436,33 +1436,48 @@ After these artifacts are reviewed, proceed to the first implementation mileston
 
 ---
 
-## 22. CURRENT IMPLEMENTATION STATUS & PROGRESS (Updated 2026-12-20)
+## 22. CURRENT IMPLEMENTATION STATUS & PROGRESS (Updated 2026-12-22)
 
-Synced from [work_log_rationale.md](work_log_rationale.md), the project has progressed through foundational governance/architecture docs, Supabase backend development, wallet/payment integrations, social Moments/Explore/Reels, and the Enterprise Admin & Operations Web Panel:
+The repository has moved from architecture planning into an integrated regional pilot implementation. The authoritative detail is maintained in [work_log_rationale.md](work_log_rationale.md); the release/handover summary is [docs/15-release-and-maintenance/project-submission-playbook.md](docs/15-release-and-maintenance/project-submission-playbook.md).
 
-1. **Enterprise Admin & Operations Web Panel (Module 8)**:
-   - Server-side PostgreSQL RBAC (`is_platform_operator`, `is_platform_admin`), immutable audit logging (`admin_audit_logs`), `official_notices`, `sponsored_ads`, `support_reports`, and audited RPCs (`admin_dashboard_summary`, `admin_update_user_role`, `admin_verify_business`, `admin_bulk_verify_pending_businesses`, `admin_moderate_story`, `admin_resolve_dispute`, `admin_process_withdrawal`, `admin_publish_notice`, `admin_toggle_ad`, `admin_reply_support_report`).
-   - Standalone Web entrypoint (`lib/admin_main.dart`, `/admin` route) with auth-loading guard and `currentUserProvider`-reactive `AdminController` covering **14 modules**: Overview, Users & Roles, Businesses & KYC (with Bulk Verify Pending), Destinations CMS, Content Moderation, Bookings & Disputes, Crowd Reports, Wallet/UPI/Polls, Official Notices, Audit & Health (including `verify-razorpay-payment`), **Analytics & CSV** (one-click clipboard CSV export), **Attractions & Aarti Timings CMS**, **Sponsored Ads**, and **Support Queue**.
-   - Live SQL RPC & column fixes applied via `20261219000003_fix_admin_rpcs_and_columns.sql` (`kyc_status`, `resolved_at`, `processed_at`, and `NOT NULL` defaults on destination/attraction inserts).
+### 22.1 Implemented product and platform capabilities
 
-2. **End-to-End App <-> Admin Live Synchronization**:
-   - `platform_sync_service.dart` wires `OfficialNoticesBanner` (Home feed), `SponsoredAdBannerCard` (Explore), and **Report / Support** dialog (`public.support_reports`) directly into the app.
-   - `AdminController` subscribes to a debounced Supabase Realtime channel (`admin-live-sync`) across 12 operational tables (`profiles`, `businesses`, `destinations`, `attractions`, `yatra_stories`, `bookings`, `disputes`, `yatra_upi_topups`, `yatra_withdrawal_requests`, `official_notices`, `sponsored_ads`, `support_reports`).
+1. **Flutter application foundation**: Feature-first Flutter client with Riverpod state management, GoRouter navigation, localization in English/Hindi/Gujarati, responsive screens, offline-aware services, secure local storage, and explicit loading/content/empty/error states across the principal flows.
+2. **Authentication and profiles**: Supabase Auth supports Google OAuth plus email/password fallback, username-to-email resolution, profile onboarding, and role-aware navigation. Client checks are backed by PostgreSQL authorization.
+3. **Discovery, pilgrimage, maps and AI**: PostGIS-backed destinations and attractions support Mount Abu, Ambaji and extensible pan-India circuits, multilingual content, darshan/opening guidance, crowd reports, route hand-off, and the Yatra Mitra Gemini proxy with server-side secret handling and fallback behavior.
+4. **Marketplace and bookings**: Traveller discovery, merchant registration, KYC document submission, reservation holds, real Supabase booking persistence, cancellations/refunds, disputes, and admin-side verification are wired end to end. UUID validation and RPC response handling prevent demo identifiers from entering UUID-backed tables.
+5. **Payments and wallet**: Razorpay order/verification/webhook functions, UPI QR checkout, sandbox fallback, wallet top-ups, withdrawals, atomic wallet debit/credit RPCs, and the project-wide `1 point = ₹1` rule are implemented for test flows.
+6. **Community and social**: Stories, reels, comments, likes, creator profiles, account search, direct messaging, YouTube synchronization, social isolation by user, and in-app video playback are implemented in the Moments/Explore experience.
+7. **Wellness and notifications**: Yatra Wellness reminders, local-time scheduling, background notifications, medicine/rest reminder flows, exact-alarm handling, and diagnostic/recovery behavior are documented and implemented for supported platforms.
 
-3. **Razorpay Payments, Wallet & Blind Prediction Polls (`1 Point = ₹1`)**:
-   - Supabase Edge Functions (`create-razorpay-order`, `verify-razorpay-payment`, `razorpay-webhook`) handle order creation, HMAC-SHA256 verification, sandbox test fallback, and automated DB reconciliation.
-   - Standardized `1 pt = ₹1` across UPI top-ups, prediction reward pools, and booking checkouts with atomic RPCs (`credit_wallet_via_upi`, `debit_wallet_points`).
-   - Blind prediction polls with confirmation dialog, 4-digit Wallet PIN verification, and immutable locked picks.
+### 22.2 Admin and operations implementation
 
-4. **Moments, Explore, Reels & Social Isolation**:
-   - Shared `InAppReelPlayer` uses the official YouTube IFrame Player API (`controls: 0`, `rel: 0`, `iv_load_policy: 3`, `playsinline: 1`, `disablekb: 1`, `fs: 0`) with app-native Play/Pause, persistent Mute/Unmute (unmuted by default), and seekable progress bar (`YTBridge`), with safe-area spacing in `VerticalReelsViewerScreen`.
-   - `ReelsFeedScreen` (Moments) and `VerticalReelsViewerScreen` (Explore) share `communityControllerProvider` for Like, Comment, and Share (including media URL on copy).
-   - Fixed messaging account-switch leakage (`MessagingController` watches `currentUserProvider` and resets its realtime channel) and YouTube sync/profile isolation (`creator_social_connections` with RLS, user-scoped `SharedPreferences` cache cleared on `signOut()`, and `InstagramProfileTab` filtered by `userId`).
+- A standalone admin web entrypoint is available at `trip_planner_app/lib/admin_main.dart`; the integrated client also exposes `/admin`.
+- Access requires a Supabase-authenticated profile with `platform_admin` or `content_moderator`. Server-side helpers `is_platform_operator()` and `is_platform_admin()` enforce the boundary; the router and screen add UX guards.
+- The portal covers overview KPIs, users and roles, business/KYC verification, destinations and attractions CMS, content moderation, bookings/disputes, crowd reports, wallet/UPI/withdrawals, prediction settlement, official notices, audit/system health, analytics/CSV export, sponsored ads, and support reports.
+- Admin actions are implemented through audited `SECURITY DEFINER` RPCs, including `admin_dashboard_summary`, `admin_update_user_role`, `admin_verify_business`, `admin_bulk_verify_pending_businesses`, `admin_moderate_story`, `admin_resolve_dispute`, `admin_process_withdrawal`, `admin_publish_notice`, `admin_toggle_ad`, `admin_reply_support_report`, and `admin_settle_prediction`.
+- Debounced Supabase Realtime synchronization connects admin changes to official notices, sponsored content, support reporting, bookings, businesses, destinations, stories, wallet operations, and related operational tables.
 
-5. **Security & Verification Baseline**:
-   - Gemini traffic routed through the server-side `gemini-proxy` Edge Function so API keys never leave the server.
-   - Live Supabase schema audit completed against 38 tables and 805 functions; Flutter query/model mismatches resolved across admin, booking, wallet, and merchant repositories.
-   - Latest documented verification: `supabase db push` applied cleanly, `flutter analyze` passed with 0 errors across touched modules, and unit tests (`admin_controller_test.dart`, `prediction_wallet_controller_test.dart`, `messaging_controller_test.dart`, `youtube_channel_sync_service_test.dart`) passed.
+### 22.3 Backend and database state
+
+- Supabase project `trip_planner_app` (`yiqmlpzmkujjytomxkme`, `eu-central-1`) is linked and contains the versioned PostgreSQL/PostGIS schema, RLS policies, RPCs, Edge Functions, and migrations through `20261221000002_admin_settle_prediction.sql`.
+- Recent production-wiring fixes include `destinations.circuit`, admin RPC/data-column alignment, booking reservation signature and response handling, real booking/dispute synchronization, merchant UUID resolution, KYC persistence, and server-authorized prediction settlement.
+- No service-role key, admin password, or other privileged credential belongs in the Flutter bundle or repository. Runtime secrets remain in Supabase configuration; `.env` is local configuration and must not be committed.
+
+### 22.4 Verification evidence and current release posture
+
+- Verified against the linked Supabase project: migrations applied, admin summary and relevant REST queries return successfully, and the current `platform_admin` profile exists remotely.
+- Documented local checks include `flutter analyze` with 0 errors for the admin and touched feature modules and passing focused admin/controller tests. The full suite has previously recorded 99 passing tests with 3 unrelated failures; those failures remain release follow-ups until re-run and resolved.
+- `git diff --check` passed for the latest admin wiring work. Flutter validation must be repeated before submission after any subsequent changes.
+- This is a test/staging-ready regional pilot, not a production launch claim. Real payment credentials, verified operational content, provider quotas, device-specific notification behavior, and full regression/security testing remain release gates.
+
+### 22.5 Immediate next actions
+
+1. Run `flutter analyze`, `flutter test`, and `flutter build web -t lib/admin_main.dart` in the local Flutter environment.
+2. Execute the submission checklist in [docs/15-release-and-maintenance/project-submission-playbook.md](docs/15-release-and-maintenance/project-submission-playbook.md).
+3. Re-run negative-path RLS/RPC tests for traveller, merchant, moderator, and platform-admin roles.
+4. Verify booking, KYC, dispute, wallet, prediction settlement, and admin realtime flows in a staging/browser session.
+5. Remove or rotate any credentials that may have been copied into documentation or chat; keep only non-sensitive setup instructions in version control.
 
 The objective is not simply to produce a Flutter application connected to Supabase.
 
