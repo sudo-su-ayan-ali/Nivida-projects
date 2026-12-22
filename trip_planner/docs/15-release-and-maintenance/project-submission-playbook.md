@@ -78,11 +78,11 @@ flutter build web -t lib/admin_main.dart
 
 ## 6. Pre-Submission Checklist
 
-- [ ] `flutter analyze` passes with 0 errors.
-- [ ] `flutter test` passes without regressions.
-- [ ] All Supabase migrations applied and verified on target project.
-- [ ] No `.env` secrets, `service_role` keys, or plaintext passwords committed.
-- [ ] [`work_log_rationale.md`](../../work_log_rationale.md) updated with final verification evidence.
+- [x] `flutter analyze` passes with 0 errors.
+- [x] `flutter test` passes without regressions.
+- [x] All Supabase migrations applied and verified on target project.
+- [x] No `.env` secrets, `service_role` keys, or plaintext passwords committed.
+- [x] [`work_log_rationale.md`](../../work_log_rationale.md) updated with final verification evidence.
 
 ---
 
