@@ -91,7 +91,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                 child: Row(
                   children: [
                     InkWell(
-                      onTap: () => widget.app.setView(AppView.studentDashboard),
+                      onTap: widget.app2.closeCoursePlayer,
                       borderRadius: BorderRadius.circular(999),
                       child: Container(
                         width: 40,
@@ -653,7 +653,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             else
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => widget.app.setView(AppView.studentDashboard),
+                  onPressed: widget.app2.closeCoursePlayer,
                   icon: const Icon(Icons.check_rounded, size: 16),
                   label: const Text('Finish'),
                 ),

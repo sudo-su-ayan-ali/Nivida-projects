@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
+import '../landing/checkout_sheet.dart';
+import 'course_player_screen.dart';
 
 class StudentDashboard extends StatefulWidget {
   final NavigationStore navigation;
@@ -24,8 +27,98 @@ class StudentDashboard extends StatefulWidget {
 }
 
 class _StudentDashboardState extends State<StudentDashboard> {
+  String _languageCode = 'en';
+
+  String get _studentDisplayName {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final fullName = user?.userMetadata?['full_name'] as String?;
+      if (fullName != null && fullName.trim().isNotEmpty) {
+        return fullName.trim();
+      }
+      final email = user?.email;
+      if (email != null && email.contains('@')) {
+        return email.split('@').first;
+      }
+    } catch (_) {}
+    return 'Student';
+  }
+
+  void _openAllCoursesSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppTheme.cream,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        maxChildSize: 0.9,
+        builder: (_, controller) => Column(
+          children: [
+            const SizedBox(height: 12),
+            Text(
+              'All Courses',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView.separated(
+                controller: controller,
+                padding: const EdgeInsets.all(20),
+                itemCount: courses.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) {
+                  final c = courses[i];
+                  final isEnrolled = widget.enrollments.isEnrolled(c.id);
+                  return ListTile(
+                    tileColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    leading: Text(c.emoji, style: const TextStyle(fontSize: 26)),
+                    title: Text(
+                      c.title,
+                      style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text('${c.category} · ${c.lessons} lessons'),
+                    trailing: ElevatedButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        if (isEnrolled) {
+                          widget.session.openCoursePlayer(c.id);
+                        } else {
+                          widget.session.openCheckout(c.id);
+                        }
+                      },
+                      child: Text(isEnrolled ? 'Open' : formatINR(c.price)),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.session.activeCourseId != null) {
+      return CoursePlayerScreen(
+        app: widget.navigation,
+        app2: widget.session,
+        app3: widget.enrollments,
+      );
+    }
+
     final enrolled = widget.enrollments.enrolled;
     final continueCourse =
         enrolled.isNotEmpty ? findCourse(enrolled.first.courseId) : null;
@@ -34,19 +127,30 @@ class _StudentDashboardState extends State<StudentDashboard> {
         .take(6)
         .toList();
 
-    return Scaffold(
-      body: Container(
-        color: AppTheme.cream,
-        child: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverToBoxAdapter(
-                child: SliverToBoxAppBar(
-                  navigation: widget.navigation,
-                  title: 'My Learning',
-                  subtitle: 'Welcome back, Aarav 👋',
-                ),
-              ),
+    return Stack(
+      children: [
+        Scaffold(
+          body: Container(
+            color: AppTheme.cream,
+            child: SafeArea(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: SliverToBoxAppBar(
+                      navigation: widget.navigation,
+                      title: 'My Learning',
+                      subtitle: 'Welcome back, $_studentDisplayName 👋',
+                      languageCode: _languageCode,
+                      onLanguageChanged: (code) {
+                        setState(() => _languageCode = code);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('Language switched to ${code.toUpperCase()}'),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
               SliverToBoxAdapter(child: _buildGreeting(continueCourse)),
               SliverToBoxAdapter(child: _buildQuickStats(enrolled.length)),
               SliverToBoxAdapter(
@@ -136,6 +240,22 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
         ),
       ),
+    ),
+        if (widget.session.checkoutCourseId != null)
+          Positioned.fill(
+            child: Container(
+              color: Colors.black.withAlpha(120),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: CheckoutSheet(
+                  courseId: widget.session.checkoutCourseId!,
+                  app: widget.navigation,
+                  app2: widget.session,
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -210,7 +330,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   child: ElevatedButton.icon(
                     onPressed: continueCourse != null
                         ? () => widget.session.openCoursePlayer(continueCourse.id)
-                        : widget.navigation.goLanding,
+                        : _openAllCoursesSheet,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: AppTheme.coral,
@@ -335,7 +455,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
           if (showSeeAll)
             TextButton(
-              onPressed: widget.navigation.goLanding,
+              onPressed: _openAllCoursesSheet,
               child: Text(
                 'See all',
                 style: GoogleFonts.plusJakartaSans(
@@ -355,12 +475,16 @@ class SliverToBoxAppBar extends StatelessWidget {
   final NavigationStore navigation;
   final String title;
   final String subtitle;
+  final String languageCode;
+  final ValueChanged<String> onLanguageChanged;
 
   const SliverToBoxAppBar({
     super.key,
     required this.navigation,
     required this.title,
     required this.subtitle,
+    required this.languageCode,
+    required this.onLanguageChanged,
   });
 
   @override
@@ -369,28 +493,6 @@ class SliverToBoxAppBar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       child: Row(
         children: [
-          if (navigation.currentView != AppView.landing)
-            InkWell(
-              onTap: navigation.goLanding,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppTheme.ink.withAlpha(15)),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(
-                  Icons.arrow_back_rounded,
-                  size: 20,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ),
-          if (navigation.currentView != AppView.landing)
-            const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -415,8 +517,8 @@ class SliverToBoxAppBar extends StatelessWidget {
             ),
           ),
           BhashiniSwitcher(
-            activeCode: 'en',
-            onChanged: (_) {},
+            activeCode: languageCode,
+            onChanged: onLanguageChanged,
             compact: true,
           ),
           const SizedBox(width: 8),
@@ -667,7 +769,14 @@ class _ResourceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () {},
+      onTap: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Opening "${resource.title}" (${resource.size})...'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      },
       borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

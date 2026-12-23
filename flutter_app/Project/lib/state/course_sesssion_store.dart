@@ -27,6 +27,12 @@ class CourseSessionStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void closeCoursePlayer() {
+    if (_activeCourseId == null) return;
+    _activeCourseId = null;
+    notifyListeners();
+  }
+
   void setLessonIndex(int index) {
     if (index < 0 || _activeLessonIndex == index) return;
     _activeLessonIndex = index;
