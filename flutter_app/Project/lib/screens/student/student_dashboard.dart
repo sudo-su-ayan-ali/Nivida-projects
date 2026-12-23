@@ -243,14 +243,22 @@ class _StudentDashboardState extends State<StudentDashboard> {
     ),
         if (widget.session.checkoutCourseId != null)
           Positioned.fill(
-            child: Container(
+            child: Material(
               color: Colors.black.withAlpha(120),
               child: Align(
                 alignment: Alignment.bottomCenter,
-                child: CheckoutSheet(
-                  courseId: widget.session.checkoutCourseId!,
-                  app: widget.navigation,
-                  app2: widget.session,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 560,
+                    maxHeight: MediaQuery.of(context).size.height * 0.85,
+                  ),
+                  child: SingleChildScrollView(
+                    child: CheckoutSheet(
+                      courseId: widget.session.checkoutCourseId!,
+                      app: widget.navigation,
+                      app2: widget.session,
+                    ),
+                  ),
                 ),
               ),
             ),
