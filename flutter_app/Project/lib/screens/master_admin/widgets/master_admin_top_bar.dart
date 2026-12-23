@@ -70,8 +70,6 @@ class MasterAdminDesktopTopBar extends StatelessWidget {
             ),
           ),
           const NotificationBell(),
-          const SizedBox(width: 8),
-          RoleSwitcher(active: app.activeRole, onChanged: app.setRole),
         ],
       ),
     );
@@ -113,8 +111,6 @@ class MasterAdminMobileAppBar extends StatelessWidget
       ),
       actions: [
         const NotificationBell(),
-        const SizedBox(width: 8),
-        RoleSwitcher(active: app.activeRole, onChanged: app.setRole),
         const SizedBox(width: 12),
       ],
     );

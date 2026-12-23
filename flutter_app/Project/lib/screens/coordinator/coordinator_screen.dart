@@ -70,8 +70,6 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         ),
         actions: [
           const NotificationBell(),
-          const SizedBox(width: 8),
-          RoleSwitcher(active: widget.app.activeRole, onChanged: widget.app.setRole),
           const SizedBox(width: 12),
         ],
       ),
@@ -304,8 +302,6 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
             ),
           ),
           const NotificationBell(),
-          const SizedBox(width: 8),
-          RoleSwitcher(active: widget.app.activeRole, onChanged: widget.app.setRole),
         ],
       ),
     );

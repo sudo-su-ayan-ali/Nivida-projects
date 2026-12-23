@@ -260,7 +260,7 @@ class CourseCard extends StatelessWidget {
           case 'physics':
             return 'lib/images/physics.jpg';
           case 'chemistry':
-            return 'lib/images/chemistryop.jpg';
+            return 'lib/images/chemistryo.jpg';
           default:
             return 'lib/images/DSA.jpg';
         }

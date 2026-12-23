@@ -422,9 +422,24 @@ class SliverToBoxAppBar extends StatelessWidget {
           const SizedBox(width: 8),
           const NotificationBell(),
           const SizedBox(width: 8),
-          RoleSwitcher(
-            active: navigation.activeRole,
-            onChanged: navigation.setRole,
+          OutlinedButton.icon(
+            onPressed: navigation.goLanding,
+            icon: const Icon(Icons.logout_rounded, size: 16, color: Colors.redAccent),
+            label: Text(
+              'Logout',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.redAccent,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: Colors.redAccent.withAlpha(80)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
           ),
         ],
       ),

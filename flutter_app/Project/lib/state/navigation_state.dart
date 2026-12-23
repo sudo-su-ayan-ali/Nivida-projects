@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/mock_data.dart';
 
 enum AppView {
@@ -58,7 +59,12 @@ class NavigationStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void goLanding() {
+  Future<void> goLanding() async {
+    try {
+      await Supabase.instance.client.auth.signOut();
+    } catch (_) {
+      // Ignore if Supabase is not initialized in widget tests.
+    }
     if (_currentView == AppView.landing) return;
     _currentView = AppView.landing;
     notifyListeners();
