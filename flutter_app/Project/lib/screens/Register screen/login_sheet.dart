@@ -32,6 +32,34 @@ class _LoginSheetState extends State<LoginSheet> {
 
   bool _processing = false;
   bool _obscurePassword = true;
+  bool _isSignUp = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+      if (data.event == AuthChangeEvent.signedIn && mounted) {
+        widget.onClose();
+        final roleName =
+            data.session?.user.appMetadata['user_role'] as String?;
+        switch (roleName) {
+          case 'super_admin':
+            widget.app.setRole(RoleKey.superAdmin);
+            break;
+          case 'master_admin':
+          case 'admin':
+            widget.app.setRole(RoleKey.masterAdmin);
+            break;
+          case 'teacher':
+            widget.app.setRole(RoleKey.coordinator);
+            break;
+          default:
+            widget.app.setRole(RoleKey.student);
+            break;
+        }
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -150,7 +178,18 @@ Widget build(BuildContext context) {
                               color: Colors.white,
                             ),
                           )
-                        : const Text('Sign In'),
+                        : Text(_isSignUp ? 'Create Account' : 'Sign In'),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: _processing
+                      ? null
+                      : () => setState(() => _isSignUp = !_isSignUp),
+                  child: Text(
+                    _isSignUp
+                        ? 'Already have an account? Sign In'
+                        : 'New here? Create an account',
                   ),
                 ),
 
@@ -234,6 +273,24 @@ Widget build(BuildContext context) {
     try {
       final email = _emailController.text.trim();
       final password = _passwordController.text;
+
+      if (_isSignUp) {
+        await Supabase.instance.client.auth.signUp(
+          email: email,
+          password: password,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Account created for $email. Check your email to confirm, then sign in.',
+            ),
+          ),
+        );
+        setState(() => _isSignUp = false);
+        return;
+      }
+
       final res = await Supabase.instance.client.auth.signInWithPassword(
         email: email,
         password: password,
