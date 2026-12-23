@@ -54,7 +54,7 @@ class LoginSocialButtons extends StatelessWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                onPressed: ()=>(),
+                onPressed: isLoading ? null : onGooglePressed,
                 icon: const Icon(
                   Icons.g_mobiledata_rounded,
                   size: 25,
@@ -81,9 +81,7 @@ class LoginSocialButtons extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: ElevatedButton(
-                onPressed:isLoading ? null:(){
-                  onEmailPressed;
-                },
+                onPressed: isLoading ? null : onEmailPressed,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppTheme.navy,
                   foregroundColor: Colors.white,
