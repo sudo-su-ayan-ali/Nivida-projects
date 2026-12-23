@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
@@ -61,8 +63,67 @@ class ShikshaHubApp extends StatelessWidget {
   }
 }
 
-class _AppShell extends StatelessWidget {
+class _AppShell extends StatefulWidget {
   const _AppShell();
+
+  @override
+  State<_AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<_AppShell> {
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        _syncSession(Supabase.instance.client.auth.currentSession);
+        _authSub =
+            Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+          if (data.event == AuthChangeEvent.signedIn ||
+              data.event == AuthChangeEvent.initialSession) {
+            _syncSession(data.session);
+          } else if (data.event == AuthChangeEvent.signedOut) {
+            if (mounted) {
+              context.read<NavigationStore>().setView(AppView.landing);
+            }
+          }
+        });
+      } catch (_) {
+        // Supabase is not initialized in isolated widget tests.
+      }
+    });
+  }
+
+  void _syncSession(Session? session) {
+    if (!mounted || session == null) return;
+    final navigation = context.read<NavigationStore>();
+    final roleName = session.user.appMetadata['user_role'] as String?;
+
+    switch (roleName) {
+      case 'super_admin':
+        navigation.setRole(RoleKey.superAdmin);
+        break;
+      case 'master_admin':
+      case 'admin':
+        navigation.setRole(RoleKey.masterAdmin);
+        break;
+      case 'teacher':
+        navigation.setRole(RoleKey.coordinator);
+        break;
+      case 'student':
+      default:
+        navigation.setRole(RoleKey.student);
+        break;
+    }
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
