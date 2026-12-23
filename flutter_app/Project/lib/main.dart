@@ -19,12 +19,11 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Uncomment when ready to connect Supabase:
-  // await dotenv.load();
-  // await Supabase.initialize(
-  //   url: dotenv.env['SUPABASE_URL']!,
-  //   publishableKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  // );
+  await dotenv.load(fileName: 'Credential.env');
+  await Supabase.initialize(
+    url: dotenv.env['SUPABASE_URL']!,
+    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
+  );
 
   runApp(const ShikshaHubApp());
 }

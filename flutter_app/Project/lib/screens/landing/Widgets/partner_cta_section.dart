@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import '../../../theme/app_theme.dart';
+import 'organization_registration_dialog.dart';
 
 
 class PartnerCtaSection extends StatelessWidget {
@@ -86,7 +87,21 @@ class PartnerCtaSection extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             ElevatedButton.icon(
-              onPressed: () => app.setRole(RoleKey.masterAdmin),
+              onPressed: () async {
+                final submitted = await showDialog<bool>(
+                  context: context,
+                  builder: (_) => const OrganizationRegistrationDialog(),
+                );
+                if (submitted == true && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Application submitted! A Super Admin will review your request.',
+                      ),
+                    ),
+                  );
+                }
+              },
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppTheme.periwinkle,
                 foregroundColor: AppTheme.navy,

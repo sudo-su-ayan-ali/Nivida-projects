@@ -322,10 +322,12 @@ class LandingHero extends StatelessWidget {
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: Colors.white.withAlpha(20)),
                 ),
-                child: Positioned(
-                  top: 14,
-                  left: 14,
-                  right: 14,
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: 14,
+                    left: 14,
+                    right: 14,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

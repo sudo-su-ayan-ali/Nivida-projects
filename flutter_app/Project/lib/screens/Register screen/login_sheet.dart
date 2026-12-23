@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/data/mock_data.dart';
@@ -8,7 +9,6 @@ import '../Register screen/Widgets/login_brand_header.dart';
 import '../Register screen/Widgets/login_quote_card.dart';
 import '../Register screen/Widgets/login_social_buttons.dart';
 import '../Register screen/Widgets/login_secure_foooter.dart';
-import '../Register screen/Widgets/email_otp_field.dart';
 
 
 class LoginSheet extends StatefulWidget {
@@ -28,12 +28,15 @@ class LoginSheet extends StatefulWidget {
 class _LoginSheetState extends State<LoginSheet> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
 
   bool _processing = false;
+  bool _obscurePassword = true;
 
   @override
   void dispose() {
     _emailController.dispose();
+    _passwordController.dispose();
     super.dispose();
   }
 
@@ -78,13 +81,77 @@ Widget build(BuildContext context) {
                 const LoginQuoteCard(),
                 const SizedBox(height: 30),
 
-                EmailOtpField(
+                TextFormField(
                   controller: _emailController,
-                  isLoading: _processing,
-                  onSubmit: _process,
-                  onClose: () {
-                    
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: InputDecoration(
+                    labelText: 'Email Address',
+                    prefixIcon: const Icon(Icons.email_outlined),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  validator: (value) {
+                    final v = value?.trim() ?? '';
+                    if (v.isEmpty || !v.contains('@')) {
+                      return 'Enter a valid email address';
+                    }
+                    return null;
                   },
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  validator: (value) {
+                    if ((value ?? '').isEmpty) {
+                      return 'Password is required';
+                    }
+                    return null;
+                  },
+                  onFieldSubmitted: (_) => _process(),
+                ),
+                const SizedBox(height: 18),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _processing ? null : _process,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.navy,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: _processing
+                        ? const SizedBox(
+                            height: 18,
+                            width: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Sign In'),
+                  ),
                 ),
 
                 const SizedBox(height: 24),
@@ -128,12 +195,29 @@ Widget build(BuildContext context) {
   );
 }
 
-  void _onGooglePressed() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Google sign-in will be connected next.'),
-      ),
-    );
+  Future<void> _onGooglePressed() async {
+    if (_processing) return;
+    setState(() => _processing = true);
+
+    try {
+      await Supabase.instance.client.auth.signInWithOAuth(
+        OAuthProvider.google,
+      );
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Google sign-in failed: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _processing = false);
+      }
+    }
   }
 
   Future<void> _process() async {
@@ -147,20 +231,65 @@ Widget build(BuildContext context) {
       _processing = true;
     });
 
-    // Temporary mock action. Actual OTP integration comes next.
-    await Future.delayed(const Duration(milliseconds: 1200));
+    try {
+      final email = _emailController.text.trim();
+      final password = _passwordController.text;
+      final res = await Supabase.instance.client.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
 
-    if (!mounted) return;
+      final user = res.user;
+      String? roleName = res.session?.accessToken != null
+          ? (user?.appMetadata['user_role'] as String?)
+          : null;
 
-    setState(() {
-      _processing = false;
-    });
+      if (roleName == null && user != null) {
+        final profile = await Supabase.instance.client
+            .from('users')
+            .select('roles!inner(name)')
+            .eq('id', user.id)
+            .maybeSingle();
+        roleName = (profile?['roles'] as Map<String, dynamic>?)?['name']
+            as String?;
+      }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('OTP integration will be added next.'),
-      ),
-    );
+      if (!mounted) return;
+      widget.onClose();
+
+      switch (roleName) {
+        case 'super_admin':
+          widget.app.setRole(RoleKey.superAdmin);
+          break;
+        case 'master_admin':
+        case 'admin':
+          widget.app.setRole(RoleKey.masterAdmin);
+          break;
+        case 'teacher':
+          widget.app.setRole(RoleKey.coordinator);
+          break;
+        case 'student':
+        default:
+          widget.app.setRole(RoleKey.student);
+          break;
+      }
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Sign-in failed: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _processing = false;
+        });
+      }
+    }
   }
 }
 
