@@ -1,4 +1,5 @@
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shikshahub/theme/app_theme.dart';
@@ -241,6 +242,7 @@ Widget build(BuildContext context) {
     try {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
+        redirectTo: kIsWeb ? Uri.base.origin : null,
       );
     } on AuthException catch (e) {
       if (!mounted) return;
