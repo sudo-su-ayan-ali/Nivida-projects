@@ -1,0 +1,14 @@
+-- VRLearners Bootstrap Seed Helper
+-- Run in Supabase SQL Editor after your first user signs up to promote them to Super Admin:
+--
+-- insert into public.users (id, role_id, full_name, email, designation)
+-- select
+--   au.id,
+--   r.id,
+--   coalesce(au.raw_user_meta_data->>'full_name', 'Platform Super Admin'),
+--   au.email,
+--   'Super Admin'
+-- from auth.users au
+-- join public.roles r on r.name = 'super_admin'
+-- where au.email = 'YOUR_SUPER_ADMIN_EMAIL@example.com'
+-- on conflict (id) do update set role_id = excluded.role_id;

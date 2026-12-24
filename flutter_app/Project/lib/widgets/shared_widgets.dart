@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/mock_data.dart';
+import '../services/platform_features_repository.dart';
 import '../theme/app_theme.dart';
 
 /// Bhashini AI multi-language audio/text switcher shown in headers.
@@ -458,9 +460,43 @@ class NotificationBell extends StatefulWidget {
 }
 
 class _NotificationBellState extends State<NotificationBell> {
+  List<AppNotification> _items = List<AppNotification>.from(notifications);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveNotifications();
+  }
+
+  Future<void> _loadLiveNotifications() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final rows = await PlatformFeaturesRepository().fetchNotifications(user.id);
+      if (rows.isNotEmpty && mounted) {
+        setState(() {
+          _items = rows
+              .map(
+                (r) => AppNotification(
+                  id: r['id'].toString(),
+                  title: (r['title'] as String?) ?? 'Notification',
+                  body: (r['body'] as String?) ?? '',
+                  time: (r['created_at'] as String?)?.split('T').first ?? '',
+                  type: 'info',
+                  read: (r['is_read'] as bool?) ?? false,
+                ),
+              )
+              .toList();
+        });
+      }
+    } catch (_) {
+      // Offline / unauthenticated fallback keeps mock notifications.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final unread = notifications.where((n) => !n.read).length;
+    final unread = _items.where((n) => !n.read).length;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: () => _openSheet(context),
@@ -533,11 +569,28 @@ class _NotificationBellState extends State<NotificationBell> {
               child: ListView.separated(
                 shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                itemCount: notifications.length,
+                itemCount: _items.length,
                 separatorBuilder: (_, __) => Divider(color: AppTheme.ink.withAlpha(8), height: 1),
                 itemBuilder: (ctx, i) {
-                  final n = notifications[i];
-                  return _NotificationTile(notification: n);
+                  final n = _items[i];
+                  return InkWell(
+                    onTap: () {
+                      setState(() {
+                        _items[i] = AppNotification(
+                          id: n.id,
+                          title: n.title,
+                          body: n.body,
+                          time: n.time,
+                          type: n.type,
+                          read: true,
+                        );
+                      });
+                      PlatformFeaturesRepository()
+                          .markNotificationRead(n.id)
+                          .catchError((_) {});
+                    },
+                    child: _NotificationTile(notification: n),
+                  );
                 },
               ),
             ),

@@ -6,6 +6,7 @@
 - Fixed all remaining empty button handlers across Coordinator (`coordinator_screen.dart`) and Master Admin (`coordinator_detail_card.dart`, `master_settings_section.dart`, `master_courses_section.dart`), and removed excessive `RoleSwitcher` controls.
 - Expanded `Project/test/app_smoke_test.dart` to verify all role dashboards (`student`, `coordinator`, `masterAdmin`, `superAdmin`) and `CourseSessionStore` flows (`All tests passed!`).
 - Completed remaining Phase 1-9 frontend integrations: cleaned unused-import warnings, wired `ApprovalsSection` to live `organization_requests` + `approve-organization-request`, synced `EnrollmentStore` with `course_enrollments`, added `CheckpointQuizDialog` in `CoursePlayerScreen` (`ai-question-engine`), and added `PlatformFeaturesRepository` for Phases 6-9 (`assignments`, `live_workshops`, `notifications`, `subscription_plans`, `adaptive_learning_profiles`).
+- Final polish: renamed `SupabaseConfig.dart` -> `supabase_config.dart`, updated `Supabase.initialize` to `publishableKey`, wired `NotificationBell` to live `notifications` + `markNotificationRead`, and added `Project/supabase/seed.sql` Super Admin bootstrap helper.
 
 ## 2026-12-23
 - Reviewed `Project.md` (VRLearners – Interactive Animation-Based Learning Platform).
