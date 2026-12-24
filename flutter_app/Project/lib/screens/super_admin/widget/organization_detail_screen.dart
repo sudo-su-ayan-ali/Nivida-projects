@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../utils/browser_open.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
 
@@ -498,37 +500,14 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen> {
               const SizedBox(width: 8),
               OutlinedButton.icon(
                 onPressed: () {
-                  showDialog<void>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text(d.name),
-                      content: Text(
-                        'Document Preview\n\nFile: ${d.name}\nType: ${d.type}\nSize: ${d.size}\nOrganization: ${t.orgName}\nStatus: ${d.verified ? "Verified" : "Pending Review"}',
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.of(ctx).pop(),
-                          child: const Text('Close'),
-                        ),
-                        if (!d.verified)
-                          ElevatedButton(
-                            onPressed: () {
-                              setState(() {
-                                _docs[i] = TenantDoc(
-                                  name: d.name,
-                                  type: d.type,
-                                  size: d.size,
-                                  verified: true,
-                                );
-                              });
-                              Navigator.of(ctx).pop();
-                              _showFeedback('${d.name} marked as Verified.');
-                            },
-                            child: const Text('Verify Document'),
-                          ),
-                      ],
-                    ),
-                  );
+                  if (kIsWeb) {
+                    final html =
+                        '<html><head><title>${d.name}</title></head><body style="font-family:sans-serif;padding:40px;background:#FDFBF7;color:#1A1A1A;"><h2>${d.name}</h2><p><b>Organization:</b> ${t.orgName}</p><p><b>Type:</b> ${d.type}</p><p><b>Size:</b> ${d.size}</p><p><b>Status:</b> ${d.verified ? "Verified" : "Pending Review"}</p></body></html>';
+                    openHtmlInNewTab(html);
+                    _showFeedback('Opened ${d.name} in a new browser tab.');
+                  } else {
+                    _showFeedback('Opening ${d.name} (${d.type}, ${d.size})...');
+                  }
                 },
                 icon: const Icon(Icons.open_in_new_rounded, size: 15),
                 label: const Text('Open'),
@@ -574,6 +553,27 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen> {
               onPressed: () {
                 final statement =
                     'VRLearners Billing Statement\nOrganization: ${t.orgName}\nPlan: ${t.plan}\nMRR: ${widget.revenueText}\nSeats: ${t.seats}\nActive Learners: $learners\nStatus: ${_status.label}';
+                if (kIsWeb) {
+                  final html = '''
+<html><head><title>Billing Statement - ${t.orgName}</title>
+<style>body{font-family:sans-serif;padding:40px;color:#1A1A1A;}h1{color:#0F172A;}table{width:100%;border-collapse:collapse;margin-top:20px;}td,th{border:1px solid #CBD5E1;padding:12px;text-align:left;}th{background:#F1F5F9;}</style>
+</head><body>
+<h1>VRLearners — Billing Statement</h1>
+<p><b>Organization:</b> ${t.orgName} (${t.city})</p>
+<table>
+<tr><th>Item</th><th>Details</th></tr>
+<tr><td>Subscription Plan</td><td>${t.plan}</td></tr>
+<tr><td>Monthly Recurring Revenue</td><td>${widget.revenueText}</td></tr>
+<tr><td>Seat Allocation</td><td>${t.seats} seats</td></tr>
+<tr><td>Active Learners</td><td>$learners students</td></tr>
+<tr><td>Status</td><td>${_status.label}</td></tr>
+</table>
+<script>window.onload=function(){window.print();};</script>
+</body></html>''';
+                  openHtmlInNewTab(html);
+                  _showFeedback('Opened printable PDF billing statement.');
+                  return;
+                }
                 showDialog<void>(
                   context: context,
                   builder: (ctx) => AlertDialog(
