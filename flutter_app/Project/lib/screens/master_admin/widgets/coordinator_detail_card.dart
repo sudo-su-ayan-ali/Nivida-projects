@@ -325,7 +325,14 @@ class CoordinatorDetailCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Viewing profile for ${coordinator.name}'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('View Profile'),
               ),

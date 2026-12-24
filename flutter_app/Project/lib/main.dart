@@ -8,6 +8,7 @@ import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'screens/Register screen/login_sheet.dart';
+import 'package:shikshahub/screens/landing/checkout_sheet.dart';
 import 'package:shikshahub/screens/super_admin/super_admin_screen.dart';
 import 'package:shikshahub/screens/master_admin/master_admin_screen .dart';
 import 'screens/student/student_dashboard.dart';
@@ -133,9 +134,9 @@ class _AppShellState extends State<_AppShell> {
 
     Widget body;
     switch (navigation.currentView) {
-  case AppView.landing:
-    body = LandingScreen(app: navigation,app2: CourseSessionStore(navigation: navigation, enrollments: enrollments),);
-    break;
+      case AppView.landing:
+        body = LandingScreen(app: navigation, app2: session);
+        break;
   case AppView.studentDashboard:
     body = StudentDashboard(navigation: navigation, enrollments: enrollments,session: session,);
     break;
@@ -159,6 +160,28 @@ class _AppShellState extends State<_AppShell> {
             child: body,
           ),
         ),
+        if (session.checkoutCourseId != null)
+          Positioned.fill(
+            child: Material(
+              color: Colors.black.withAlpha(120),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 560,
+                    maxHeight: MediaQuery.of(context).size.height * 0.85,
+                  ),
+                  child: SingleChildScrollView(
+                    child: CheckoutSheet(
+                      courseId: session.checkoutCourseId!,
+                      app: navigation,
+                      app2: session,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         if (navigation.showLogin)
           Positioned.fill(
             child: Container(

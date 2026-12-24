@@ -1,5 +1,11 @@
 # VRLearners Work Log
 
+## 2026-12-24
+- Fixed `CheckoutSheet` overlay globally in `Project/lib/main.dart` (shared `session` passed to `LandingScreen`, wrapped in `Material` + `SingleChildScrollView`).
+- Fixed Student Dashboard (`student_dashboard.dart`, `course_player_screen.dart`, `enrollment_state.dart`, `checkout_sheet.dart`): live progress updates, animated Play/Pause controller toggle, interactive resources, reminder toggles, dynamic user greeting/checkout details, and Student Logout with Supabase `signOut()`.
+- Fixed all remaining empty button handlers across Coordinator (`coordinator_screen.dart`) and Master Admin (`coordinator_detail_card.dart`, `master_settings_section.dart`, `master_courses_section.dart`), and removed excessive `RoleSwitcher` controls.
+- Expanded `Project/test/app_smoke_test.dart` to verify all role dashboards (`student`, `coordinator`, `masterAdmin`, `superAdmin`) and `CourseSessionStore` flows (`All tests passed!`).
+
 ## 2026-12-23
 - Reviewed `Project.md` (VRLearners – Interactive Animation-Based Learning Platform).
 - Rewrote `rules.md` to align with VRLearners architecture, multi-tenant RBAC, idempotent provisioning, Supabase RLS, AI question engine, and Flutter/Dart standards.

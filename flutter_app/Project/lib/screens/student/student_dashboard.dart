@@ -7,7 +7,6 @@ import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
-import '../landing/checkout_sheet.dart';
 import 'course_player_screen.dart';
 
 class StudentDashboard extends StatefulWidget {
@@ -127,30 +126,28 @@ class _StudentDashboardState extends State<StudentDashboard> {
         .take(6)
         .toList();
 
-    return Stack(
-      children: [
-        Scaffold(
-          body: Container(
-            color: AppTheme.cream,
-            child: SafeArea(
-              child: CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(
-                    child: SliverToBoxAppBar(
-                      navigation: widget.navigation,
-                      title: 'My Learning',
-                      subtitle: 'Welcome back, $_studentDisplayName 👋',
-                      languageCode: _languageCode,
-                      onLanguageChanged: (code) {
-                        setState(() => _languageCode = code);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Language switched to ${code.toUpperCase()}'),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+    return Scaffold(
+      body: Container(
+        color: AppTheme.cream,
+        child: SafeArea(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: SliverToBoxAppBar(
+                  navigation: widget.navigation,
+                  title: 'My Learning',
+                  subtitle: 'Welcome back, $_studentDisplayName 👋',
+                  languageCode: _languageCode,
+                  onLanguageChanged: (code) {
+                    setState(() => _languageCode = code);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Language switched to ${code.toUpperCase()}'),
+                      ),
+                    );
+                  },
+                ),
+              ),
               SliverToBoxAdapter(child: _buildGreeting(continueCourse)),
               SliverToBoxAdapter(child: _buildQuickStats(enrolled.length)),
               SliverToBoxAdapter(
@@ -240,30 +237,6 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
         ),
       ),
-    ),
-        if (widget.session.checkoutCourseId != null)
-          Positioned.fill(
-            child: Material(
-              color: Colors.black.withAlpha(120),
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: 560,
-                    maxHeight: MediaQuery.of(context).size.height * 0.85,
-                  ),
-                  child: SingleChildScrollView(
-                    child: CheckoutSheet(
-                      courseId: widget.session.checkoutCourseId!,
-                      app: widget.navigation,
-                      app2: widget.session,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 

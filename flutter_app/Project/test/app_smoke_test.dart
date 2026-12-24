@@ -1,5 +1,11 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
+import 'package:shikshahub/state/course_sesssion_store.dart';
+import 'package:shikshahub/state/enrollment_state.dart';
+import 'package:shikshahub/state/navigation_state.dart';
 
 void main() {
   testWidgets('ShikshaHubApp renders landing view', (WidgetTester tester) async {
@@ -7,5 +13,54 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ShikshaHubApp), findsOneWidget);
+  });
+
+  testWidgets('NavigationStore switches cleanly between role dashboards', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const ShikshaHubApp());
+    await tester.pump();
+
+    final context = tester.element(find.byType(Scaffold).first);
+    final nav = context.read<NavigationStore>();
+
+    for (final role in [
+      RoleKey.student,
+      RoleKey.coordinator,
+      RoleKey.masterAdmin,
+      RoleKey.superAdmin,
+    ]) {
+      nav.setRole(role);
+      await tester.pumpAndSettle();
+      expect(nav.activeRole, role);
+    }
+  });
+
+  testWidgets('CourseSessionStore opens and closes player and checkout', (
+    WidgetTester tester,
+  ) async {
+    final nav = NavigationStore();
+    final enrollments = EnrollmentStore();
+    final session = CourseSessionStore(
+      navigation: nav,
+      enrollments: enrollments,
+    );
+
+    session.openCoursePlayer('c1');
+    expect(session.activeCourseId, 'c1');
+    expect(nav.currentView, AppView.studentDashboard);
+
+    session.closeCoursePlayer();
+    expect(session.activeCourseId, isNull);
+
+    session.openCheckout('c2');
+    expect(session.checkoutCourseId, 'c2');
+
+    session.completeCheckout();
+    expect(session.checkoutCourseId, isNull);
+    expect(enrollments.isEnrolled('c2'), isTrue);
   });
 }

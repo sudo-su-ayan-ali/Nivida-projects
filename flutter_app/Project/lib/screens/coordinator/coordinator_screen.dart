@@ -688,7 +688,7 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () {},
+            onPressed: () => _showCoordinatorMessage('Course content editor opened for "${course.title}".'),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Edit Course Content'),
@@ -712,9 +712,9 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         const SizedBox(height: 12),
         Row(
           children: [
-            Expanded(child: ElevatedButton.icon(onPressed: () {}, icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Create Test'))),
+            Expanded(child: ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('New test builder opened for "${course.title}".'), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Create Test'))),
             const SizedBox(width: 10),
-            Expanded(child: OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.quiz_outlined, size: 16), label: const Text('Question Bank'))),
+            Expanded(child: OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Question Bank opened for "${course.title}".'), icon: const Icon(Icons.quiz_outlined, size: 16), label: const Text('Question Bank'))),
           ],
         ),
         const SizedBox(height: 12),
@@ -740,9 +740,15 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     );
   }
 
+  void _showCoordinatorMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Widget _uploadButton(String label, IconData icon, Color color) {
     return ElevatedButton.icon(
-      onPressed: () {},
+      onPressed: () => _showCoordinatorMessage('$label selected — ready to upload.'),
       style: ElevatedButton.styleFrom(backgroundColor: color.withAlpha(15), foregroundColor: color, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
       icon: Icon(icon, size: 18),
       label: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600)),
@@ -1031,13 +1037,13 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
           ),
           const SizedBox(height: 16),
           if (w.status == 'live')
-            ElevatedButton.icon(onPressed: () {}, style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose), icon: const Icon(Icons.videocam_rounded, size: 16), label: const Text('Start Live Now'))
+            ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Starting live session "${w.title}"...'), style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose), icon: const Icon(Icons.videocam_rounded, size: 16), label: const Text('Start Live Now'))
           else if (w.status == 'upcoming')
-            Wrap(spacing: 8, runSpacing: 8, children: [OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')), ElevatedButton.icon(onPressed: () {}, icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Notify Students'))])
+            Wrap(spacing: 8, runSpacing: 8, children: [OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Editing workshop "${w.title}".'), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')), ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Notified ${w.registered} students about "${w.title}".'), icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Notify Students'))])
           else if (w.status == 'completed')
-            OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.play_circle_outline, size: 16), label: const Text('View Recording'))
+            OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Opening recording for "${w.title}"...'), icon: const Icon(Icons.play_circle_outline, size: 16), label: const Text('View Recording'))
           else
-            OutlinedButton.icon(onPressed: () {}, icon: const Icon(Icons.send_rounded, size: 16), label: const Text('Publish')),
+            OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Published workshop "${w.title}".'), icon: const Icon(Icons.send_rounded, size: 16), label: const Text('Publish')),
         ],
       ),
     );

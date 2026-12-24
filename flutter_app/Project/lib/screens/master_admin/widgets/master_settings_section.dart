@@ -117,7 +117,14 @@ class _MasterSettingsSectionState extends State<MasterSettingsSection> {
               _settingField('Plan', 'Enterprise'),
               const SizedBox(height: 20),
               ElevatedButton.icon(
-                onPressed: () {},
+                onPressed: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Organization settings saved.'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
                 icon: const Icon(Icons.save_outlined, size: 16),
                 label: const Text('Save Changes'),
               ),

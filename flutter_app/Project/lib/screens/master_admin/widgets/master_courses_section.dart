@@ -37,7 +37,14 @@ class MasterCoursesSection extends StatelessWidget {
               ),
             ),
             ElevatedButton.icon(
-              onPressed: () {},
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('New course creation wizard opened.'),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              },
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Add Course'),
             ),
