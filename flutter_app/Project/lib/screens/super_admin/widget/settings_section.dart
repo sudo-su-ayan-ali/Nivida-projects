@@ -33,6 +33,7 @@ class _SettingsSectionState extends State<SettingsSection> {
   }
 
   Future<void> _openChangePasswordDialog() async {
+    final currentCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
@@ -46,6 +47,17 @@ class _SettingsSectionState extends State<SettingsSection> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              TextFormField(
+                controller: currentCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Current Password',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Current password required' : null,
+              ),
+              const SizedBox(height: 12),
               TextFormField(
                 controller: passCtrl,
                 obscureText: true,
@@ -81,6 +93,10 @@ class _SettingsSectionState extends State<SettingsSection> {
               try {
                 final client = Supabase.instance.client;
                 if (client.auth.currentSession != null) {
+                  await client.auth.signInWithPassword(
+                    email: _adminEmail,
+                    password: currentCtrl.text,
+                  );
                   await client.auth.updateUser(
                     UserAttributes(password: passCtrl.text),
                   );
