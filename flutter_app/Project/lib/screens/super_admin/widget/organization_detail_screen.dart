@@ -106,6 +106,25 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen> {
                   _status = _status == TenantStatus.approved
                       ? TenantStatus.rejected
                       : TenantStatus.approved;
+                  final idx = tenants.indexWhere((item) => item.id == t.id);
+                  if (idx != -1) {
+                    final old = tenants[idx];
+                    tenants[idx] = Tenant(
+                      id: old.id,
+                      orgName: old.orgName,
+                      contactPerson: old.contactPerson,
+                      email: old.email,
+                      phone: old.phone,
+                      city: old.city,
+                      plan: old.plan,
+                      seats: old.seats,
+                      status: _status,
+                      submittedOn: old.submittedOn,
+                      docs: old.docs,
+                      revenue: old.revenue,
+                      studentsCount: old.studentsCount,
+                    );
+                  }
                 });
                 _showFeedback(
                   '${t.orgName} status updated to ${_status.label}.',

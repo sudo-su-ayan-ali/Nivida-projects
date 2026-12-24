@@ -81,9 +81,13 @@ class _ApprovalsSectionState extends State<ApprovalsSection> {
       if (rejectionReason == null || rejectionReason.trim().isEmpty) return;
     }
 
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(tenant.id);
+
     try {
       final client = Supabase.instance.client;
-      if (client.auth.currentSession != null) {
+      if (isUuid && client.auth.currentSession != null) {
         await client.functions.invoke(
           'approve-organization-request',
           body: {
@@ -93,6 +97,50 @@ class _ApprovalsSectionState extends State<ApprovalsSection> {
           },
         );
         await _loadLiveRequests();
+      } else {
+        final nextStatus = action == 'approve'
+            ? TenantStatus.approved
+            : TenantStatus.rejected;
+        setState(() {
+          final idx = _items.indexWhere((t) => t.id == tenant.id);
+          if (idx != -1) {
+            final old = _items[idx];
+            _items[idx] = Tenant(
+              id: old.id,
+              orgName: old.orgName,
+              contactPerson: old.contactPerson,
+              email: old.email,
+              phone: old.phone,
+              city: old.city,
+              plan: old.plan,
+              seats: old.seats,
+              status: nextStatus,
+              submittedOn: old.submittedOn,
+              docs: old.docs,
+              revenue: old.revenue,
+              studentsCount: old.studentsCount,
+            );
+          }
+          final mockIdx = tenants.indexWhere((t) => t.id == tenant.id);
+          if (mockIdx != -1) {
+            final old = tenants[mockIdx];
+            tenants[mockIdx] = Tenant(
+              id: old.id,
+              orgName: old.orgName,
+              contactPerson: old.contactPerson,
+              email: old.email,
+              phone: old.phone,
+              city: old.city,
+              plan: old.plan,
+              seats: old.seats,
+              status: nextStatus,
+              submittedOn: old.submittedOn,
+              docs: old.docs,
+              revenue: old.revenue,
+              studentsCount: old.studentsCount,
+            );
+          }
+        });
       }
       widget.onShowMessage(
         action == 'approve'
