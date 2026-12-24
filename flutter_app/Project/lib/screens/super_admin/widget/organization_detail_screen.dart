@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
@@ -18,22 +19,23 @@ class OrganizationDetailScreen extends StatefulWidget {
       _OrganizationDetailScreenState();
 }
 
-class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _OrganizationDetailScreenState extends State<OrganizationDetailScreen> {
+  int _selectedSection = 0;
   late TenantStatus _status;
+  late List<TenantDoc> _docs;
+
+  static const _sections = [
+    (label: 'Overview', icon: Icons.dashboard_rounded),
+    (label: 'Courses & Batches', icon: Icons.menu_book_rounded),
+    (label: 'Documents', icon: Icons.folder_copy_rounded),
+    (label: 'Billing & Usage', icon: Icons.receipt_long_rounded),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
     _status = widget.tenant.status;
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+    _docs = List<TenantDoc>.from(widget.tenant.docs);
   }
 
   void _showFeedback(String message) {
@@ -187,96 +189,110 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
               ],
             ),
           ),
-          Container(
-            color: Colors.white,
-            child: TabBar(
-              controller: _tabController,
-              labelColor: AppTheme.periwinkleDark,
-              unselectedLabelColor: AppTheme.muted,
-              indicatorColor: AppTheme.periwinkleDark,
-              indicatorWeight: 3,
-              tabs: const [
-                Tab(text: 'Overview'),
-                Tab(text: 'Courses & Batches'),
-                Tab(text: 'Documents'),
-                Tab(text: 'Billing & Usage'),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+          Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isWide = constraints.maxWidth > 720;
-                final cards = [
-                  _KpiCard(
-                    label: 'Total Learners',
-                    value: '$learners',
-                    icon: Icons.school_rounded,
-                    color: AppTheme.skyFg,
-                    bg: AppTheme.skyBg,
-                  ),
-                  _KpiCard(
-                    label: 'Seat Capacity',
-                    value: '${t.seats} seats',
-                    icon: Icons.event_seat_rounded,
-                    color: AppTheme.violetFg,
-                    bg: AppTheme.violetBg,
-                  ),
-                  _KpiCard(
-                    label: 'Monthly Revenue',
-                    value: widget.revenueText,
-                    icon: Icons.payments_rounded,
-                    color: AppTheme.mintFg,
-                    bg: AppTheme.mintBg,
-                  ),
-                  _KpiCard(
-                    label: 'Subscription Plan',
-                    value: t.plan,
-                    icon: Icons.workspace_premium_rounded,
-                    color: AppTheme.amberFg,
-                    bg: AppTheme.amberBg,
-                  ),
-                ];
+                final isWide = constraints.maxWidth > 760;
+                final activeView = switch (_selectedSection) {
+                  0 => _buildOverviewTab(t, learners),
+                  1 => _buildCoursesTab(displayCourses),
+                  2 => _buildDocumentsTab(t),
+                  _ => _buildBillingTab(t, learners),
+                };
 
                 if (isWide) {
                   return Row(
-                    children: cards
-                        .map(
-                          (c) => Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(right: 12),
-                              child: c,
-                            ),
-                          ),
-                        )
-                        .toList(),
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        width: 220,
+                        color: AppTheme.navy,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 16,
+                        ),
+                        child: Column(
+                          children: List.generate(_sections.length, (i) {
+                            final item = _sections[i];
+                            final selected = _selectedSection == i;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: InkWell(
+                                onTap: () => setState(() => _selectedSection = i),
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? AppTheme.periwinkle.withAlpha(35)
+                                        : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        item.icon,
+                                        size: 18,
+                                        color: selected
+                                            ? AppTheme.periwinkle
+                                            : Colors.white.withAlpha(160),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          item.label,
+                                          style: GoogleFonts.plusJakartaSans(
+                                            fontSize: 13,
+                                            fontWeight: selected
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: selected
+                                                ? Colors.white
+                                                : Colors.white.withAlpha(180),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                        ),
+                      ),
+                      Expanded(child: activeView),
+                    ],
                   );
                 }
-                return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: cards
-                      .map(
-                        (c) => SizedBox(
-                          width: (constraints.maxWidth - 12) / 2,
-                          child: c,
-                        ),
-                      )
-                      .toList(),
+
+                return Column(
+                  children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      child: Row(
+                        children: List.generate(_sections.length, (i) {
+                          final item = _sections[i];
+                          final selected = _selectedSection == i;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(item.label),
+                              selected: selected,
+                              onSelected: (_) =>
+                                  setState(() => _selectedSection = i),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    Expanded(child: activeView),
+                  ],
                 );
               },
-            ),
-          ),
-          Expanded(
-            child: TabBarView(
-              controller: _tabController,
-              children: [
-                _buildOverviewTab(t, learners),
-                _buildCoursesTab(displayCourses),
-                _buildDocumentsTab(t),
-                _buildBillingTab(t, learners),
-              ],
             ),
           ),
         ],
@@ -304,9 +320,14 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
           title: 'Active Coordinators & Staff',
           children: coordinators
               .map(
-                (c) => ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
+                (c) => Material(
+                  color: Colors.transparent,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () => _showFeedback(
+                      '${c.name} · ${c.email} · ${c.phone} (${c.status})',
+                    ),
+                    leading: CircleAvatar(
                     backgroundColor: AppTheme.lavender,
                     child: Text(
                       c.name.isNotEmpty ? c.name[0] : 'C',
@@ -329,6 +350,7 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
                     ),
                   ),
                 ),
+                ),
               )
               .toList(),
         ),
@@ -343,7 +365,12 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
       separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (_, i) {
         final c = list[i];
-        return Container(
+        return InkWell(
+          onTap: () => _showFeedback(
+            '${c.title} · ${c.syllabus.length} modules · ${c.students} students',
+          ),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -387,13 +414,14 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
               ),
             ],
           ),
+          ),
         );
       },
     );
   }
 
   Widget _buildDocumentsTab(Tenant t) {
-    if (t.docs.isEmpty) {
+    if (_docs.isEmpty) {
       return Center(
         child: Text(
           'No verification documents uploaded.',
@@ -403,16 +431,49 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
     }
     return ListView.separated(
       padding: const EdgeInsets.all(20),
-      itemCount: t.docs.length,
+      itemCount: _docs.length,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, i) {
-        final d = t.docs[i];
+        final d = _docs[i];
         return ListTile(
           tileColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: AppTheme.ink.withAlpha(8)),
           ),
+          onTap: () {
+            showDialog<void>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text(d.name),
+                content: Text(
+                  'Type: ${d.type}\nSize: ${d.size}\nStatus: ${d.verified ? "Verified" : "Pending Review"}',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close'),
+                  ),
+                  if (!d.verified)
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          _docs[i] = TenantDoc(
+                            name: d.name,
+                            type: d.type,
+                            size: d.size,
+                            verified: true,
+                          );
+                        });
+                        Navigator.of(ctx).pop();
+                        _showFeedback('${d.name} marked as Verified.');
+                      },
+                      child: const Text('Verify Document'),
+                    ),
+                ],
+              ),
+            );
+          },
           leading: Icon(
             Icons.description_outlined,
             color: d.verified ? AppTheme.mintFg : AppTheme.amberFg,
@@ -422,14 +483,57 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
             style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w700),
           ),
           subtitle: Text('${d.type} · ${d.size}'),
-          trailing: Chip(
-            label: Text(d.verified ? 'Verified' : 'Pending Review'),
-            backgroundColor: d.verified ? AppTheme.mintBg : AppTheme.amberBg,
-            labelStyle: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: d.verified ? AppTheme.mintFg : AppTheme.amberFg,
-            ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Chip(
+                label: Text(d.verified ? 'Verified' : 'Pending Review'),
+                backgroundColor: d.verified ? AppTheme.mintBg : AppTheme.amberBg,
+                labelStyle: GoogleFonts.plusJakartaSans(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: d.verified ? AppTheme.mintFg : AppTheme.amberFg,
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton.icon(
+                onPressed: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(d.name),
+                      content: Text(
+                        'Document Preview\n\nFile: ${d.name}\nType: ${d.type}\nSize: ${d.size}\nOrganization: ${t.orgName}\nStatus: ${d.verified ? "Verified" : "Pending Review"}',
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text('Close'),
+                        ),
+                        if (!d.verified)
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                _docs[i] = TenantDoc(
+                                  name: d.name,
+                                  type: d.type,
+                                  size: d.size,
+                                  verified: true,
+                                );
+                              });
+                              Navigator.of(ctx).pop();
+                              _showFeedback('${d.name} marked as Verified.');
+                            },
+                            child: const Text('Verify Document'),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                label: const Text('Open'),
+              ),
+            ],
           ),
         );
       },
@@ -467,8 +571,34 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(
-              onPressed: () =>
-                  _showFeedback('Billing statement exported for ${t.orgName}.'),
+              onPressed: () {
+                final statement =
+                    'VRLearners Billing Statement\nOrganization: ${t.orgName}\nPlan: ${t.plan}\nMRR: ${widget.revenueText}\nSeats: ${t.seats}\nActive Learners: $learners\nStatus: ${_status.label}';
+                showDialog<void>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Billing Statement'),
+                    content: SelectableText(statement),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('Close'),
+                      ),
+                      ElevatedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: statement));
+                          Navigator.of(ctx).pop();
+                          _showFeedback(
+                            'Billing statement copied to clipboard.',
+                          );
+                        },
+                        icon: const Icon(Icons.copy_rounded, size: 16),
+                        label: const Text('Copy Statement'),
+                      ),
+                    ],
+                  ),
+                );
+              },
               icon: const Icon(Icons.download_rounded, size: 16),
               label: const Text('Export Billing Statement'),
             ),
