@@ -1,4 +1,5 @@
 
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -272,18 +273,19 @@ Widget build(BuildContext context) {
       );
 
       final user = res.user;
-      String? roleName = res.session?.accessToken != null
-          ? (user?.appMetadata['user_role'] as String?)
-          : null;
+      String? roleName = _extractRoleFromJwt(res.session?.accessToken) ??
+          (user?.appMetadata['user_role'] as String?);
 
       if (roleName == null && user != null) {
-        final profile = await Supabase.instance.client
-            .from('users')
-            .select('roles!inner(name)')
-            .eq('id', user.id)
-            .maybeSingle();
-        roleName = (profile?['roles'] as Map<String, dynamic>?)?['name']
-            as String?;
+        try {
+          final profile = await Supabase.instance.client
+              .from('users')
+              .select('roles!inner(name)')
+              .eq('id', user.id)
+              .maybeSingle();
+          roleName = (profile?['roles'] as Map<String, dynamic>?)?['name']
+              as String?;
+        } catch (_) {}
       }
 
       if (!mounted) return;
@@ -321,6 +323,19 @@ Widget build(BuildContext context) {
           _processing = false;
         });
       }
+    }
+  }
+
+  String? _extractRoleFromJwt(String? jwt) {
+    if (jwt == null || jwt.isEmpty) return null;
+    try {
+      final parts = jwt.split('.');
+      if (parts.length != 3) return null;
+      final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final claims = jsonDecode(payload) as Map<String, dynamic>;
+      return claims['user_role'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 }
