@@ -730,6 +730,150 @@ final List<LessonNote> lessonNotes = [
   ),
 ];
 
+List<LessonNote> lessonNotesForCourse(Course course) {
+  switch (course.id) {
+    case 'c1':
+      return lessonNotes;
+    case 'c2':
+      return const [
+        LessonNote(
+          id: 'c2_1',
+          title: 'Hydrocarbons & Bonding',
+          content:
+              'Hydrocarbons form the backbone of organic chemistry, classified into alkanes, alkenes, alkynes, and aromatic compounds based on carbon-carbon hybridization and bond order.',
+          keyPoints: [
+            'sp³ carbons form tetrahedral single bonds (109.5°)',
+            'sp² carbons form planar double bonds (120°)',
+            'Pi bonds drive electrophilic addition reactions',
+          ],
+        ),
+        LessonNote(
+          id: 'c2_2',
+          title: 'Alcohols & Phenols',
+          content:
+              'Hydroxyl (-OH) groups determine hydrogen bonding, boiling points, and acidity. Phenols are more acidic than aliphatic alcohols due to resonance stabilization of the phenoxide ion.',
+          keyPoints: [
+            'Intermolecular H-bonding raises boiling points',
+            'Phenoxide ion stability increases acidity',
+            'Primary alcohols oxidize to aldehydes and acids',
+          ],
+        ),
+        LessonNote(
+          id: 'c2_3',
+          title: 'Aldehydes & Ketones',
+          content:
+              'The carbonyl group (C=O) undergoes nucleophilic addition because the carbonyl carbon is electrophilic.',
+          keyPoints: [
+            'Aldehydes are generally more reactive than ketones',
+            'Tollens reagent distinguishes aldehydes from ketones',
+            'Aldol condensation forms beta-hydroxy carbonyls',
+          ],
+        ),
+      ];
+    case 'c3':
+      return const [
+        LessonNote(
+          id: 'c3_1',
+          title: 'Cell Structure & Organelles',
+          content:
+              'Eukaryotic cells compartmentalize biochemical reactions inside membrane-bound organelles such as the nucleus, mitochondria, endoplasmic reticulum, and Golgi apparatus.',
+          keyPoints: [
+            'Plasma membrane follows the fluid mosaic model',
+            'Mitochondria generate ATP via oxidative phosphorylation',
+            'Ribosomes synthesize proteins on rough ER or cytosol',
+          ],
+        ),
+        LessonNote(
+          id: 'c3_2',
+          title: 'Cell Cycle & Mitosis',
+          content:
+              'Cells grow during interphase (G1, S, G2) and divide during M phase to produce two genetically identical daughter cells.',
+          keyPoints: [
+            'DNA replication occurs during S phase',
+            'Checkpoints prevent damaged DNA from dividing',
+            'Spindle fibers separate sister chromatids in anaphase',
+          ],
+        ),
+        LessonNote(
+          id: 'c3_3',
+          title: 'Cellular Respiration',
+          content:
+              'Glycolysis, the Krebs cycle, and the electron transport chain convert glucose into usable cellular energy (ATP).',
+          keyPoints: [
+            'Glycolysis occurs in the cytoplasm yielding 2 net ATP',
+            'Krebs cycle takes place in the mitochondrial matrix',
+            'Oxygen acts as the final electron acceptor',
+          ],
+        ),
+      ];
+    case 'c4':
+      return const [
+        LessonNote(
+          id: 'c4_1',
+          title: 'Quadratic Equations',
+          content:
+              'A quadratic equation has the standard form ax² + bx + c = 0 (a ≠ 0). Its roots depend on the discriminant Δ = b² - 4ac, which determines whether roots are real, equal, or complex.',
+          keyPoints: [
+            'Quadratic formula: x = (-b ± √(b² - 4ac)) / 2a',
+            'Sum of roots α + β = -b/a and product αβ = c/a',
+            'Δ > 0 gives two distinct real roots; Δ = 0 gives equal roots',
+          ],
+        ),
+        LessonNote(
+          id: 'c4_2',
+          title: 'Sequences & Series',
+          content:
+              'Arithmetic progressions (AP) grow by a constant difference d, while geometric progressions (GP) scale by a constant ratio r.',
+          keyPoints: [
+            'AP nth term: aₙ = a + (n - 1)d',
+            'GP nth term: aₙ = a · r^(n - 1)',
+            'Infinite GP sum S∞ = a / (1 - r) when |r| < 1',
+          ],
+        ),
+        LessonNote(
+          id: 'c4_3',
+          title: 'Permutations & Combinations',
+          content:
+              'Permutations count ordered arrangements (ⁿPᵣ), whereas combinations count unordered selections (ⁿCᵣ).',
+          keyPoints: [
+            'ⁿPᵣ = n! / (n - r)! when order matters',
+            'ⁿCᵣ = n! / (r!(n - r)!) when order does not matter',
+            'Pascal identity: ⁿCᵣ + ⁿCᵣ₋₁ = ⁿ⁺¹Cᵣ',
+          ],
+        ),
+        LessonNote(
+          id: 'c4_4',
+          title: 'Matrices & Determinants',
+          content:
+              'Matrices represent linear transformations and systems of linear equations; determinants indicate invertibility.',
+          keyPoints: [
+            'Matrix multiplication is associative, not commutative',
+            'A square matrix is invertible iff det(A) ≠ 0',
+            'Cramer rule solves linear systems using determinants',
+          ],
+        ),
+      ];
+    default:
+      return course.syllabus
+          .asMap()
+          .entries
+          .map(
+            (e) => LessonNote(
+              id: '${course.id}_${e.key + 1}',
+              title: e.value.title,
+              content:
+                  'Interactive module "${e.value.title}" in ${course.title} (${course.category}). Explore key concepts, adjust simulation parameters, and complete the checkpoint quiz to track mastery.',
+              keyPoints: [
+                'Core principles of ${e.value.title}',
+                '${e.value.lessons} structured lessons with practice',
+                'Complete checkpoint quiz before advancing',
+              ],
+            ),
+          )
+          .toList();
+  }
+}
+
 // ============================================================
 // Helpers
 // ============================================================

@@ -88,4 +88,22 @@ void main() {
 
     expect(find.text('Continue Lesson'), findsOneWidget);
   });
+
+  testWidgets('CoursePlayerScreen loads Algebra lessons instead of Physics', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const ShikshaHubApp());
+    await tester.pump();
+
+    final context = tester.element(find.byType(Scaffold).first);
+    context.read<CourseSessionStore>().openCoursePlayer('c4');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Quadratic Equations'), findsWidgets);
+    expect(find.text("Newton's First Law"), findsNothing);
+  });
 }

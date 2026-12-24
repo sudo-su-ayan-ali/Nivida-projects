@@ -75,8 +75,9 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
     if (course == null) {
       return const Scaffold(body: Center(child: Text('Course not found')));
     }
-    final lessonIdx = widget.app2.activeLessonIndex.clamp(0, lessonNotes.length - 1);
-    final note = lessonNotes[lessonIdx];
+    final notes = lessonNotesForCourse(course);
+    final lessonIdx = widget.app2.activeLessonIndex.clamp(0, notes.length - 1);
+    final note = notes[lessonIdx];
     final enrolled = widget.app3.getEnrolled(course.id);
     final progress = enrolled?.progress ?? 0;
 
@@ -122,7 +123,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                             ),
                           ),
                           Text(
-                            'Lesson ${lessonIdx + 1} of ${lessonNotes.length} · ${course.instructor}',
+                            'Lesson ${lessonIdx + 1} of ${notes.length} · ${course.instructor}',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 11,
                               color: AppTheme.muted,
@@ -277,12 +278,14 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                   const Spacer(),
                   InkWell(
                     onTap: () async {
-                      final note = lessonNotes[
-                          widget.app2.activeLessonIndex % lessonNotes.length];
+                      final notes = lessonNotesForCourse(course);
+                      final note = notes[
+                          widget.app2.activeLessonIndex.clamp(0, notes.length - 1)];
                       await showDialog<bool>(
                         context: context,
                         builder: (_) => CheckpointQuizDialog(
                           courseId: course.id,
+                          courseCategory: course.category,
                           lessonTitle: note.title,
                         ),
                       );
@@ -342,7 +345,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
               bottom: 0,
               left: 0,
               right: 0,
-              child: _buildCanvasControls(),
+              child: _buildCanvasControls(course),
             ),
           ],
         ),
@@ -369,7 +372,30 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
     );
   }
 
-  Widget _buildCanvasControls() {
+  Widget _buildCanvasControls(Course course) {
+    final isMath = course.category == 'Mathematics';
+    final isBio = course.category == 'Biology';
+    final isChem = course.category == 'Chemistry';
+
+    final p1Label = isMath ? 'Coeff a' : isBio ? 'Zoom' : isChem ? 'Temp' : 'Mass';
+    final p1Unit = isMath ? '' : isBio ? 'x' : isChem ? 'K' : 'kg';
+    final p2Label = isMath ? 'Shift c' : isBio ? 'ATP' : isChem ? 'Rate' : 'Force';
+    final p2Unit = isMath ? '' : isBio ? 'mol' : isChem ? 'x' : 'N';
+    final formula = isMath
+        ? 'y = ax² + c'
+        : isBio
+            ? 'C₆H₁₂O₆ → ATP'
+            : isChem
+                ? 'k = A·e^(-Ea/RT)'
+                : 'F = m × a';
+    final outputText = isMath
+        ? 'Δ = ${(_force * _force - 4 * _mass).toStringAsFixed(1)}'
+        : isBio
+            ? '${(_force * 1.2).toStringAsFixed(0)} ATP'
+            : isChem
+                ? 'k = ${(_force / _mass).toStringAsFixed(2)}'
+                : 'a = ${(_force / _mass).toStringAsFixed(2)} m/s²';
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       decoration: BoxDecoration(
@@ -387,22 +413,22 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             children: [
               Expanded(
                 child: _sliderControl(
-                  'Mass',
+                  p1Label,
                   _mass,
                   0.5,
                   5.0,
-                  'kg',
+                  p1Unit,
                   (v) => setState(() => _mass = v),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _sliderControl(
-                  'Force',
+                  p2Label,
                   _force,
                   1.0,
                   30.0,
-                  'N',
+                  p2Unit,
                   (v) => setState(() => _force = v),
                 ),
               ),
@@ -454,7 +480,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'F = m × a',
+                        formula,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
@@ -462,7 +488,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                         ),
                       ),
                       Text(
-                        'a = ${(_force / _mass).toStringAsFixed(2)} m/s²',
+                        outputText,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -711,13 +737,14 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             else
               const Spacer(),
             const SizedBox(width: 8),
-            if (widget.app2.activeLessonIndex < lessonNotes.length - 1)
+            if (widget.app2.activeLessonIndex < lessonNotesForCourse(course).length - 1)
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () {
+                    final notes = lessonNotesForCourse(course);
                     final nextIdx = widget.app2.activeLessonIndex + 1;
                     widget.app2.setLessonIndex(nextIdx);
-                    final pct = (((nextIdx + 1) / lessonNotes.length) * 100).round();
+                    final pct = (((nextIdx + 1) / notes.length) * 100).round();
                     widget.app3.updateProgress(course.id, pct);
                   },
                   icon: const Icon(Icons.arrow_forward_rounded, size: 16),
@@ -751,7 +778,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
         final isDone = i < widget.app2.activeLessonIndex;
         return InkWell(
           onTap: () {
-            if (i < lessonNotes.length) widget.app2.setLessonIndex(i);
+            if (i < lessonNotesForCourse(course).length) widget.app2.setLessonIndex(i);
           },
           child: Container(
             margin: const EdgeInsets.only(bottom: 8),

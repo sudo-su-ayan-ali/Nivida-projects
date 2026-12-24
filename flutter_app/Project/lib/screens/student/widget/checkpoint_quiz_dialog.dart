@@ -5,11 +5,13 @@ import '../../../theme/app_theme.dart';
 
 class CheckpointQuizDialog extends StatefulWidget {
   final String courseId;
+  final String courseCategory;
   final String lessonTitle;
 
   const CheckpointQuizDialog({
     super.key,
     required this.courseId,
+    this.courseCategory = 'Physics',
     required this.lessonTitle,
   });
 
@@ -73,17 +75,55 @@ class _CheckpointQuizDialogState extends State<CheckpointQuizDialog> {
 
     if (!mounted) return;
     setState(() {
-      _questionPrompt =
-          'Based on "${widget.lessonTitle}", if you double the net Force while keeping Mass constant, what happens to acceleration?';
-      _options = [
-        'Acceleration doubles (F = m × a)',
-        'Acceleration is halved',
-        'Acceleration remains zero',
-        'Mass increases automatically',
-      ];
-      _correctIndex = 0;
-      _explanation =
-          'By Newton\'s Second Law (a = F / m), acceleration is directly proportional to net force when mass is constant.';
+      if (widget.courseCategory == 'Mathematics') {
+        _questionPrompt =
+            'In "${widget.lessonTitle}", when discriminant Δ = b² - 4ac > 0, how many distinct real roots exist?';
+        _options = [
+          'Two distinct real roots',
+          'Exactly one repeated root',
+          'No real roots (complex only)',
+          'Infinitely many roots',
+        ];
+        _correctIndex = 0;
+        _explanation =
+            'When Δ > 0, √Δ is positive and real, producing two distinct real solutions from x = (-b ± √Δ) / 2a.';
+      } else if (widget.courseCategory == 'Biology') {
+        _questionPrompt =
+            'In "${widget.lessonTitle}", which organelle produces the majority of cellular ATP?';
+        _options = [
+          'Mitochondria',
+          'Golgi apparatus',
+          'Lysosome',
+          'Centrosome',
+        ];
+        _correctIndex = 0;
+        _explanation =
+            'Mitochondria carry out the Krebs cycle and oxidative phosphorylation to synthesize ATP.';
+      } else if (widget.courseCategory == 'Chemistry') {
+        _questionPrompt =
+            'In "${widget.lessonTitle}", why are phenols more acidic than aliphatic alcohols?';
+        _options = [
+          'Resonance stabilization of the phenoxide ion',
+          'Higher molecular weight of benzene',
+          'Absence of hydrogen bonding in phenols',
+          'Aliphatic carbons are sp hybridized',
+        ];
+        _correctIndex = 0;
+        _explanation =
+            'The negative charge on oxygen in the phenoxide ion delocalizes across the aromatic ring.';
+      } else {
+        _questionPrompt =
+            'Based on "${widget.lessonTitle}", if you double the net Force while keeping Mass constant, what happens to acceleration?';
+        _options = [
+          'Acceleration doubles (F = m × a)',
+          'Acceleration is halved',
+          'Acceleration remains zero',
+          'Mass increases automatically',
+        ];
+        _correctIndex = 0;
+        _explanation =
+            'By Newton\'s Second Law (a = F / m), acceleration is directly proportional to net force when mass is constant.';
+      }
       _loading = false;
     });
   }
