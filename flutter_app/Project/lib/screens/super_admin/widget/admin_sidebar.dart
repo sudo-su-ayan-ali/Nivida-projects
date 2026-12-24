@@ -138,6 +138,8 @@ class AdminSidebar extends StatelessWidget {
         0,
       ),
       child: Row(
+        mainAxisAlignment:
+            expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
         children: [
           Container(
             width: 34,
@@ -158,6 +160,8 @@ class AdminSidebar extends StatelessWidget {
             Expanded(
               child: Text(
                 'Nexlearn',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
