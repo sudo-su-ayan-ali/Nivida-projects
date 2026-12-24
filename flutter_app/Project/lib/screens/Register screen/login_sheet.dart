@@ -36,33 +36,6 @@ class _LoginSheetState extends State<LoginSheet> {
   bool _isSignUp = false;
 
   @override
-  void initState() {
-    super.initState();
-    Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-      if (data.event == AuthChangeEvent.signedIn && mounted) {
-        widget.onClose();
-        final roleName =
-            data.session?.user.appMetadata['user_role'] as String?;
-        switch (roleName) {
-          case 'super_admin':
-            widget.app.setRole(RoleKey.superAdmin);
-            break;
-          case 'master_admin':
-          case 'admin':
-            widget.app.setRole(RoleKey.masterAdmin);
-            break;
-          case 'teacher':
-            widget.app.setRole(RoleKey.coordinator);
-            break;
-          default:
-            widget.app.setRole(RoleKey.student);
-            break;
-        }
-      }
-    });
-  }
-
-  @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();

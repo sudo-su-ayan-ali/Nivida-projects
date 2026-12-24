@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:provider/provider.dart';
@@ -97,10 +98,29 @@ class _AppShellState extends State<_AppShell> {
     });
   }
 
-  void _syncSession(Session? session) {
+  Future<void> _syncSession(Session? session) async {
     if (!mounted || session == null) return;
     final navigation = context.read<NavigationStore>();
-    final roleName = session.user.appMetadata['user_role'] as String?;
+
+    // 1. Check top-level JWT claims (from custom_access_token_hook) and appMetadata
+    String? roleName = _extractRoleFromJwt(session.accessToken) ??
+        (session.user.appMetadata['user_role'] as String?);
+
+    // 2. Fallback to public.users table lookup if claim is absent
+    if (roleName == null) {
+      try {
+        final profile = await Supabase.instance.client
+            .from('users')
+            .select('roles!inner(name)')
+            .eq('id', session.user.id)
+            .maybeSingle();
+        roleName = (profile?['roles'] as Map<String, dynamic>?)?['name']
+            as String?;
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    navigation.hideLogin();
 
     switch (roleName) {
       case 'super_admin':
@@ -117,6 +137,18 @@ class _AppShellState extends State<_AppShell> {
       default:
         navigation.setRole(RoleKey.student);
         break;
+    }
+  }
+
+  String? _extractRoleFromJwt(String jwt) {
+    try {
+      final parts = jwt.split('.');
+      if (parts.length != 3) return null;
+      final payload = utf8.decode(base64Url.decode(base64Url.normalize(parts[1])));
+      final claims = jsonDecode(payload) as Map<String, dynamic>;
+      return claims['user_role'] as String?;
+    } catch (_) {
+      return null;
     }
   }
 
