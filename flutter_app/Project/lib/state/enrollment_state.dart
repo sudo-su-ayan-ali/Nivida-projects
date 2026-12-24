@@ -79,6 +79,17 @@ class EnrollmentStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateProgress(String courseId, int progress) {
+    final idx = _enrolled.indexWhere((c) => c.courseId == courseId);
+    if (idx == -1) return;
+    final clamped = progress.clamp(0, 100);
+    _enrolled[idx] = _enrolled[idx].copyWith(
+      progress: clamped,
+      lastAccessed: 'just now',
+    );
+    notifyListeners();
+  }
+
   Future<void> refreshEnrollments() async {
     if (_isLoading) return;
     _isLoading = true;

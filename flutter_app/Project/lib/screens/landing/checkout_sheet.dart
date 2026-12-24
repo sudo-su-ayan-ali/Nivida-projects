@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
@@ -114,9 +115,7 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
                 const SizedBox(height: 20),
                 _sectionTitle('Account Details'),
                 const SizedBox(height: 10),
-                _infoRow('Name', 'Aarav Patel'),
-                _infoRow('Email', 'aarav.p@student.in'),
-                _infoRow('Phone', '+91 98765 43210'),
+                ..._accountInfoRows(),
                 const SizedBox(height: 24),
                 if (_processing)
                   Container(
@@ -305,6 +304,27 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
         ),
       ),
     );
+  }
+
+  List<Widget> _accountInfoRows() {
+    String name = 'Student';
+    String email = 'Signed-in account';
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final metaName = user?.userMetadata?['full_name'] as String?;
+      if (metaName != null && metaName.trim().isNotEmpty) {
+        name = metaName.trim();
+      } else if (user?.email != null && user!.email!.contains('@')) {
+        name = user.email!.split('@').first;
+      }
+      if (user?.email != null) {
+        email = user!.email!;
+      }
+    } catch (_) {}
+    return [
+      _infoRow('Name', name),
+      _infoRow('Email', email),
+    ];
   }
 
   Widget _infoRow(String label, String value) {

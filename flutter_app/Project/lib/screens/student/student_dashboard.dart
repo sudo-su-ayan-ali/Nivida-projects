@@ -324,7 +324,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
             const SizedBox(height: 4),
             Text(
               continueCourse != null
-                  ? 'You\'re 68% through "${continueCourse.title}"'
+                  ? 'You\'re ${widget.enrollments.getEnrolled(continueCourse.id)?.progress ?? 0}% through "${continueCourse.title}"'
                   : 'Browse the catalog and enroll in your first course',
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
@@ -778,10 +778,39 @@ class _ResourceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Opening "${resource.title}" (${resource.size})...'),
-            behavior: SnackBarBehavior.floating,
+        showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: Text(
+              resource.title,
+              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
+            ),
+            content: Text(
+              'Module: ${resource.module}\nType: ${resource.type.toUpperCase()}\nSize: ${resource.size}\nUploaded: ${resource.uploadedOn}',
+              style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Downloaded "${resource.title}"'),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text('Download'),
+              ),
+            ],
           ),
         );
       },
@@ -838,7 +867,7 @@ class _ResourceTile extends StatelessWidget {
   }
 }
 
-class _UpcomingTile extends StatelessWidget {
+class _UpcomingTile extends StatefulWidget {
   final int index;
   final VoidCallback onJoinLive;
 
@@ -848,9 +877,16 @@ class _UpcomingTile extends StatelessWidget {
   });
 
   @override
+  State<_UpcomingTile> createState() => _UpcomingTileState();
+}
+
+class _UpcomingTileState extends State<_UpcomingTile> {
+  bool _reminderSet = false;
+
+  @override
   Widget build(BuildContext context) {
-    final isLive = index == 0;
-    final isTest = index == 1;
+    final isLive = widget.index == 0;
+    final isTest = widget.index == 1;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -959,12 +995,15 @@ class _UpcomingTile extends StatelessWidget {
           ElevatedButton(
             onPressed: () {
               if (isLive) {
-                onJoinLive();
+                widget.onJoinLive();
               } else {
+                setState(() => _reminderSet = !_reminderSet);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text(
-                      isTest ? 'Test reminder set!' : 'Workshop reminder set!',
+                      _reminderSet
+                          ? (isTest ? 'Test reminder set!' : 'Workshop reminder set!')
+                          : 'Reminder removed.',
                     ),
                     backgroundColor: AppTheme.coral,
                     behavior: SnackBarBehavior.floating,
@@ -976,12 +1015,15 @@ class _UpcomingTile extends StatelessWidget {
               }
             },
             style: ElevatedButton.styleFrom(
+              backgroundColor: _reminderSet ? AppTheme.emerald : null,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: Text(
-              isLive ? 'Join' : 'Remind',
+              isLive
+                  ? 'Join'
+                  : (_reminderSet ? 'Set ✓' : 'Remind'),
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,

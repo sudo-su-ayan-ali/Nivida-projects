@@ -133,7 +133,20 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     //BhashiniSwitcher(activeCode: widget.app3.activeLanguage, onChanged: widget.app3.setLanguage, compact: true),
                     const SizedBox(width: 8),
                     PopupMenuButton<String>(
-                      onSelected: (v) {},
+                      onSelected: (v) {
+                        final msg = switch (v) {
+                          'bookmark' => 'Lesson bookmarked!',
+                          'download' => 'Downloading lesson for offline access...',
+                          'report' => 'Issue reported to your instructor.',
+                          _ => 'Action completed.',
+                        };
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(msg),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
                       icon: Container(
                         width: 40,
                         height: 40,
@@ -355,7 +368,18 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
           Row(
             children: [
               InkWell(
-                onTap: () => setState(() => _isPlaying = !_isPlaying),
+                onTap: () {
+                  setState(() => _isPlaying = !_isPlaying);
+                  if (_isPlaying) {
+                    _orbitController.repeat();
+                    _pulseController.repeat();
+                    _blockController.repeat(reverse: true);
+                  } else {
+                    _orbitController.stop();
+                    _pulseController.stop();
+                    _blockController.stop();
+                  }
+                },
                 borderRadius: BorderRadius.circular(999),
                 child: Container(
                   width: 44,
@@ -645,7 +669,12 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             if (widget.app2.activeLessonIndex < lessonNotes.length - 1)
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: () => widget.app2.setLessonIndex(widget.app2.activeLessonIndex + 1),
+                  onPressed: () {
+                    final nextIdx = widget.app2.activeLessonIndex + 1;
+                    widget.app2.setLessonIndex(nextIdx);
+                    final pct = (((nextIdx + 1) / lessonNotes.length) * 100).round();
+                    widget.app3.updateProgress(course.id, pct);
+                  },
                   icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                   label: const Text('Next'),
                 ),
@@ -653,7 +682,10 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             else
               Expanded(
                 child: ElevatedButton.icon(
-                  onPressed: widget.app2.closeCoursePlayer,
+                  onPressed: () {
+                    widget.app3.updateProgress(course.id, 100);
+                    widget.app2.closeCoursePlayer();
+                  },
                   icon: const Icon(Icons.check_rounded, size: 16),
                   label: const Text('Finish'),
                 ),
@@ -755,40 +787,51 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {
         final r = resources[i];
-        return Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppTheme.cream,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                r.type == 'pdf'
-                    ? Icons.picture_as_pdf_outlined
-                    : r.type == 'recording'
-                        ? Icons.play_circle_outline
-                        : r.type == 'assignment'
-                            ? Icons.assignment_outlined
-                            : Icons.note_outlined,
-                size: 18,
-                color: AppTheme.coral,
+        return InkWell(
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text('Downloading "${r.title}" (${r.size})...'),
+                behavior: SnackBarBehavior.floating,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  r.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.ink,
+            );
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.cream,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  r.type == 'pdf'
+                      ? Icons.picture_as_pdf_outlined
+                      : r.type == 'recording'
+                          ? Icons.play_circle_outline
+                          : r.type == 'assignment'
+                              ? Icons.assignment_outlined
+                              : Icons.note_outlined,
+                  size: 18,
+                  color: AppTheme.coral,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    r.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.ink,
+                    ),
                   ),
                 ),
-              ),
-              const Icon(Icons.download_outlined, size: 16, color: AppTheme.muted),
-            ],
+                const Icon(Icons.download_outlined, size: 16, color: AppTheme.muted),
+              ],
+            ),
           ),
         );
       },
