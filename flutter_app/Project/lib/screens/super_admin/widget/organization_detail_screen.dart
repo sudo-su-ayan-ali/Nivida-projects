@@ -326,8 +326,13 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen> {
                   color: Colors.transparent,
                   child: ListTile(
                     contentPadding: EdgeInsets.zero,
-                    onTap: () => _showFeedback(
-                      '${c.name} · ${c.email} · ${c.phone} (${c.status})',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => _CoordinatorDetailScreen(
+                          coordinator: c,
+                          orgName: t.orgName,
+                        ),
+                      ),
                     ),
                     leading: CircleAvatar(
                     backgroundColor: AppTheme.lavender,
@@ -726,6 +731,185 @@ class _KpiCard extends StatelessWidget {
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: AppTheme.ink,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _CoordinatorDetailScreen extends StatelessWidget {
+  final Coordinator coordinator;
+  final String orgName;
+
+  const _CoordinatorDetailScreen({
+    required this.coordinator,
+    required this.orgName,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = coordinator;
+    return Scaffold(
+      backgroundColor: AppTheme.cream,
+      appBar: AppBar(
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        title: Text(
+          c.name,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppTheme.navy, AppTheme.navyLight],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: AppTheme.periwinkle.withAlpha(40),
+                  child: Text(
+                    c.name.isNotEmpty ? c.name[0] : 'C',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.periwinkle,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        c.name,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '$orgName · ${c.email} · ${c.phone}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: Colors.white.withAlpha(180),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Chip(
+                  label: Text(c.status),
+                  backgroundColor: AppTheme.mintBg,
+                  labelStyle: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.mintFg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _KpiCard(
+                  label: 'Courses Running',
+                  value: '${c.coursesCount}',
+                  icon: Icons.menu_book_rounded,
+                  color: AppTheme.skyFg,
+                  bg: AppTheme.skyBg,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _KpiCard(
+                  label: 'Enrolled Students',
+                  value: '${c.studentsCount}',
+                  icon: Icons.people_rounded,
+                  color: AppTheme.violetFg,
+                  bg: AppTheme.violetBg,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _KpiCard(
+                  label: 'Revenue',
+                  value: formatINR(c.revenueFromCourses),
+                  icon: Icons.payments_rounded,
+                  color: AppTheme.mintFg,
+                  bg: AppTheme.mintBg,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.ink.withAlpha(8)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Courses Taught by ${c.name}',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...c.courseNames.map(
+                  (name) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 16,
+                          color: AppTheme.periwinkleDark,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            name,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
