@@ -5,6 +5,7 @@ import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
 import 'package:shikshahub/screens/student/widget/checkpoint_quiz_dialog.dart';
 import 'package:shikshahub/screens/super_admin/widget/organization_detail_screen.dart';
+import 'package:shikshahub/screens/super_admin/widget/settings_section.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
@@ -129,5 +130,32 @@ void main() {
     expect(find.text('Courses & Batches'), findsOneWidget);
     expect(find.text('Documents'), findsOneWidget);
     expect(find.text('Billing & Usage'), findsOneWidget);
+  });
+
+  testWidgets('Super Admin SettingsSection controls are interactive', (
+    WidgetTester tester,
+  ) async {
+    String? lastMessage;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: SettingsSection(
+              onShowMessage: (msg, _) => lastMessage = msg,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Two-factor Authentication'));
+    await tester.pump();
+    expect(lastMessage, 'Two-factor Authentication enabled.');
+    expect(find.text('Enabled'), findsOneWidget);
+
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update Password'), findsOneWidget);
   });
 }
