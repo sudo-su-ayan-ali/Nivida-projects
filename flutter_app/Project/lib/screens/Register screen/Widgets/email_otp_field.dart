@@ -180,29 +180,4 @@ class EmailOtpField extends StatelessWidget {
   //   shouldCreateUser: true,
   // );
 }
-
-Future<void> _handleVerifyOtp(String email,String otpCode) async {
-  // final trimmedEmail = _activeEmail.trim().toLowerCase();
-  // final trimmedToken = otpCode.trim();
-
-  // if (trimmedEmail.isEmpty) {
-  //   throw Exception('Email address is missing. Please go back and re-enter it.');
-  // }
-  // if (trimmedToken.length < 6) {
-  //   throw Exception('Please enter the 6-digit verification code.');
-  // }
-
-  // final AuthResponse response = await Supabase.instance.client.auth.verifyOTP(
-  //   type: OtpType.email,
-  //   email: trimmedEmail,
-  //   token: trimmedToken,
-  // );
-
-  // if (response.session == null) {
-  //   throw Exception('Verification succeeded, but no active session was returned.');
-  // }
-
-  // if (!mounted) return;
-  // _completeAuth();
-}
 }

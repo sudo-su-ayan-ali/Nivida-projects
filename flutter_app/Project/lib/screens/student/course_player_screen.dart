@@ -8,6 +8,7 @@ import 'package:shikshahub/state/enrollment_state.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
+import 'widget/checkpoint_quiz_dialog.dart';
 
 /// Course player with Interactive Animation Canvas + lesson notes side panel.
 class CoursePlayerScreen extends StatefulWidget {
@@ -274,6 +275,50 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     ),
                   ),
                   const Spacer(),
+                  InkWell(
+                    onTap: () async {
+                      final note = lessonNotes[
+                          widget.app2.activeLessonIndex % lessonNotes.length];
+                      await showDialog<bool>(
+                        context: context,
+                        builder: (_) => CheckpointQuizDialog(
+                          courseId: course.id,
+                          lessonTitle: note.title,
+                        ),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(999),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.quiz_rounded,
+                            size: 14,
+                            color: AppTheme.coral,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Checkpoint Quiz',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.coral,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(

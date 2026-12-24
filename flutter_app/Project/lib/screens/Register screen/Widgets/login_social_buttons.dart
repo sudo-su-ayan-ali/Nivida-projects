@@ -1,8 +1,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:shikshahub/screens/Register%20screen/Widgets/email_otp_field.dart';
-import 'package:shikshahub/screens/Register%20screen/otp_verificaion/otp_verification.dart';
 import 'package:shikshahub/theme/app_theme.dart';
 
 class LoginSocialButtons extends StatelessWidget {

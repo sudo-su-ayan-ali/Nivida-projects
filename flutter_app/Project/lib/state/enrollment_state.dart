@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class EnrolledCourse {
   final String courseId;
@@ -77,6 +78,26 @@ class EnrollmentStore extends ChangeNotifier {
       ),
     );
     notifyListeners();
+    _persistEnrollment(courseId);
+  }
+
+  Future<void> _persistEnrollment(String courseId) async {
+    try {
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      final tenantId = user?.appMetadata['tenant_id'] as String?;
+      if (user == null || tenantId == null) return;
+      await client.from('course_enrollments').upsert(
+        {
+          'tenant_id': tenantId,
+          'course_id': courseId,
+          'student_id': user.id,
+        },
+        onConflict: 'course_id,student_id',
+      );
+    } catch (_) {
+      // Offline / unauthenticated fallback keeps local state intact.
+    }
   }
 
   void updateProgress(String courseId, int progress) {
@@ -96,8 +117,28 @@ class EnrollmentStore extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // TODO: Fetch rows for _currentUserId from Supabase `enrollments` table
-      // and replace `_enrolled` once wired up.
+      final client = Supabase.instance.client;
+      final user = client.auth.currentUser;
+      if (user == null) return;
+      final rows = await client
+          .from('course_enrollments')
+          .select('course_id, enrolled_at')
+          .eq('student_id', user.id);
+      if (rows.isNotEmpty) {
+        _enrolled
+          ..clear()
+          ..addAll(
+            rows.map(
+              (r) => EnrolledCourse(
+                courseId: r['course_id'].toString(),
+                progress: 0,
+                lastAccessed: 'Enrolled',
+              ),
+            ),
+          );
+      }
+    } catch (_) {
+      // Keep fallback data when Supabase is uninitialized or offline.
     } finally {
       _isLoading = false;
       notifyListeners();

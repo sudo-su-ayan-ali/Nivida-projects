@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
-import '../../../widgets/shared_widgets.dart';
 import 'organization_table.dart';
 import 'page_heading.dart';
 

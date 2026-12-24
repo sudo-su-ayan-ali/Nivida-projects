@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
+import 'package:shikshahub/screens/student/widget/checkpoint_quiz_dialog.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
@@ -62,5 +63,29 @@ void main() {
     session.completeCheckout();
     expect(session.checkoutCourseId, isNull);
     expect(enrollments.isEnrolled('c2'), isTrue);
+  });
+
+  testWidgets('CheckpointQuizDialog evaluates selected answer', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: CheckpointQuizDialog(
+            courseId: 'c1',
+            lessonTitle: 'Newton Laws',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Check Answer'), findsOneWidget);
+    await tester.tap(find.text('Acceleration doubles (F = m × a)'));
+    await tester.pump();
+    await tester.tap(find.text('Check Answer'));
+    await tester.pump();
+
+    expect(find.text('Continue Lesson'), findsOneWidget);
   });
 }

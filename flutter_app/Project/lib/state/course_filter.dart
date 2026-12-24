@@ -1,6 +1,5 @@
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CourseFilter extends ChangeNotifier {
   CourseType? type; // null = all
