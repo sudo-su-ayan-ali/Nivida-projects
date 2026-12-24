@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
 import 'package:shikshahub/screens/student/widget/checkpoint_quiz_dialog.dart';
+import 'package:shikshahub/screens/super_admin/widget/organization_detail_screen.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
@@ -105,5 +106,28 @@ void main() {
 
     expect(find.text('Quadratic Equations'), findsWidgets);
     expect(find.text("Newton's First Law"), findsNothing);
+  });
+
+  testWidgets('OrganizationDetailScreen renders full organization dashboard', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OrganizationDetailScreen(
+          tenant: tenants.first,
+          revenueText: '₹4,20,000',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(tenants.first.orgName), findsWidgets);
+    expect(find.text('Overview'), findsOneWidget);
+    expect(find.text('Courses & Batches'), findsOneWidget);
+    expect(find.text('Documents'), findsOneWidget);
+    expect(find.text('Billing & Usage'), findsOneWidget);
   });
 }

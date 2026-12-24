@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
-import '../../super_admin/widget/organization_dialog.dart';
+import 'organization_detail_screen.dart';
 
 class OrganizationTable extends StatelessWidget {
   final List<Tenant> tenantList;
@@ -145,10 +145,13 @@ class OrganizationTable extends StatelessWidget {
           SizedBox(
             width: 120,
             child: TextButton(
-              onPressed: () => showOrganizationDetailsDialog(
-                context,
-                tenant: tenant,
-                revenueText: revenueText,
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => OrganizationDetailScreen(
+                    tenant: tenant,
+                    revenueText: revenueText,
+                  ),
+                ),
               ),
               child: Text(
                 'View',
