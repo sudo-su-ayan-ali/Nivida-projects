@@ -60,31 +60,20 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
     return Scaffold(
       backgroundColor: AppTheme.cream,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppTheme.navy,
+        foregroundColor: Colors.white,
         elevation: 0,
         leading: IconButton(
           onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded, color: AppTheme.ink),
+          icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
         ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              t.orgName,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-              ),
-            ),
-            Text(
-              '${t.contactPerson} · ${t.city}',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11,
-                color: AppTheme.muted,
-              ),
-            ),
-          ],
+        title: Text(
+          t.orgName,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
         ),
         actions: [
           Container(
@@ -118,6 +107,10 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
                   '${t.orgName} status updated to ${_status.label}.',
                 );
               },
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: BorderSide(color: Colors.white.withAlpha(80)),
+              ),
               icon: const Icon(Icons.swap_horiz_rounded, size: 16),
               label: Text(
                 _status == TenantStatus.approved ? 'Suspend' : 'Activate',
@@ -125,21 +118,91 @@ class _OrganizationDetailScreenState extends State<OrganizationDetailScreen>
             ),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppTheme.periwinkleDark,
-          unselectedLabelColor: AppTheme.muted,
-          indicatorColor: AppTheme.periwinkleDark,
-          tabs: const [
-            Tab(text: 'Overview'),
-            Tab(text: 'Courses & Batches'),
-            Tab(text: 'Documents'),
-            Tab(text: 'Billing & Usage'),
-          ],
-        ),
       ),
       body: Column(
         children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [AppTheme.navy, AppTheme.navyLight],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: AppTheme.periwinkle.withAlpha(40),
+                  child: Text(
+                    t.orgName.isNotEmpty ? t.orgName[0].toUpperCase() : 'O',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.periwinkle,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${t.contactPerson} · ${t.city}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${t.email} · ${t.phone}',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          color: Colors.white.withAlpha(180),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(20),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${t.plan} Plan',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.periwinkle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            color: Colors.white,
+            child: TabBar(
+              controller: _tabController,
+              labelColor: AppTheme.periwinkleDark,
+              unselectedLabelColor: AppTheme.muted,
+              indicatorColor: AppTheme.periwinkleDark,
+              indicatorWeight: 3,
+              tabs: const [
+                Tab(text: 'Overview'),
+                Tab(text: 'Courses & Batches'),
+                Tab(text: 'Documents'),
+                Tab(text: 'Billing & Usage'),
+              ],
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
             child: LayoutBuilder(
