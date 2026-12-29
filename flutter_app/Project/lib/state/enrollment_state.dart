@@ -1,26 +1,35 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
 
 class EnrolledCourse {
   final String courseId;
   final int progress;
   final String lastAccessed;
+  final List<int> completedLessons;
+  final int lastLessonIndex;
 
   const EnrolledCourse({
     required this.courseId,
     required this.progress,
     required this.lastAccessed,
+    this.completedLessons = const [],
+    this.lastLessonIndex = 0,
   });
 
   EnrolledCourse copyWith({
     String? courseId,
     int? progress,
     String? lastAccessed,
+    List<int>? completedLessons,
+    int? lastLessonIndex,
   }) {
     return EnrolledCourse(
       courseId: courseId ?? this.courseId,
       progress: progress ?? this.progress,
       lastAccessed: lastAccessed ?? this.lastAccessed,
+      completedLessons: completedLessons ?? this.completedLessons,
+      lastLessonIndex: lastLessonIndex ?? this.lastLessonIndex,
     );
   }
 }
@@ -85,8 +94,9 @@ class EnrollmentStore extends ChangeNotifier {
     try {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
-      final tenantId = user?.appMetadata['tenant_id'] as String?;
-      if (user == null || tenantId == null) return;
+      final tenantId = (user?.appMetadata['tenant_id'] as String?) ??
+          'a9e8454f-ac6d-485b-9957-96edb0d2cfd4';
+      if (user == null) return;
       await client.from('course_enrollments').upsert(
         {
           'tenant_id': tenantId,
@@ -100,15 +110,34 @@ class EnrollmentStore extends ChangeNotifier {
     }
   }
 
-  void updateProgress(String courseId, int progress) {
+  void updateProgress(
+    String courseId,
+    int progress, {
+    int? lastLessonIndex,
+    int? completedLessonIndex,
+  }) {
     final idx = _enrolled.indexWhere((c) => c.courseId == courseId);
     if (idx == -1) return;
-    final clamped = progress.clamp(0, 100);
-    _enrolled[idx] = _enrolled[idx].copyWith(
+    final current = _enrolled[idx];
+    final clamped = progress.clamp(current.progress > progress ? current.progress : 0, 100);
+    final updatedLessons = List<int>.from(current.completedLessons);
+    if (completedLessonIndex != null && !updatedLessons.contains(completedLessonIndex)) {
+      updatedLessons.add(completedLessonIndex);
+    }
+    final nextLessonIdx = lastLessonIndex ?? current.lastLessonIndex;
+    _enrolled[idx] = current.copyWith(
       progress: clamped,
       lastAccessed: 'just now',
+      completedLessons: updatedLessons,
+      lastLessonIndex: nextLessonIdx,
     );
     notifyListeners();
+    PersistenceRepository().saveStudentProgress(
+      courseCode: courseId,
+      progressPct: clamped,
+      completedLessons: updatedLessons,
+      lastLessonIndex: nextLessonIdx,
+    );
   }
 
   Future<void> refreshEnrollments() async {
@@ -120,23 +149,35 @@ class EnrollmentStore extends ChangeNotifier {
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
       if (user == null) return;
-      final rows = await client
-          .from('course_enrollments')
-          .select('course_id, enrolled_at')
-          .eq('student_id', user.id);
-      if (rows.isNotEmpty) {
-        _enrolled
-          ..clear()
-          ..addAll(
-            rows.map(
-              (r) => EnrolledCourse(
-                courseId: r['course_id'].toString(),
-                progress: 0,
-                lastAccessed: 'Enrolled',
-              ),
-            ),
-          );
-      }
+
+      final paymentRows = await client
+          .from('verified_payments')
+          .select('course_code, created_at')
+          .eq('user_id', user.id)
+          .eq('status', 'verified');
+
+      final savedProgress = await PersistenceRepository().fetchMyStudentProgress();
+      final seenCodes = <String>{};
+
+      // For authenticated sessions, strictly reflect verified backend payments
+      // (clearing any placeholder mock enrollments) with persisted progress.
+      _enrolled
+        ..clear()
+        ..addAll(
+          paymentRows.where((r) => seenCodes.add(r['course_code'].toString())).map(
+            (r) {
+              final code = r['course_code'].toString();
+              final saved = savedProgress[code];
+              return EnrolledCourse(
+                courseId: code,
+                progress: saved?.progressPct ?? 0,
+                lastAccessed: saved != null ? '${saved.progressPct}% saved' : 'Paid & Enrolled',
+                completedLessons: saved?.completedLessons ?? const [],
+                lastLessonIndex: saved?.lastLessonIndex ?? 0,
+              );
+            },
+          ),
+        );
     } catch (_) {
       // Keep fallback data when Supabase is uninitialized or offline.
     } finally {

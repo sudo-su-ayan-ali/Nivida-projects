@@ -1,10 +1,16 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
+import 'package:shikshahub/models/ai_3d_model.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
+import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
+import 'package:shikshahub/utils/browser_open.dart';
+import 'package:shikshahub/widgets/interactive_3d_viewer.dart';
 
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
@@ -38,6 +44,11 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
   double _mass = 1.0;
   double _force = 10.0;
   bool _isPlaying = true;
+  List<CourseMaterial> _remoteMaterials = [];
+  List<Ai3dModel> _remote3dModels = [];
+  Ai3dModel? _selected3dModel;
+  int _lastSyncedRevision = -1;
+  String? _loadedCourseId;
 
   @override
   void initState() {
@@ -56,6 +67,29 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
       duration: const Duration(seconds: 3),
     );
     _blockController.repeat(reverse: true);
+    _loadCourseResources();
+  }
+
+  Future<void> _loadCourseResources() async {
+    final cid = widget.app2.activeCourseId;
+    if (cid == null) return;
+    _loadedCourseId = cid;
+    final courseTitle = findCourse(cid)?.title;
+    final list = await PersistenceRepository().fetchCourseMaterials(courseCode: cid);
+    final models = await PersistenceRepository().fetchAi3dModels(
+      courseCode: cid,
+      courseTitle: courseTitle,
+    );
+    if (mounted) {
+      setState(() {
+        _remoteMaterials = list;
+        _remote3dModels = models;
+        if (_selected3dModel != null &&
+            !models.any((m) => m.id == _selected3dModel!.id)) {
+          _selected3dModel = null;
+        }
+      });
+    }
   }
 
   @override
@@ -74,6 +108,18 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
         : null;
     if (course == null) {
       return const Scaffold(body: Center(child: Text('Course not found')));
+    }
+
+    RealtimeSyncService? realtime;
+    try {
+      realtime = context.watch<RealtimeSyncService?>();
+    } catch (_) {}
+    if ((realtime != null && realtime.revision != _lastSyncedRevision) ||
+        _loadedCourseId != course.id) {
+      _lastSyncedRevision = realtime?.revision ?? _lastSyncedRevision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadCourseResources();
+      });
     }
     final notes = lessonNotesForCourse(course);
     final lessonIdx = widget.app2.activeLessonIndex.clamp(0, notes.length - 1);
@@ -222,6 +268,54 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
   // ============================================================
 
   Widget _buildCanvas(Course course) {
+    if (_selected3dModel != null) {
+      return Container(
+        margin: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _selected3dModel = null),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('Standard Canvas'),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _remote3dModels.map((m) {
+                        final active = m.id == _selected3dModel?.id;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ChoiceChip(
+                            label: Text(m.title),
+                            selected: active,
+                            onSelected: (_) =>
+                                setState(() => _selected3dModel = m),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Interactive3DViewer(
+                  model: _selected3dModel!,
+                  height: 300,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -276,6 +370,44 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     ),
                   ),
                   const Spacer(),
+                  if (_remote3dModels.isNotEmpty) ...[
+                    InkWell(
+                      onTap: () => setState(
+                        () => _selected3dModel = _remote3dModels.first,
+                      ),
+                      borderRadius: BorderRadius.circular(999),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.navy,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.view_in_ar_rounded,
+                              size: 14,
+                              color: AppTheme.periwinkle,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              '3D Lab (${_remote3dModels.length})',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   InkWell(
                     onTap: () async {
                       final notes = lessonNotesForCourse(course);
@@ -745,7 +877,12 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     final nextIdx = widget.app2.activeLessonIndex + 1;
                     widget.app2.setLessonIndex(nextIdx);
                     final pct = (((nextIdx + 1) / notes.length) * 100).round();
-                    widget.app3.updateProgress(course.id, pct);
+                    widget.app3.updateProgress(
+                      course.id,
+                      pct,
+                      lastLessonIndex: nextIdx,
+                      completedLessonIndex: widget.app2.activeLessonIndex,
+                    );
                   },
                   icon: const Icon(Icons.arrow_forward_rounded, size: 16),
                   label: const Text('Next'),
@@ -755,7 +892,12 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () {
-                    widget.app3.updateProgress(course.id, 100);
+                    widget.app3.updateProgress(
+                      course.id,
+                      100,
+                      lastLessonIndex: widget.app2.activeLessonIndex,
+                      completedLessonIndex: widget.app2.activeLessonIndex,
+                    );
                     widget.app2.closeCoursePlayer();
                   },
                   icon: const Icon(Icons.check_rounded, size: 16),
@@ -853,20 +995,124 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
   }
 
   Widget _buildResourcesTab() {
+    final matchingAssigned = assignedCourses.where((ac) {
+      final cid = widget.app2.activeCourseId;
+      final cTitle = cid != null ? findCourse(cid)?.title.toLowerCase() : null;
+      return ac.id == cid || (cTitle != null && ac.title.toLowerCase() == cTitle);
+    });
+    final assignedMats =
+        matchingAssigned.expand((ac) => ac.materials).toList();
+    final seenIds = <String>{};
+    final items = <Resource>[];
+
+    for (final m in [..._remoteMaterials, ...assignedMats]) {
+      if (!seenIds.add(m.id)) continue;
+      items.add(
+        Resource(
+          id: m.id,
+          title: m.title,
+          type: m.type == 'video' ? 'recording' : m.type,
+          size: m.size,
+          uploadedOn: m.uploadedOn,
+          module: m.externalUrl != null ? 'Google Drive' : 'Course Material',
+          externalUrl: m.externalUrl,
+        ),
+      );
+    }
+    for (final r in resources) {
+      if (!seenIds.add(r.id)) continue;
+      items.add(r);
+    }
+
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: resources.length,
+      itemCount: _remote3dModels.length + items.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (ctx, i) {
-        final r = resources[i];
+        if (i < _remote3dModels.length) {
+          final model3d = _remote3dModels[i];
+          return InkWell(
+            onTap: () => setState(() => _selected3dModel = model3d),
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.violetBg.withAlpha(110),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.periwinkle.withAlpha(90)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.view_in_ar_rounded,
+                    size: 18,
+                    color: AppTheme.violetFg,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          model3d.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        Text(
+                          '3D Interactive Model · ${model3d.steps.length} steps',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.violetFg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.play_circle_fill_rounded,
+                    size: 18,
+                    color: AppTheme.violetFg,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final r = items[i - _remote3dModels.length];
+        final hasDriveLink =
+            r.externalUrl != null && r.externalUrl!.trim().isNotEmpty;
+        final isDrive = PersistenceRepository.isGoogleDriveUrl(r.externalUrl);
         return InkWell(
           onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('Downloading "${r.title}" (${r.size})...'),
-                behavior: SnackBarBehavior.floating,
-              ),
-            );
+            if (hasDriveLink) {
+              PersistenceRepository().recordMaterialDownload(r.id);
+              final targetUrl =
+                  PersistenceRepository.toDriveDirectDownloadUrl(r.externalUrl!);
+              openUrlInNewTab(targetUrl);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    isDrive
+                        ? 'Opening Google Drive download for "${r.title}"...'
+                        : 'Opening "${r.title}"...',
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text('Downloading "${r.title}" (${r.size})...'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
           },
           borderRadius: BorderRadius.circular(12),
           child: Container(
@@ -874,6 +1120,9 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             decoration: BoxDecoration(
               color: AppTheme.cream,
               borderRadius: BorderRadius.circular(12),
+              border: hasDriveLink
+                  ? Border.all(color: AppTheme.emerald.withAlpha(80))
+                  : null,
             ),
             child: Row(
               children: [
@@ -886,22 +1135,44 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                               ? Icons.assignment_outlined
                               : Icons.note_outlined,
                   size: 18,
-                  color: AppTheme.coral,
+                  color: hasDriveLink ? AppTheme.emerald : AppTheme.coral,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    r.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.ink,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        r.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      if (hasDriveLink)
+                        Text(
+                          isDrive
+                              ? 'Google Drive · Click to view / download'
+                              : 'External Link · Click to open',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.emerald,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const Icon(Icons.download_outlined, size: 16, color: AppTheme.muted),
+                Icon(
+                  hasDriveLink
+                      ? Icons.open_in_new_rounded
+                      : Icons.download_outlined,
+                  size: 16,
+                  color: hasDriveLink ? AppTheme.emerald : AppTheme.muted,
+                ),
               ],
             ),
           ),

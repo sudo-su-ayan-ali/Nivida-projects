@@ -4,9 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// live workshops, notifications, SaaS plans/subscriptions, and adaptive AI.
 class PlatformFeaturesRepository {
   PlatformFeaturesRepository({SupabaseClient? client})
-      : _client = client ?? Supabase.instance.client;
+      : _overrideClient = client;
 
-  final SupabaseClient _client;
+  final SupabaseClient? _overrideClient;
+  SupabaseClient get _client => _overrideClient ?? Supabase.instance.client;
 
   Future<void> logAnalyticsEvent({
     required String tenantId,
@@ -51,9 +52,82 @@ class PlatformFeaturesRepository {
   Future<List<Map<String, dynamic>>> fetchLiveWorkshops() async {
     final res = await _client
         .from('live_workshops')
-        .select()
+        .select(
+          'id, tenant_id, course_id, course_code, title, description, host_id, status, price_inr, scheduled_at, duration_minutes, created_at',
+        )
         .order('scheduled_at', ascending: true);
     return List<Map<String, dynamic>>.from(res);
+  }
+
+  Future<void> publishLiveWorkshop({
+    required String title,
+    required String duration,
+    required bool isLive,
+    String courseCode = 'c1',
+    int priceInr = 1999,
+  }) async {
+    try {
+      await _client.functions.invoke(
+        'start-live-workshop',
+        body: {
+          'title': title,
+          'duration': duration,
+          'course_code': courseCode,
+          'price_inr': priceInr,
+          'action': isLive ? 'start' : 'end',
+        },
+      );
+    } catch (_) {
+      // Offline/test fallback keeps local liveWorkshops state working.
+    }
+  }
+
+  /// Backend-enforced gate for entering a live workshop.
+  /// Returns `allowed: true` only when the backend verifies a paid record
+  /// in `public.verified_payments` (or the caller is staff).
+  Future<({bool allowed, bool paymentRequired, String? meetingUrl, String? error})>
+      joinLiveWorkshop({
+    String? workshopId,
+    required String title,
+    required String courseCode,
+  }) async {
+    try {
+      final res = await _client.functions.invoke(
+        'join-live-workshop',
+        body: {
+          if (workshopId != null) 'workshop_id': workshopId,
+          'title': title,
+          'course_code': courseCode,
+        },
+      );
+      final data = res.data is Map<String, dynamic>
+          ? res.data as Map<String, dynamic>
+          : <String, dynamic>{};
+      final allowed = data['allowed'] == true;
+      return (
+        allowed: allowed,
+        paymentRequired: data['payment_required'] == true,
+        meetingUrl: data['meeting_url'] as String?,
+        error: data['error'] as String?,
+      );
+    } on FunctionException catch (e) {
+      final details = e.details is Map ? e.details as Map : <dynamic, dynamic>{};
+      final paymentRequired =
+          e.status == 403 || details['payment_required'] == true;
+      return (
+        allowed: false,
+        paymentRequired: paymentRequired,
+        meetingUrl: null,
+        error: details['error']?.toString() ?? e.reasonPhrase ?? 'Access denied',
+      );
+    } catch (e) {
+      return (
+        allowed: false,
+        paymentRequired: false,
+        meetingUrl: null,
+        error: e.toString(),
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> fetchNotifications(String userId) async {

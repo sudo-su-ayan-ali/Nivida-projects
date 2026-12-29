@@ -39,6 +39,7 @@ class CourseCard extends StatelessWidget {
             child: Image.asset(
               _courseImage(course),
               fit: BoxFit.cover,
+              cacheWidth: 640,
               errorBuilder: (context, error, stackTrace) {
                 return Container(
                   color: catBg,
@@ -54,61 +55,78 @@ class CourseCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: catBg,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          course.category,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: catFg,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppTheme.creamDark,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${course.type.emoji} ${course.type.label}',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.inkSoft,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: catBg,
-                    borderRadius: BorderRadius.circular(8),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 14,
+                        color: AppTheme.amberFg,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        course.rating.toString(),
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ],
                   ),
-                  child: Text(
-                    course.category,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: catFg,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.creamDark,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${course.type.emoji} ${course.type.label}',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.inkSoft,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                const Icon(
-                  Icons.star_rounded,
-                  size: 14,
-                  color: AppTheme.amberFg,
-                ),
-                const SizedBox(width: 2),
-                Text(
-                  course.rating.toString(),
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),
@@ -168,43 +186,46 @@ class CourseCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              formatINR(course.price),
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w900,
-                                color: AppTheme.ink,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            if (course.originalPrice != null)
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
                               Text(
-                                formatINR(course.originalPrice!),
+                                formatINR(course.price),
                                 style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  color: AppTheme.muted,
-                                  decoration: TextDecoration.lineThrough,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppTheme.ink,
                                 ),
                               ),
-                          ],
-                        ),
-                        if (course.originalPrice != null)
-                          Text(
-                            '${((1 - course.price / course.originalPrice!) * 100).round()}% off',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: AppTheme.mintFg,
-                            ),
+                              if (course.originalPrice != null)
+                                Text(
+                                  formatINR(course.originalPrice!),
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    color: AppTheme.muted,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
+                          if (course.originalPrice != null)
+                            Text(
+                              '${((1 - course.price / course.originalPrice!) * 100).round()}% off',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.mintFg,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                    const Spacer(),
+                    const SizedBox(width: 8),
                     ElevatedButton(
                       onPressed: () => app2.openCheckout(course.id),
                       style: ElevatedButton.styleFrom(

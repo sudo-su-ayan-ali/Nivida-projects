@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/mock_data.dart';
 import '../services/platform_features_repository.dart';
+import '../services/realtime_sync_service.dart';
 import '../theme/app_theme.dart';
 
 /// Bhashini AI multi-language audio/text switcher shown in headers.
@@ -346,6 +348,7 @@ class _RoleOption {
 final _roleOptions = <_RoleOption>[
   _RoleOption(RoleKey.student, 'Student', 'Enrolled courses, player, resources', Icons.school_rounded),
   _RoleOption(RoleKey.coordinator, 'Coordinator', 'Batches, tests, content upload', Icons.cast_for_education_rounded),
+  _RoleOption(RoleKey.admin, 'Admin', 'Org operations, staff, batch control', Icons.admin_panel_settings_rounded),
   _RoleOption(RoleKey.masterAdmin, 'Master Admin', 'Org revenue, account creation', Icons.business_rounded),
   _RoleOption(RoleKey.superAdmin, 'Super Admin', 'Tenant approvals, platform metrics', Icons.shield_rounded),
 ];
@@ -461,6 +464,7 @@ class NotificationBell extends StatefulWidget {
 
 class _NotificationBellState extends State<NotificationBell> {
   List<AppNotification> _items = List<AppNotification>.from(notifications);
+  int _lastSyncedRevision = -1;
 
   @override
   void initState() {
@@ -496,6 +500,16 @@ class _NotificationBellState extends State<NotificationBell> {
 
   @override
   Widget build(BuildContext context) {
+    RealtimeSyncService? realtime;
+    try {
+      realtime = context.watch<RealtimeSyncService?>();
+    } catch (_) {}
+    if (realtime != null && realtime.revision != _lastSyncedRevision) {
+      _lastSyncedRevision = realtime.revision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadLiveNotifications();
+      });
+    }
     final unread = _items.where((n) => !n.read).length;
     return InkWell(
       borderRadius: BorderRadius.circular(999),

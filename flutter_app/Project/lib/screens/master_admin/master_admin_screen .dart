@@ -89,7 +89,7 @@ class _MasterAdminScreenState extends State<MasterAdminScreen> {
   void _openInviteModal() {
     showInviteCoordinatorModal(
       context,
-      onSent: () => _showSnack('Invitation sent successfully!'),
+      onSent: () => _showSnack('Gmail invitation draft opened!'),
     );
   }
 

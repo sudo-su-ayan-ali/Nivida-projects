@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import '../../theme/app_theme.dart';
 import 'package:shikshahub/data/mock_data.dart';
+import 'package:shikshahub/screens/coordinator/live_workshop_room.dart';
+import 'package:shikshahub/screens/coordinator/widgets/ai_3d_studio_card.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
+import 'package:shikshahub/services/platform_features_repository.dart';
+import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
+import 'package:shikshahub/utils/browser_open.dart';
+import 'package:shikshahub/utils/file_picker_helper.dart';
 import 'package:shikshahub/widgets/responsive.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
 
@@ -20,9 +29,68 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   CoordinatorSection _activeSection = CoordinatorSection.dashboard;
   bool _sidebarCollapsed = false;
   String? _selectedCourseId;
+  String _studentFilter = 'All';
+  String _studentSearch = '';
+  final _chatController = TextEditingController();
+  final List<({bool isSupport, String text})> _chatMessages = [
+    (
+      isSupport: true,
+      text:
+          'Hi Dr. Ananya! How can we help you today? You can ask about course management, student data, payouts, or live workshops.',
+    ),
+  ];
+  List<({StudentProgress student, String courseTitle, String courseCode})>
+      _liveStudentProgress = [];
+  int _lastSyncedRevision = -1;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPersistedCoordinatorData();
+  }
+
+  Future<void> _syncPersistedCoordinatorData() async {
+    final repo = PersistenceRepository();
+    await repo.syncPlatformCourses();
+    await repo.syncAssignedCourseMaterials();
+    await repo.syncAssignedTestSeries();
+    final liveStudents = await repo.fetchEnrolledStudentProgressForStaff();
+    final helpMsgs = await repo.fetchCoordinatorHelpMessages();
+    if (!mounted) return;
+    setState(() {
+      _liveStudentProgress = liveStudents;
+      if (helpMsgs.isNotEmpty) {
+        _chatMessages
+          ..clear()
+          ..add((
+            isSupport: true,
+            text:
+                'Hi! Synced your support conversation across sessions.',
+          ))
+          ..addAll(helpMsgs.map((m) => (isSupport: m.isSupport, text: m.text)));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _chatController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    RealtimeSyncService? realtime;
+    try {
+      realtime = context.watch<RealtimeSyncService?>();
+    } catch (_) {}
+    if (realtime != null && realtime.revision != _lastSyncedRevision) {
+      _lastSyncedRevision = realtime.revision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncPersistedCoordinatorData();
+      });
+    }
+
     final isMobile = MediaQuery.of(context).size.width < AppBreakpoints.tablet;
     if (isMobile) {
       return _buildMobileLayout();
@@ -466,23 +534,58 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         icon = Icons.note_outlined;
         color = AppTheme.emerald;
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        children: [
-          Container(width: 36, height: 36, decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(10)), alignment: Alignment.center, child: Icon(icon, size: 18, color: color)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(m.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('$courseName · ${m.size} · ${m.downloads} downloads', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
-              ],
+    final hasDrive =
+        m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
+    return InkWell(
+      onTap: hasDrive
+          ? () {
+              PersistenceRepository().recordMaterialDownload(m.id);
+              openUrlInNewTab(m.externalUrl!);
+            }
+          : null,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Container(width: 36, height: 36, decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(10)), alignment: Alignment.center, child: Icon(icon, size: 18, color: color)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(m.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (hasDrive) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: AppTheme.emerald.withAlpha(22),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            'Google Drive',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.emerald,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Text('$courseName · ${m.size} · ${m.downloads} downloads', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
+                ],
+              ),
             ),
-          ),
-          const Icon(Icons.download_outlined, size: 16, color: AppTheme.muted),
-        ],
+            Icon(hasDrive ? Icons.open_in_new_rounded : Icons.download_outlined, size: 16, color: hasDrive ? AppTheme.emerald : AppTheme.muted),
+          ],
+        ),
       ),
     );
   }
@@ -595,28 +698,37 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   }
 
   Widget _buildCourseListCard(AssignedCourse c) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: InkWell(
-        onTap: () => setState(() => _selectedCourseId = c.id),
-        child: Row(
-          children: [
-            Container(width: 56, height: 56, decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(15), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Text(c.emoji, style: const TextStyle(fontSize: 28))),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.title, style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-                  const SizedBox(height: 4),
-                  Text('${c.category} · ${c.studentsCount} students · ${c.videoCount}/${c.totalVideos} videos', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-                ],
-              ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: AppTheme.ink.withAlpha(8)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => setState(() => _selectedCourseId = c.id),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Container(width: 56, height: 56, decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(15), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Text(c.emoji, style: const TextStyle(fontSize: 28))),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(c.title, style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
+                      const SizedBox(height: 4),
+                      Text('${c.category} · ${c.studentsCount} students · ${c.videoCount}/${c.totalVideos} videos', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+              ],
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
-          ],
+          ),
         ),
       ),
     );
@@ -631,6 +743,16 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        TextButton.icon(
+          onPressed: () => setState(() => _selectedCourseId = null),
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.navy,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          ),
+          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+          label: const Text('Back to Courses'),
+        ),
+        const SizedBox(height: 8),
         // Course header
         Container(
           padding: const EdgeInsets.all(20),
@@ -674,21 +796,62 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         // Upload section
         _buildSectionTitle('Upload Content', 'Upload videos, notes, or materials for this course'),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: _uploadButton('Upload Video', Icons.videocam_outlined, AppTheme.periwinkleDark)),
-            const SizedBox(width: 10),
-            Expanded(child: _uploadButton('Upload Notes', Icons.note_add_outlined, AppTheme.emerald)),
-            const SizedBox(width: 10),
-            Expanded(child: _uploadButton('Upload Material', Icons.upload_file_outlined, AppTheme.amber)),
-          ],
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final buttons = [
+              _uploadButton(course, 'Upload Video', 'video', Icons.videocam_outlined, AppTheme.periwinkleDark),
+              _uploadButton(course, 'Upload Notes', 'notes', Icons.note_add_outlined, AppTheme.emerald),
+              _uploadButton(course, 'Upload Material', 'pdf', Icons.upload_file_outlined, AppTheme.amber),
+            ];
+            if (c.maxWidth < 520) {
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: buttons.map((b) => SizedBox(width: c.maxWidth, child: b)).toList(),
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: buttons[0]),
+                const SizedBox(width: 10),
+                Expanded(child: buttons[1]),
+                const SizedBox(width: 10),
+                Expanded(child: buttons[2]),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => _openShareDriveLinkDialog(course),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.emerald,
+              side: BorderSide(color: AppTheme.emerald.withAlpha(120)),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+            icon: const Icon(Icons.add_to_drive_rounded, size: 18),
+            label: const Text('Share Google Drive Link (Notes / Video / PDF)'),
+          ),
+        ),
+        const SizedBox(height: 24),
+        // AI 3D Interactive Model Studio
+        _buildSectionTitle(
+          'AI 3D Interactive Lab',
+          'Generate interactive 3D models & step-by-step diagrams for students',
+        ),
+        const SizedBox(height: 12),
+        Ai3dStudioCard(
+          course: course,
+          onNotify: _showCoordinatorMessage,
         ),
         const SizedBox(height: 24),
         // Edit content button
         SizedBox(
           width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: () => _showCoordinatorMessage('Course content editor opened for "${course.title}".'),
+            onPressed: () => _openEditCourseDialog(course),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
             icon: const Icon(Icons.edit_outlined, size: 18),
             label: const Text('Edit Course Content'),
@@ -699,23 +862,67 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         _buildSectionTitle('Course Materials', 'Uploaded notes and resources'),
         const SizedBox(height: 12),
         Container(
+          width: double.infinity,
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-          child: Column(
-            children: [
-              ...course.materials.map((m) => _materialRow(m, course.title)),
-            ],
-          ),
+          child: course.materials.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(
+                    'No materials uploaded yet.',
+                    style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+                  ),
+                )
+              : Column(
+                  children: [
+                    ...course.materials.map((m) => _materialRow(m, course.title)),
+                  ],
+                ),
         ),
         const SizedBox(height: 24),
         // Test series management
         _buildSectionTitle('Test Series', 'Conduct and manage tests for this course'),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(child: ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('New test builder opened for "${course.title}".'), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Create Test'))),
-            const SizedBox(width: 10),
-            Expanded(child: OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Question Bank opened for "${course.title}".'), icon: const Icon(Icons.quiz_outlined, size: 16), label: const Text('Question Bank'))),
-          ],
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final buttons = [
+              ElevatedButton.icon(
+                onPressed: () => _openCreateTestDialog(course),
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Create Test'),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _uploadTestFile(course),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.periwinkle.withAlpha(25),
+                  foregroundColor: AppTheme.periwinkleDark,
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.upload_file_outlined, size: 18),
+                label: const Text('Upload Test File'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _openQuestionBankDialog(course),
+                icon: const Icon(Icons.quiz_outlined, size: 16),
+                label: const Text('Question Bank'),
+              ),
+            ];
+            if (c.maxWidth < 520) {
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: buttons.map((b) => SizedBox(width: c.maxWidth, child: b)).toList(),
+              );
+            }
+            return Row(
+              children: [
+                Expanded(child: buttons[0]),
+                const SizedBox(width: 10),
+                Expanded(child: buttons[1]),
+                const SizedBox(width: 10),
+                Expanded(child: buttons[2]),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 12),
         ...course.testSeries.map((t) => _testSeriesRow(t, course.title)),
@@ -741,17 +948,364 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   }
 
   void _showCoordinatorMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
-    );
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
-  Widget _uploadButton(String label, IconData icon, Color color) {
+  Widget _uploadButton(
+    AssignedCourse course,
+    String label,
+    String materialType,
+    IconData icon,
+    Color color,
+  ) {
     return ElevatedButton.icon(
-      onPressed: () => _showCoordinatorMessage('$label selected — ready to upload.'),
+      onPressed: () => _openUploadMaterialDialog(course, materialType, label),
       style: ElevatedButton.styleFrom(backgroundColor: color.withAlpha(15), foregroundColor: color, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
       icon: Icon(icon, size: 18),
       label: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600)),
+    );
+  }
+
+  void _replaceAssignedCourse(AssignedCourse updated) {
+    final idx = assignedCourses.indexWhere((c) => c.id == updated.id);
+    if (idx != -1) {
+      setState(() {
+        assignedCourses[idx] = updated;
+      });
+    }
+  }
+
+  Future<void> _openUploadMaterialDialog(
+    AssignedCourse course,
+    String materialType,
+    String heading,
+  ) async {
+    String? fileTitle;
+    String? fileSize;
+
+    try {
+      final picked = await pickMaterialFromDevice(materialType);
+      if (picked == null) return;
+      fileTitle = picked.name;
+      fileSize = picked.sizeLabel;
+    } on MissingPluginException {
+      if (!mounted) return;
+      final values = await showDialog<List<String>>(
+        context: context,
+        builder: (ctx) => _CoordinatorFieldsDialog(
+          title: heading,
+          confirmLabel: 'Upload',
+          fields: [
+            (label: 'Title', initialValue: '', keyboardType: null),
+            (
+              label: 'File Size',
+              initialValue: materialType == 'video' ? '145 MB' : '2.4 MB',
+              keyboardType: null,
+            ),
+          ],
+        ),
+      );
+      if (values == null || values[0].trim().isEmpty) return;
+      fileTitle = values[0].trim();
+      fileSize = values[1].trim().isEmpty ? '1.0 MB' : values[1].trim();
+    } on UnimplementedError {
+      if (!mounted) return;
+      final values = await showDialog<List<String>>(
+        context: context,
+        builder: (ctx) => _CoordinatorFieldsDialog(
+          title: heading,
+          confirmLabel: 'Upload',
+          fields: [
+            (label: 'Title', initialValue: '', keyboardType: null),
+            (
+              label: 'File Size',
+              initialValue: materialType == 'video' ? '145 MB' : '2.4 MB',
+              keyboardType: null,
+            ),
+          ],
+        ),
+      );
+      if (values == null || values[0].trim().isEmpty) return;
+      fileTitle = values[0].trim();
+      fileSize = values[1].trim().isEmpty ? '1.0 MB' : values[1].trim();
+    }
+
+    final added = CourseMaterial(
+      id: 'mat-${DateTime.now().millisecondsSinceEpoch}',
+      title: fileTitle,
+      type: materialType,
+      size: fileSize,
+      uploadedOn: 'Today',
+      downloads: 0,
+    );
+
+    _replaceAssignedCourse(
+      AssignedCourse(
+        id: course.id,
+        title: course.title,
+        category: course.category,
+        videoCount: materialType == 'video' ? course.videoCount + 1 : course.videoCount,
+        totalVideos: materialType == 'video' ? course.totalVideos + 1 : course.totalVideos,
+        studentsCount: course.studentsCount,
+        activeStudents: course.activeStudents,
+        avgProgress: course.avgProgress,
+        testSeriesCount: course.testSeriesCount,
+        materials: [added, ...course.materials],
+        students: course.students,
+        testSeries: course.testSeries,
+        emoji: course.emoji,
+      ),
+    );
+    PersistenceRepository().saveCourseMaterial(
+      courseIdOrTitle: course.id,
+      courseTitle: course.title,
+      material: added,
+    );
+    _showCoordinatorMessage('Uploaded "${added.title}" to ${course.title}.');
+  }
+
+  Future<void> _openShareDriveLinkDialog(AssignedCourse course) async {
+    final res = await showDialog<({String type, String title, String url})>(
+      context: context,
+      builder: (_) => const _ShareDriveLinkDialog(),
+    );
+    if (res == null || !mounted) return;
+
+    final added = CourseMaterial(
+      id: 'mat-${DateTime.now().millisecondsSinceEpoch}',
+      title: res.title,
+      type: res.type,
+      size: 'Google Drive',
+      uploadedOn: 'Today',
+      downloads: 0,
+      externalUrl: res.url,
+    );
+
+    _replaceAssignedCourse(
+      AssignedCourse(
+        id: course.id,
+        title: course.title,
+        category: course.category,
+        videoCount: res.type == 'video' ? course.videoCount + 1 : course.videoCount,
+        totalVideos: res.type == 'video' ? course.totalVideos + 1 : course.totalVideos,
+        studentsCount: course.studentsCount,
+        activeStudents: course.activeStudents,
+        avgProgress: course.avgProgress,
+        testSeriesCount: course.testSeriesCount,
+        materials: [added, ...course.materials],
+        students: course.students,
+        testSeries: course.testSeries,
+        emoji: course.emoji,
+      ),
+    );
+    await PersistenceRepository().saveCourseMaterial(
+      courseIdOrTitle: course.id,
+      courseTitle: course.title,
+      material: added,
+    );
+    if (mounted) {
+      _showCoordinatorMessage('Shared Google Drive link "${added.title}" with students.');
+    }
+  }
+
+  Future<void> _openEditCourseDialog(AssignedCourse course) async {
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => _CoordinatorFieldsDialog(
+        title: 'Edit Course Content',
+        confirmLabel: 'Save',
+        fields: [
+          (label: 'Course Title', initialValue: course.title, keyboardType: null),
+          (label: 'Category', initialValue: course.category, keyboardType: null),
+        ],
+      ),
+    );
+    if (values == null || values[0].trim().isEmpty) return;
+    final nextTitle = values[0].trim();
+    final nextCat = values[1].trim();
+
+    _replaceAssignedCourse(
+      AssignedCourse(
+        id: course.id,
+        title: nextTitle,
+        category: nextCat.isEmpty ? course.category : nextCat,
+        videoCount: course.videoCount,
+        totalVideos: course.totalVideos,
+        studentsCount: course.studentsCount,
+        activeStudents: course.activeStudents,
+        avgProgress: course.avgProgress,
+        testSeriesCount: course.testSeriesCount,
+        materials: course.materials,
+        students: course.students,
+        testSeries: course.testSeries,
+        emoji: course.emoji,
+      ),
+    );
+    _showCoordinatorMessage('Updated "$nextTitle".');
+  }
+
+  Future<void> _openCreateTestDialog(AssignedCourse course) async {
+    final values = await showDialog<List<String>>(
+      context: context,
+      builder: (ctx) => const _CoordinatorFieldsDialog(
+        title: 'Create Test',
+        confirmLabel: 'Create',
+        fields: [
+          (label: 'Test Title', initialValue: '', keyboardType: null),
+          (label: 'Questions', initialValue: '20', keyboardType: TextInputType.number),
+          (label: 'Duration', initialValue: '45 min', keyboardType: null),
+        ],
+      ),
+    );
+    if (values == null || values[0].trim().isEmpty) return;
+
+    final created = TestSeriesInfo(
+      id: 'ts-${DateTime.now().millisecondsSinceEpoch}',
+      title: values[0].trim(),
+      questions: int.tryParse(values[1].trim()) ?? 20,
+      duration: values[2].trim().isEmpty ? '45 min' : values[2].trim(),
+      scheduledOn: 'Upcoming',
+      attempts: 0,
+      status: 'scheduled',
+      avgScore: 0,
+    );
+
+    _replaceAssignedCourse(
+      AssignedCourse(
+        id: course.id,
+        title: course.title,
+        category: course.category,
+        videoCount: course.videoCount,
+        totalVideos: course.totalVideos,
+        studentsCount: course.studentsCount,
+        activeStudents: course.activeStudents,
+        avgProgress: course.avgProgress,
+        testSeriesCount: course.testSeriesCount + 1,
+        materials: course.materials,
+        students: course.students,
+        testSeries: [created, ...course.testSeries],
+        emoji: course.emoji,
+      ),
+    );
+    PersistenceRepository().upsertTestSeries(courseTitle: course.title, item: created);
+    _showCoordinatorMessage('Created test "${created.title}".');
+  }
+
+  Future<void> _uploadTestFile(AssignedCourse course) async {
+    String? title;
+    try {
+      final picked = await pickMaterialFromDevice('test');
+      if (picked == null) return;
+      title = picked.name;
+    } on MissingPluginException {
+      if (!mounted) return;
+      final values = await showDialog<List<String>>(
+        context: context,
+        builder: (ctx) => const _CoordinatorFieldsDialog(
+          title: 'Upload Test File',
+          confirmLabel: 'Upload',
+          fields: [
+            (label: 'Test File Name', initialValue: '', keyboardType: null),
+          ],
+        ),
+      );
+      if (values == null || values[0].trim().isEmpty) return;
+      title = values[0].trim();
+    } on UnimplementedError {
+      if (!mounted) return;
+      final values = await showDialog<List<String>>(
+        context: context,
+        builder: (ctx) => const _CoordinatorFieldsDialog(
+          title: 'Upload Test File',
+          confirmLabel: 'Upload',
+          fields: [
+            (label: 'Test File Name', initialValue: '', keyboardType: null),
+          ],
+        ),
+      );
+      if (values == null || values[0].trim().isEmpty) return;
+      title = values[0].trim();
+    }
+
+    final created = TestSeriesInfo(
+      id: 'ts-${DateTime.now().millisecondsSinceEpoch}',
+      title: title,
+      questions: 25,
+      duration: '45 min',
+      scheduledOn: 'Uploaded',
+      attempts: 0,
+      status: 'scheduled',
+      avgScore: 0,
+    );
+
+    _replaceAssignedCourse(
+      AssignedCourse(
+        id: course.id,
+        title: course.title,
+        category: course.category,
+        videoCount: course.videoCount,
+        totalVideos: course.totalVideos,
+        studentsCount: course.studentsCount,
+        activeStudents: course.activeStudents,
+        avgProgress: course.avgProgress,
+        testSeriesCount: course.testSeriesCount + 1,
+        materials: course.materials,
+        students: course.students,
+        testSeries: [created, ...course.testSeries],
+        emoji: course.emoji,
+      ),
+    );
+    PersistenceRepository().upsertTestSeries(courseTitle: course.title, item: created);
+    _showCoordinatorMessage('Uploaded test "${created.title}".');
+  }
+
+  void _openQuestionBankDialog(AssignedCourse course) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${course.title} — Question Bank'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${course.testSeries.length} test sets configured for this course:',
+                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+              ),
+              const SizedBox(height: 12),
+              ...course.testSeries.map(
+                (t) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.quiz_outlined, size: 18),
+                  title: Text(t.title),
+                  subtitle: Text('${t.questions} questions • ${t.duration}'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _openUploadMaterialDialog(course, 'test', 'Upload Question Bank');
+            },
+            icon: const Icon(Icons.upload_file_outlined, size: 18),
+            label: const Text('Upload Question Bank'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -760,9 +1314,27 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   // ============================================================
 
   Widget _buildStudentsSection() {
-    final allStudents = assignedCourses.expand((c) => c.students.map((s) => (s, c.title))).toList();
+    final allStudents = [
+      ..._liveStudentProgress.map((e) => (e.student, e.courseTitle)),
+      ...assignedCourses.expand((c) => c.students.map((s) => (s, c.title))),
+    ];
     final activeCount = allStudents.where((s) => s.$1.status == 'Active').length;
     final atRiskCount = allStudents.where((s) => s.$1.status == 'At Risk').length;
+    final avgScore = allStudents.isEmpty
+        ? '0.0'
+        : (allStudents.fold<int>(0, (sum, s) => sum + s.$1.avgScore) / allStudents.length).toStringAsFixed(1);
+
+    final filteredStudents = allStudents.where((item) {
+      final s = item.$1;
+      final courseName = item.$2;
+      if (_studentFilter != 'All' && s.status != _studentFilter) return false;
+      if (_studentSearch.trim().isNotEmpty) {
+        final q = _studentSearch.trim().toLowerCase();
+        return s.name.toLowerCase().contains(q) || courseName.toLowerCase().contains(q);
+      }
+      return true;
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -782,15 +1354,75 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
                 SizedBox(width: width, child: StatCard(label: 'Total Students', value: '${allStudents.length}', icon: Icons.people_alt_rounded, iconColor: AppTheme.periwinkleDark)),
                 SizedBox(width: width, child: StatCard(label: 'Active', value: '$activeCount', delta: '+5%', icon: Icons.check_circle_rounded, iconColor: AppTheme.emerald)),
                 SizedBox(width: width, child: StatCard(label: 'At Risk', value: '$atRiskCount', delta: '2 new', icon: Icons.warning_amber_rounded, iconColor: AppTheme.amber, positive: false)),
-                SizedBox(width: width, child: StatCard(label: 'Avg Score', value: '78.4', delta: '+2.1', icon: Icons.emoji_events_rounded, iconColor: AppTheme.violet)),
+                SizedBox(width: width, child: StatCard(label: 'Avg Score', value: avgScore, delta: '+2.1', icon: Icons.emoji_events_rounded, iconColor: AppTheme.violet)),
               ],
             );
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: ['All', 'Active', 'At Risk', 'Inactive'].map((label) {
+                final active = _studentFilter == label;
+                return ChoiceChip(
+                  label: Text(label),
+                  selected: active,
+                  onSelected: (_) => setState(() => _studentFilter = label),
+                );
+              }).toList(),
+            ),
+            SizedBox(
+              width: 240,
+              child: TextField(
+                onChanged: (val) => setState(() => _studentSearch = val),
+                decoration: InputDecoration(
+                  hintText: 'Search student or course...',
+                  hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppTheme.muted),
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
         _buildSectionTitle('Student List', 'Click a student to view detailed progress and test results'),
         const SizedBox(height: 12),
-        ...allStudents.map((item) => _buildStudentDetailCard(item.$1, item.$2)),
+        if (filteredStudents.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.ink.withAlpha(8)),
+            ),
+            child: Center(
+              child: Text(
+                'No students match the current filter.',
+                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+              ),
+            ),
+          )
+        else
+          ...filteredStudents.map((item) => _buildStudentDetailCard(item.$1, item.$2)),
       ],
     );
   }
@@ -807,32 +1439,95 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       default:
         statusColor = AppTheme.muted;
     }
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: Row(
-        children: [
-          Container(width: 44, height: 44, decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.periwinkle, AppTheme.lavender]), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Text(s.avatar, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.navy))),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: AppTheme.ink.withAlpha(8)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openStudentDetailDialog(s, courseName),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Text(s.name, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                Text('$courseName · ${s.testsCompleted} tests · ${s.avgScore} avg · ${s.lastActive}', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: ProgressMeter(value: s.progress, height: 5)),
-                    const SizedBox(width: 8),
-                    Text('${s.progress}%', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: s.progress >= 70 ? AppTheme.emerald : AppTheme.coral)),
-                  ],
+                Container(width: 44, height: 44, decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.periwinkle, AppTheme.lavender]), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Text(s.avatar, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.navy))),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.name, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
+                      Text('$courseName · ${s.testsCompleted} tests · ${s.avgScore} avg · ${s.lastActive}', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(child: ProgressMeter(value: s.progress, height: 5)),
+                          const SizedBox(width: 8),
+                          Text('${s.progress}%', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: s.progress >= 70 ? AppTheme.emerald : AppTheme.coral)),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
+                Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Text(s.status, style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor))),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted),
               ],
             ),
           ),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Text(s.status, style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor))),
+        ),
+      ),
+    );
+  }
+
+  void _openStudentDetailDialog(StudentProgress s, String courseName) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.name),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(courseName, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
+              const SizedBox(height: 16),
+              Text('Course Progress: ${s.progress}%', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              ProgressMeter(value: s.progress, height: 6),
+              const SizedBox(height: 14),
+              Text('Tests Completed: ${s.testsCompleted}', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
+              const SizedBox(height: 4),
+              Text('Average Score: ${s.avgScore}%', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
+              const SizedBox(height: 4),
+              Text('Last Active: ${s.lastActive}', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
+              const SizedBox(height: 4),
+              Text('Status: ${s.status}', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              PersistenceRepository().sendStudentReminder(
+                courseTitle: courseName,
+                studentName: s.name,
+              );
+              _showCoordinatorMessage('Sent progress reminder to ${s.name}.');
+            },
+            child: const Text('Send Reminder'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
         ],
       ),
     );
@@ -1014,7 +1709,42 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
             children: [
               Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(statusIcon, size: 10, color: statusColor), const SizedBox(width: 3), Text(statusLabel, style: GoogleFonts.plusJakartaSans(fontSize: 9, fontWeight: FontWeight.w700, color: statusColor))])),
               const Spacer(),
-              PopupMenuButton<String>(onSelected: (v) {}, icon: const Icon(Icons.more_vert_rounded, color: AppTheme.muted, size: 18), itemBuilder: (ctx) => [const PopupMenuItem(value: 'edit', child: Text('Edit')), const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')), const PopupMenuItem(value: 'delete', child: Text('Delete'))]),
+              PopupMenuButton<String>(
+                onSelected: (v) {
+                  final idx = liveWorkshops.indexWhere((item) => item.id == w.id);
+                  if (idx == -1) return;
+                  if (v == 'edit') {
+                    _showCreateWorkshopModal(existing: w);
+                  } else if (v == 'duplicate') {
+                    setState(() {
+                      liveWorkshops.insert(
+                        idx + 1,
+                        LiveWorkshop(
+                          id: 'lw-${DateTime.now().millisecondsSinceEpoch}',
+                          title: '${w.title} (Copy)',
+                          scheduledOn: w.scheduledOn,
+                          duration: w.duration,
+                          registered: 0,
+                          status: 'draft',
+                        ),
+                      );
+                    });
+                    _showCoordinatorMessage('Duplicated "${w.title}".');
+                  } else if (v == 'delete') {
+                    setState(() {
+                      liveWorkshops.removeAt(idx);
+                    });
+                    _showCoordinatorMessage('Deleted "${w.title}".');
+                  }
+                },
+                icon: const Icon(Icons.more_vert_rounded, color: AppTheme.muted, size: 18),
+                itemBuilder: (ctx) => [
+                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
+                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+                  if (w.status != 'completed')
+                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1037,73 +1767,185 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
           ),
           const SizedBox(height: 16),
           if (w.status == 'live')
-            ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Starting live session "${w.title}"...'), style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose), icon: const Icon(Icons.videocam_rounded, size: 16), label: const Text('Start Live Now'))
+            ElevatedButton.icon(
+              onPressed: () => _launchLiveWorkshopRoom(w),
+              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose),
+              icon: const Icon(Icons.videocam_rounded, size: 16),
+              label: const Text('Start Live Now'),
+            )
           else if (w.status == 'upcoming')
-            Wrap(spacing: 8, runSpacing: 8, children: [OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Editing workshop "${w.title}".'), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')), ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Notified ${w.registered} students about "${w.title}".'), icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Notify Students'))])
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ElevatedButton.icon(
+                onPressed: () => _launchLiveWorkshopRoom(w),
+                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose),
+                icon: const Icon(Icons.videocam_rounded, size: 16),
+                label: const Text('Start Live Now'),
+              ),
+              OutlinedButton.icon(onPressed: () => _showCreateWorkshopModal(existing: w), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
+              ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Notified ${w.registered} students about "${w.title}".'), icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Notify Students')),
+            ])
           else if (w.status == 'completed')
-            OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Opening recording for "${w.title}"...'), icon: const Icon(Icons.play_circle_outline, size: 16), label: const Text('View Recording'))
+            OutlinedButton.icon(
+              onPressed: () => _showCoordinatorMessage(
+                'Recording ready for "${w.title}" (${w.recordingUrl ?? 'available'}).',
+              ),
+              icon: const Icon(Icons.play_circle_outline, size: 16),
+              label: const Text('View Recording'),
+            )
           else
-            OutlinedButton.icon(onPressed: () => _showCoordinatorMessage('Published workshop "${w.title}".'), icon: const Icon(Icons.send_rounded, size: 16), label: const Text('Publish')),
+            OutlinedButton.icon(
+              onPressed: () {
+                final idx = liveWorkshops.indexWhere((item) => item.id == w.id);
+                if (idx != -1) {
+                  setState(() {
+                    liveWorkshops[idx] = LiveWorkshop(
+                      id: w.id,
+                      title: w.title,
+                      scheduledOn: w.scheduledOn,
+                      duration: w.duration,
+                      registered: w.registered,
+                      status: 'upcoming',
+                      recordingUrl: w.recordingUrl,
+                    );
+                  });
+                  _showCoordinatorMessage('Published workshop "${w.title}".');
+                }
+              },
+              icon: const Icon(Icons.send_rounded, size: 16),
+              label: const Text('Publish'),
+            ),
         ],
       ),
     );
   }
 
-  void _showCreateWorkshopModal() {
-    showModalBottomSheet(
+  String _resolveWorkshopCourseCode(String title) {
+    final lower = title.toLowerCase();
+    if (lower.contains('chemistry') ||
+        lower.contains('organic') ||
+        lower.contains('optics')) {
+      return 'c2';
+    }
+    if (lower.contains('biology')) return 'c3';
+    if (lower.contains('algebra') || lower.contains('math')) return 'c4';
+    return 'c1';
+  }
+
+  Future<void> _launchLiveWorkshopRoom(LiveWorkshop workshop) async {
+    final courseCode = _resolveWorkshopCourseCode(workshop.title);
+    final idx = liveWorkshops.indexWhere((item) => item.id == workshop.id);
+    if (idx != -1 && workshop.status != 'live') {
+      setState(() {
+        liveWorkshops[idx] = LiveWorkshop(
+          id: workshop.id,
+          title: workshop.title,
+          scheduledOn: workshop.scheduledOn,
+          duration: workshop.duration,
+          registered: workshop.registered,
+          status: 'live',
+          recordingUrl: workshop.recordingUrl,
+        );
+      });
+    }
+    try {
+      await PlatformFeaturesRepository().publishLiveWorkshop(
+        title: workshop.title,
+        duration: workshop.duration,
+        isLive: true,
+        courseCode: courseCode,
+      );
+    } catch (_) {}
+
+    if (!mounted) return;
+    final result = await Navigator.of(context).push<LiveWorkshopSessionResult>(
+      MaterialPageRoute(
+        builder: (_) => LiveWorkshopRoomScreen(workshop: workshop),
+      ),
+    );
+    if (!mounted) return;
+
+    try {
+      await PlatformFeaturesRepository().publishLiveWorkshop(
+        title: workshop.title,
+        duration: workshop.duration,
+        isLive: false,
+        courseCode: courseCode,
+      );
+    } catch (_) {}
+
+    final endIdx = liveWorkshops.indexWhere((item) => item.id == workshop.id);
+    if (result != null && result.ended) {
+      if (endIdx != -1) {
+        setState(() {
+          liveWorkshops[endIdx] = LiveWorkshop(
+            id: workshop.id,
+            title: workshop.title,
+            scheduledOn: workshop.scheduledOn,
+            duration: workshop.duration,
+            registered: workshop.registered,
+            status: 'completed',
+            recordingUrl: result.recordingUrl ?? 'available',
+          );
+        });
+      }
+      _showCoordinatorMessage(
+        'Live session "${workshop.title}" ended & screen recording saved.',
+      );
+    } else if (endIdx != -1) {
+      setState(() {
+        liveWorkshops[endIdx] = LiveWorkshop(
+          id: workshop.id,
+          title: workshop.title,
+          scheduledOn: workshop.scheduledOn,
+          duration: workshop.duration,
+          registered: workshop.registered,
+          status: 'upcoming',
+          recordingUrl: workshop.recordingUrl,
+        );
+      });
+    }
+  }
+
+  Future<void> _showCreateWorkshopModal({LiveWorkshop? existing}) async {
+    final result = await showModalBottomSheet<LiveWorkshop>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppBreakpoints.formMax),
-          child: Container(
-            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-            child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Center(child: Container(width: 40, height: 4, decoration: BoxDecoration(color: AppTheme.ink.withAlpha(30), borderRadius: BorderRadius.circular(2)))),
-                    const SizedBox(height: 20),
-                    Text('Schedule Live Workshop', style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-                    const SizedBox(height: 20),
-                    _modalField('Workshop Title', 'e.g., Mechanics Doubt Session'),
-                    const SizedBox(height: 12),
-                    Row(children: [Expanded(child: _modalField('Date', 'Sep 16, 2026')), const SizedBox(width: 12), Expanded(child: _modalField('Time', '5:00 PM'))]),
-                    const SizedBox(height: 12),
-                    _modalField('Duration', '90 minutes'),
-                    const SizedBox(height: 12),
-                    _modalField('Course', 'Newtonian Mechanics'),
-                    const SizedBox(height: 20),
-                    SizedBox(width: double.infinity, child: ElevatedButton.icon(onPressed: () { Navigator.pop(ctx); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Workshop scheduled!', style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600)), backgroundColor: AppTheme.emerald, behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)))); }, style: ElevatedButton.styleFrom(backgroundColor: AppTheme.navy, padding: const EdgeInsets.symmetric(vertical: 14)), icon: const Icon(Icons.send_rounded, size: 16), label: const Text('Schedule Workshop'))),
-                    const SizedBox(height: 24),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+      builder: (ctx) => _WorkshopModalSheet(existing: existing),
     );
-  }
 
-  Widget _modalField(String label, String hint) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.muted)),
-        const SizedBox(height: 4),
-        TextField(decoration: InputDecoration(hintText: hint)),
-      ],
+    if (result == null || !mounted) return;
+    setState(() {
+      if (existing == null) {
+        liveWorkshops.insert(0, result);
+      } else {
+        final idx = liveWorkshops.indexWhere((item) => item.id == existing.id);
+        if (idx != -1) liveWorkshops[idx] = result;
+      }
+    });
+    PersistenceRepository().upsertScheduledWorkshop(result);
+    _showCoordinatorMessage(
+      existing == null ? 'Workshop "${result.title}" scheduled!' : 'Updated "${result.title}".',
     );
   }
 
   // ============================================================
   // 6. Help & Chat Section
   // ============================================================
+
+  void _sendChatMessage() {
+    final text = _chatController.text.trim();
+    if (text.isEmpty) return;
+    setState(() {
+      _chatMessages.add((isSupport: false, text: text));
+      _chatMessages.add((
+        isSupport: true,
+        text: 'Thanks for reaching out! Our support team received: "$text".',
+      ));
+      _chatController.clear();
+    });
+    PersistenceRepository().sendCoordinatorHelpMessage(text);
+  }
 
   Widget _buildHelpSection() {
     return Column(
@@ -1155,19 +1997,44 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: AppTheme.creamDark, borderRadius: BorderRadius.circular(14)),
-                child: Text('Hi Dr. Ananya! How can we help you today? You can ask about course management, student data, payouts, or live workshops.', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5)),
+              ..._chatMessages.map(
+                (msg) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Align(
+                    alignment: msg.isSupport ? Alignment.centerLeft : Alignment.centerRight,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: msg.isSupport ? AppTheme.creamDark : AppTheme.periwinkle.withAlpha(25),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        msg.text,
+                        style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(
                     child: Container(
                       decoration: BoxDecoration(color: AppTheme.creamDark, borderRadius: BorderRadius.circular(999), border: Border.all(color: AppTheme.ink.withAlpha(10))),
                       child: TextField(
-                        decoration: InputDecoration(hintText: 'Type your message...', hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted), border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), suffixIcon: const Icon(Icons.send_rounded, color: AppTheme.periwinkleDark, size: 18)),
+                        controller: _chatController,
+                        onSubmitted: (_) => _sendChatMessage(),
+                        decoration: InputDecoration(
+                          hintText: 'Type your message...',
+                          hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          suffixIcon: IconButton(
+                            onPressed: _sendChatMessage,
+                            icon: const Icon(Icons.send_rounded, color: AppTheme.periwinkleDark, size: 18),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -1178,20 +2045,27 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         ),
         const SizedBox(height: 20),
         // FAQ
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Frequently Asked Questions', style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-              const SizedBox(height: 16),
-              ..._faqs.map((f) => ExpansionTile(
-                tilePadding: EdgeInsets.zero,
-                title: Text(f.$1, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.ink)),
-                children: [Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(f.$2, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5)))],
-              )),
-            ],
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: AppTheme.ink.withAlpha(8)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Frequently Asked Questions', style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
+                const SizedBox(height: 16),
+                ..._faqs.map((f) => ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(f.$1, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.ink)),
+                  children: [Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(f.$2, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5)))],
+                )),
+              ],
+            ),
           ),
         ),
       ],
@@ -1219,6 +2093,342 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
           Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
         ],
       ),
+    );
+  }
+}
+
+class _WorkshopModalSheet extends StatefulWidget {
+  final LiveWorkshop? existing;
+
+  const _WorkshopModalSheet({this.existing});
+
+  @override
+  State<_WorkshopModalSheet> createState() => _WorkshopModalSheetState();
+}
+
+class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _dateCtrl;
+  late final TextEditingController _timeCtrl;
+  late final TextEditingController _durationCtrl;
+  late final TextEditingController _courseCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final existing = widget.existing;
+    final dateParts = existing?.scheduledOn.split(',') ?? [];
+    _titleCtrl = TextEditingController(text: existing?.title ?? '');
+    _dateCtrl = TextEditingController(
+      text: dateParts.isNotEmpty ? dateParts.first.trim() : 'Sep 16, 2026',
+    );
+    _timeCtrl = TextEditingController(
+      text: dateParts.length > 1 ? dateParts.last.trim() : '5:00 PM',
+    );
+    _durationCtrl = TextEditingController(text: existing?.duration ?? '90 min');
+    _courseCtrl = TextEditingController(text: 'Newtonian Mechanics');
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _dateCtrl.dispose();
+    _timeCtrl.dispose();
+    _durationCtrl.dispose();
+    _courseCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _field(String label, String hint, TextEditingController controller) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppTheme.muted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        TextField(controller: controller, decoration: InputDecoration(hintText: hint)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final existing = widget.existing;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppBreakpoints.formMax),
+          child: Container(
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppTheme.ink.withAlpha(30),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text(
+                    existing == null ? 'Schedule Live Workshop' : 'Edit Workshop',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _field('Workshop Title', 'e.g., Mechanics Doubt Session', _titleCtrl),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(child: _field('Date', 'Sep 16, 2026', _dateCtrl)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _field('Time', '5:00 PM', _timeCtrl)),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _field('Duration', '90 min', _durationCtrl),
+                  const SizedBox(height: 12),
+                  _field('Course', 'Newtonian Mechanics', _courseCtrl),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        final title = _titleCtrl.text.trim();
+                        if (title.isEmpty) return;
+                        Navigator.pop(
+                          context,
+                          LiveWorkshop(
+                            id: existing?.id ?? 'lw-${DateTime.now().millisecondsSinceEpoch}',
+                            title: title,
+                            scheduledOn: '${_dateCtrl.text.trim()}, ${_timeCtrl.text.trim()}',
+                            duration: _durationCtrl.text.trim().isEmpty
+                                ? '90 min'
+                                : _durationCtrl.text.trim(),
+                            registered: existing?.registered ?? 0,
+                            status: existing?.status ?? 'upcoming',
+                            recordingUrl: existing?.recordingUrl,
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.navy,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      icon: const Icon(Icons.send_rounded, size: 16),
+                      label: Text(existing == null ? 'Schedule Workshop' : 'Save Workshop'),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CoordinatorFieldsDialog extends StatefulWidget {
+  final String title;
+  final String confirmLabel;
+  final List<({String label, String initialValue, TextInputType? keyboardType})>
+      fields;
+
+  const _CoordinatorFieldsDialog({
+    required this.title,
+    required this.confirmLabel,
+    required this.fields,
+  });
+
+  @override
+  State<_CoordinatorFieldsDialog> createState() =>
+      _CoordinatorFieldsDialogState();
+}
+
+class _CoordinatorFieldsDialogState extends State<_CoordinatorFieldsDialog> {
+  late final List<TextEditingController> _controllers;
+
+  @override
+  void initState() {
+    super.initState();
+    _controllers = widget.fields
+        .map((f) => TextEditingController(text: f.initialValue))
+        .toList();
+  }
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < widget.fields.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            TextField(
+              controller: _controllers[i],
+              keyboardType: widget.fields[i].keyboardType,
+              decoration: InputDecoration(labelText: widget.fields[i].label),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(
+            context,
+            _controllers.map((c) => c.text).toList(),
+          ),
+          child: Text(widget.confirmLabel),
+        ),
+      ],
+    );
+  }
+}
+
+class _ShareDriveLinkDialog extends StatefulWidget {
+  const _ShareDriveLinkDialog();
+
+  @override
+  State<_ShareDriveLinkDialog> createState() => _ShareDriveLinkDialogState();
+}
+
+class _ShareDriveLinkDialogState extends State<_ShareDriveLinkDialog> {
+  final _titleCtrl = TextEditingController();
+  final _urlCtrl = TextEditingController();
+  String _selectedType = 'notes';
+  String? _error;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _urlCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final title = _titleCtrl.text.trim();
+    final url = PersistenceRepository.normalizeResourceUrl(_urlCtrl.text);
+    if (title.isEmpty) {
+      setState(() => _error = 'Please enter a resource title.');
+      return;
+    }
+    if (url == null) {
+      setState(() => _error = 'Please enter a valid https:// or Google Drive URL.');
+      return;
+    }
+    Navigator.pop(context, (type: _selectedType, title: title, url: url));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Share Google Drive Resource'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DropdownButtonFormField<String>(
+              initialValue: _selectedType,
+              decoration: const InputDecoration(
+                labelText: 'Resource Type',
+                border: OutlineInputBorder(),
+              ),
+              items: const [
+                DropdownMenuItem(value: 'notes', child: Text('Notes / Study Guide')),
+                DropdownMenuItem(value: 'video', child: Text('Recorded Lecture Video')),
+                DropdownMenuItem(value: 'pdf', child: Text('Course Material / PDF')),
+                DropdownMenuItem(value: 'assignment', child: Text('Assignment / Practice Sheet')),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _selectedType = v);
+              },
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _titleCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Title (e.g. Chapter 3 Notes PDF)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _urlCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Google Drive / External Link',
+                hintText: 'https://drive.google.com/file/d/.../view',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12,
+                  color: Colors.red.shade700,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Text(
+              'Tip: Set Drive sharing to "Anyone with the link can view" so enrolled students can download directly.',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11.5,
+                color: AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        ElevatedButton(
+          onPressed: _submit,
+          child: const Text('Share Link'),
+        ),
+      ],
     );
   }
 }

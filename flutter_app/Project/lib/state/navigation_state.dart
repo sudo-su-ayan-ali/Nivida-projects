@@ -7,6 +7,7 @@ enum AppView {
   studentDashboard,
   superAdmin,
   masterAdmin,
+  admin,
   coordinator,
 }
 
@@ -43,6 +44,7 @@ class NavigationStore extends ChangeNotifier {
     final nextView = switch (role) {
       RoleKey.student => AppView.studentDashboard,
       RoleKey.coordinator => AppView.coordinator,
+      RoleKey.admin => AppView.admin,
       RoleKey.masterAdmin => AppView.masterAdmin,
       RoleKey.superAdmin => AppView.superAdmin,
     };

@@ -11,6 +11,7 @@ import '../Register screen/Widgets/login_brand_header.dart';
 import '../Register screen/Widgets/login_quote_card.dart';
 import '../Register screen/Widgets/login_social_buttons.dart';
 import '../Register screen/Widgets/login_secure_foooter.dart';
+import '../Register screen/Widgets/password_strength_checker.dart';
 
 
 class LoginSheet extends StatefulWidget {
@@ -49,9 +50,9 @@ Widget build(BuildContext context) {
     color: Colors.transparent,
     child:Container(
     width: double.infinity,
-    constraints: const BoxConstraints(
+    constraints: BoxConstraints(
       maxWidth: 460,
-      maxHeight: 650,
+      maxHeight: MediaQuery.sizeOf(context).height * 0.9,
     ),
   
     
@@ -72,7 +73,7 @@ Widget build(BuildContext context) {
       children: [
       
         SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(26, 45, 26, 26),
+          padding: const EdgeInsets.fromLTRB(26, 36, 26, 24),
           child: Form(
             key: _formKey,
             child: Column(
@@ -80,9 +81,9 @@ Widget build(BuildContext context) {
              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 const LoginBrandHeader(),
-                const SizedBox(height: 28),
+                const SizedBox(height: 18),
                 const LoginQuoteCard(),
-                const SizedBox(height: 30),
+                const SizedBox(height: 20),
 
                 TextFormField(
                   controller: _emailController,
@@ -106,6 +107,9 @@ Widget build(BuildContext context) {
                 TextFormField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
+                  onChanged: (_) {
+                    if (_isSignUp) setState(() {});
+                  },
                   decoration: InputDecoration(
                     labelText: 'Password',
                     prefixIcon: const Icon(Icons.lock_outline),
@@ -124,18 +128,32 @@ Widget build(BuildContext context) {
                     ),
                   ),
                   validator: (value) {
-                    if ((value ?? '').isEmpty) {
+                    final pw = value ?? '';
+                    if (pw.isEmpty) {
                       return 'Password is required';
+                    }
+                    if (_isSignUp && !PasswordStrengthChecker.isStrong(pw)) {
+                      return 'Password must meet all strength requirements';
                     }
                     return null;
                   },
                   onFieldSubmitted: (_) => _process(),
                 ),
+                if (_isSignUp) ...[
+                  const SizedBox(height: 12),
+                  PasswordStrengthChecker(password: _passwordController.text),
+                ],
                 const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
-                    onPressed: _processing ? null : _process,
+                    onPressed: (_processing ||
+                            (_isSignUp &&
+                                !PasswordStrengthChecker.isStrong(
+                                  _passwordController.text,
+                                )))
+                        ? null
+                        : _process,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppTheme.navy,
                       foregroundColor: Colors.white,
@@ -216,7 +234,7 @@ Widget build(BuildContext context) {
     try {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? Uri.base.origin : null,
+        redirectTo: kIsWeb ? '${Uri.base.origin}/' : null,
       );
     } on AuthException catch (e) {
       if (!mounted) return;
@@ -251,6 +269,12 @@ Widget build(BuildContext context) {
       final password = _passwordController.text;
 
       if (_isSignUp) {
+        if (!PasswordStrengthChecker.isStrong(password)) {
+          if (mounted) {
+            setState(() => _processing = false);
+          }
+          return;
+        }
         await Supabase.instance.client.auth.signUp(
           email: email,
           password: password,
@@ -296,8 +320,10 @@ Widget build(BuildContext context) {
           widget.app.setRole(RoleKey.superAdmin);
           break;
         case 'master_admin':
-        case 'admin':
           widget.app.setRole(RoleKey.masterAdmin);
+          break;
+        case 'admin':
+          widget.app.setRole(RoleKey.admin);
           break;
         case 'teacher':
           widget.app.setRole(RoleKey.coordinator);

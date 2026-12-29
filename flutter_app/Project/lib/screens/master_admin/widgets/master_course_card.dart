@@ -19,16 +19,16 @@ class MasterCourseCard extends StatelessWidget {
     final category = course.category.toLowerCase();
 
     if (title.contains('dsa') || title.contains('data structure')) {
-      return 'assets/images/courses/DSA.jpg';
+      return 'lib/images/DSA.jpg';
     }
     if (title.contains('chemistry') || category.contains('chemistry')) {
-      return 'assets/images/courses/chemistryo.jpg';
+      return 'lib/images/chemistryo.jpg';
     }
     if (title.contains('ui') && title.contains('ux')) {
-      return 'assets/images/courses/UI,UX.jpeg';
+      return 'lib/images/UI,UX.jpeg';
     }
     if (title.contains('physics') || category.contains('physics')) {
-      return 'assets/images/courses/physics.jpg';
+      return 'lib/images/physics.jpg';
     }
     return null;
   }
@@ -60,6 +60,7 @@ class MasterCourseCard extends StatelessWidget {
     return Image.asset(
       path,
       fit: BoxFit.cover,
+      cacheWidth: 640,
       errorBuilder: (context, error, stackTrace) {
         return Container(
           color: AppTheme.creamDark,

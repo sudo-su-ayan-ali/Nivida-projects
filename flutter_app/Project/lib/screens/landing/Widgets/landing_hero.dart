@@ -18,35 +18,40 @@ class LandingHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      padding: EdgeInsets.fromLTRB(
-        isDesktop ? 48 : 24,
-        40,
-        isDesktop ? 48 : 24,
-        40,
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            isDesktop ? 48 : 24,
+            40,
+            isDesktop ? 48 : 24,
+            40,
+          ),
+          decoration: BoxDecoration(
+            color: AppTheme.navy,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: isDesktop
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(flex: 6, child: _buildHeroLeft()),
+                    const SizedBox(width: 32),
+                    Expanded(flex: 4, child: _buildHeroRight()),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeroLeft(),
+                    const SizedBox(height: 32),
+                    _buildHeroRight(),
+                  ],
+                ),
+        ),
       ),
-      decoration: BoxDecoration(
-        color: AppTheme.navy,
-        borderRadius: BorderRadius.circular(28),
-      ),
-      child: isDesktop
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 6, child: _buildHeroLeft()),
-                const SizedBox(width: 32),
-                Expanded(flex: 4, child: _buildHeroRight()),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeroLeft(),
-                const SizedBox(height: 32),
-                _buildHeroRight(),
-              ],
-            ),
     );
   }
 
@@ -93,10 +98,10 @@ class LandingHero extends StatelessWidget {
         Text(
           'Learn Without\nLimits',
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 52,
+            fontSize: isDesktop ? 52 : 38,
             fontWeight: FontWeight.w900,
             color: Colors.white,
-            height: 1.0,
+            height: 1.05,
             letterSpacing: -0.03,
           ),
         ),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../data/mock_data.dart';
 import '../../theme/app_theme.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
+import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/course_filter.dart';
@@ -24,12 +27,21 @@ class _LandingScreenState extends State<LandingScreen> {
   late CourseFilter _filter;
   final ScrollController _scrollController = ScrollController();
   final GlobalKey _catalogKey = GlobalKey();
+  final GlobalKey _partnerKey = GlobalKey();
+  final GlobalKey _footerKey = GlobalKey();
+  int _lastSyncedRevision = -1;
 
   @override
   void initState() {
     super.initState();
     _filter = CourseFilter();
     _filter.addListener(_onFilterChanged);
+    _syncCatalog();
+  }
+
+  Future<void> _syncCatalog() async {
+    final changed = await PersistenceRepository().syncPlatformCourses();
+    if (changed && mounted) setState(() {});
   }
 
   void _onFilterChanged() {
@@ -61,8 +73,8 @@ class _LandingScreenState extends State<LandingScreen> {
     }).toList();
   }
 
-  void _scrollToCatalog() {
-    final targetContext = _catalogKey.currentContext;
+  void _scrollTo(GlobalKey key) {
+    final targetContext = key.currentContext;
     if (targetContext != null) {
       Scrollable.ensureVisible(
         targetContext,
@@ -71,6 +83,8 @@ class _LandingScreenState extends State<LandingScreen> {
       );
     }
   }
+
+  void _scrollToCatalog() => _scrollTo(_catalogKey);
 
   void _handleSelectCategory(String category) {
     _filter.setCategory(category);
@@ -82,8 +96,24 @@ class _LandingScreenState extends State<LandingScreen> {
     _scrollToCatalog();
   }
 
+  void _handleSelectType(CourseType type) {
+    _filter.setType(type);
+    _scrollToCatalog();
+  }
+
   @override
   Widget build(BuildContext context) {
+    RealtimeSyncService? realtime;
+    try {
+      realtime = context.watch<RealtimeSyncService?>();
+    } catch (_) {}
+    if (realtime != null && realtime.revision != _lastSyncedRevision) {
+      _lastSyncedRevision = realtime.revision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _syncCatalog();
+      });
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.cream,
       body: SafeArea(
@@ -99,6 +129,11 @@ class _LandingScreenState extends State<LandingScreen> {
                     isDesktop: isDesktop,
                     onSelectCategory: _handleSelectCategory,
                     onSelectPopularCourse: _handleSelectPopularCourse,
+                    onSelectLiveWorkshops: () => _handleSelectType(CourseType.live),
+                    onSelectVisualLearning: () =>
+                        _handleSelectType(CourseType.animation),
+                    onSelectAbout: () => _scrollTo(_partnerKey),
+                    onSelectContact: () => _scrollTo(_footerKey),
                   ),
                 ),
                 SliverToBoxAdapter(
@@ -125,10 +160,18 @@ class _LandingScreenState extends State<LandingScreen> {
                   ),
                 ),
                 SliverToBoxAdapter(
+                  key: _partnerKey,
                   child: PartnerCtaSection(app: widget.app),
                 ),
                 SliverToBoxAdapter(
-                  child: LandingFooter(isDesktop: isDesktop),
+                  key: _footerKey,
+                  child: LandingFooter(
+                    isDesktop: isDesktop,
+                    onBrowseCourses: _scrollToCatalog,
+                    onSelectLiveWorkshops: () =>
+                        _handleSelectType(CourseType.live),
+                    onSelectPartner: () => _scrollTo(_partnerKey),
+                  ),
                 ),
               ],
             );

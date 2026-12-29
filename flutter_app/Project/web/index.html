@@ -8,6 +8,10 @@
   <meta name="description" content="ShikshaHub — Multi-Tenant Educational Platform">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
+  <!-- Preconnect for faster font loading -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -19,8 +23,99 @@
 
   <title>ShikshaHub — Learn Without Limits</title>
   <link rel="manifest" href="manifest.json">
+  <script src="https://checkout.razorpay.com/v1/checkout.js" async></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #FAF8F5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    #app-loader {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #FAF8F5;
+      z-index: 9999;
+      transition: opacity 0.25s ease;
+    }
+    .loader-spinner {
+      width: 36px;
+      height: 36px;
+      border: 3px solid #E2E8F0;
+      border-top-color: #0F172A;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    .loader-text {
+      margin-top: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
 </head>
 <body>
+  <div id="app-loader">
+    <div class="loader-spinner"></div>
+    <div id="loader-title" class="loader-text">Loading VRLearners...</div>
+    <div id="loader-sub" style="margin-top:4px;font-size:11px;color:#64748B;"></div>
+  </div>
+  <script>
+    (function () {
+      var roleLabels = {
+        super_admin: 'Super Admin Dashboard',
+        master_admin: 'Master Admin Dashboard',
+        admin: 'Admin Dashboard',
+        teacher: 'Coordinator Dashboard',
+        coordinator: 'Coordinator Dashboard',
+        student: 'Student Dashboard'
+      };
+      try {
+        for (var i = 0; i < localStorage.length; i++) {
+          var key = localStorage.key(i);
+          if (key && key.indexOf('sb-') === 0 && key.indexOf('-auth-token') !== -1) {
+            var raw = localStorage.getItem(key);
+            if (!raw) continue;
+            var parsed = JSON.parse(raw);
+            var token = parsed && parsed.access_token;
+            if (!token) continue;
+            var parts = token.split('.');
+            if (parts.length !== 3) continue;
+            var base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+            var claims = JSON.parse(atob(base64));
+            var role = claims.user_role || (claims.user_metadata && claims.user_metadata.role) || 'student';
+            var titleEl = document.getElementById('loader-title');
+            var subEl = document.getElementById('loader-sub');
+            if (titleEl) {
+              titleEl.textContent = 'Loading ' + (roleLabels[role] || 'Dashboard') + '...';
+            }
+            if (subEl && (claims.sub || claims.email)) {
+              var idPart = claims.sub ? ('ID: ' + claims.sub.slice(0, 8) + '…') : '';
+              var emailPart = claims.email || '';
+              subEl.textContent = [idPart, emailPart].filter(Boolean).join(' • ');
+            }
+            break;
+          }
+        }
+      } catch (_) {}
+    })();
+
+    window.addEventListener('flutter-first-frame', function () {
+      var loader = document.getElementById('app-loader');
+      if (loader) {
+        loader.style.opacity = '0';
+        setTimeout(function () { loader.remove(); }, 260);
+      }
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 enum CourseType { animation, standard, live }
 enum CourseLevel { beginner, intermediate, advanced }
 enum TenantStatus { pending, approved, rejected }
-enum RoleKey { student, coordinator, masterAdmin, superAdmin }
+enum RoleKey { student, coordinator, admin, masterAdmin, superAdmin }
 
 extension CourseTypeX on CourseType {
   String get label {
@@ -79,6 +79,7 @@ class Course {
   final List<int> gradient;
   final String emoji;
   final List<SyllabusModule> syllabus;
+  final bool isPaused;
 
   const Course({
     required this.id,
@@ -99,7 +100,44 @@ class Course {
     required this.gradient,
     required this.emoji,
     required this.syllabus,
+    this.isPaused = false,
   });
+
+  Course copyWith({
+    String? title,
+    String? subtitle,
+    CourseType? type,
+    CourseLevel? level,
+    String? category,
+    String? org,
+    String? instructor,
+    String? duration,
+    int? lessons,
+    int? price,
+    bool? isPaused,
+  }) {
+    return Course(
+      id: id,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      type: type ?? this.type,
+      level: level ?? this.level,
+      category: category ?? this.category,
+      org: org ?? this.org,
+      instructor: instructor ?? this.instructor,
+      rating: rating,
+      students: students,
+      duration: duration ?? this.duration,
+      lessons: lessons ?? this.lessons,
+      price: price ?? this.price,
+      originalPrice: originalPrice,
+      tags: tags,
+      gradient: gradient,
+      emoji: emoji,
+      syllabus: syllabus,
+      isPaused: isPaused ?? this.isPaused,
+    );
+  }
 }
 
 class SyllabusModule {
@@ -215,6 +253,7 @@ class Resource {
   final String size;
   final String uploadedOn;
   final String module;
+  final String? externalUrl;
   const Resource({
     required this.id,
     required this.title,
@@ -222,6 +261,7 @@ class Resource {
     required this.size,
     required this.uploadedOn,
     required this.module,
+    this.externalUrl,
   });
 }
 
@@ -1431,7 +1471,16 @@ class CourseMaterial {
   final String size;
   final String uploadedOn;
   final int downloads;
-  const CourseMaterial({required this.id, required this.title, required this.type, required this.size, required this.uploadedOn, required this.downloads});
+  final String? externalUrl;
+  const CourseMaterial({
+    required this.id,
+    required this.title,
+    required this.type,
+    required this.size,
+    required this.uploadedOn,
+    required this.downloads,
+    this.externalUrl,
+  });
 }
 
 class StudentProgress {
@@ -1455,7 +1504,18 @@ class TestSeriesInfo {
   final int attempts;
   final String status; // draft | scheduled | live | completed
   final double avgScore;
-  const TestSeriesInfo({required this.id, required this.title, required this.questions, required this.duration, required this.scheduledOn, required this.attempts, required this.status, required this.avgScore});
+  final String? resourceUrl;
+  const TestSeriesInfo({
+    required this.id,
+    required this.title,
+    required this.questions,
+    required this.duration,
+    required this.scheduledOn,
+    required this.attempts,
+    required this.status,
+    required this.avgScore,
+    this.resourceUrl,
+  });
 }
 
 final List<AssignedCourse> assignedCourses = [

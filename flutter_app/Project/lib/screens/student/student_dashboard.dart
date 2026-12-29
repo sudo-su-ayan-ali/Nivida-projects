@@ -1,13 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
+import 'package:shikshahub/services/platform_features_repository.dart';
+import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/shared_widgets.dart';
 import 'course_player_screen.dart';
+import 'student_live_room_screen.dart';
 
 class StudentDashboard extends StatefulWidget {
   final NavigationStore navigation;
@@ -25,8 +32,210 @@ class StudentDashboard extends StatefulWidget {
   State<StudentDashboard> createState() => _StudentDashboardState();
 }
 
-class _StudentDashboardState extends State<StudentDashboard> {
+class _StudentDashboardState extends State<StudentDashboard>
+    with WidgetsBindingObserver {
   String _languageCode = 'en';
+  List<Map<String, dynamic>> _remoteWorkshops = [];
+  int _lastSyncedRevision = -1;
+  Timer? _autoSyncTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshDashboardData();
+    try {
+      Supabase.instance.client;
+      _autoSyncTimer = Timer.periodic(
+        const Duration(seconds: 15),
+        (_) => _refreshDashboardData(),
+      );
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _autoSyncTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshDashboardData();
+    }
+  }
+
+  Future<void> _refreshDashboardData() async {
+    await PersistenceRepository().syncPlatformCourses();
+    await _loadRemoteWorkshops();
+    try {
+      await widget.enrollments.refreshEnrollments();
+    } catch (_) {}
+  }
+
+  Future<void> _loadRemoteWorkshops() async {
+    try {
+      final rows = await PlatformFeaturesRepository().fetchLiveWorkshops();
+      if (mounted) {
+        setState(() => _remoteWorkshops = rows);
+      }
+    } catch (_) {}
+  }
+
+  String _resolveCourseIdForWorkshop(String title, [String? explicitCourseId]) {
+    if (explicitCourseId != null && explicitCourseId.trim().isNotEmpty) {
+      return explicitCourseId.trim();
+    }
+    final lower = title.toLowerCase();
+    if (lower.contains('chemistry') || lower.contains('organic')) return 'c2';
+    if (lower.contains('biology')) return 'c3';
+    if (lower.contains('algebra') || lower.contains('math')) return 'c4';
+    if (lower.contains('optics')) return 'c2';
+    return 'c1';
+  }
+
+  List<({String? id, String title, String subtitle, String courseId, bool isLive, bool isTest})>
+      get _upcomingSessions {
+    final items = <({
+      String? id,
+      String title,
+      String subtitle,
+      String courseId,
+      bool isLive,
+      bool isTest,
+    })>[];
+    final seen = <String>{};
+
+    for (final row in _remoteWorkshops) {
+      final title = (row['title'] ?? '').toString();
+      if (title.isEmpty || !seen.add(title.toLowerCase())) continue;
+      final status = (row['status'] ?? '').toString().toLowerCase();
+      if (status == 'completed' || status == 'draft') continue;
+      final desc = (row['description'] ?? '').toString();
+      final isLive = status == 'live' || desc.toUpperCase().contains('LIVE NOW');
+      items.add((
+        id: row['id']?.toString(),
+        title: title,
+        subtitle: desc.isNotEmpty ? desc : 'Live Workshop',
+        courseId: _resolveCourseIdForWorkshop(
+          title,
+          (row['course_code'] ?? row['course_id'])?.toString(),
+        ),
+        isLive: isLive,
+        isTest: false,
+      ));
+    }
+
+    for (final w in liveWorkshops) {
+      if (w.status != 'live' && w.status != 'upcoming') continue;
+      if (!seen.add(w.title.toLowerCase())) continue;
+      items.add((
+        id: null,
+        title: w.title,
+        subtitle: '${w.scheduledOn} · ${w.duration}',
+        courseId: _resolveCourseIdForWorkshop(w.title),
+        isLive: w.status == 'live',
+        isTest: false,
+      ));
+    }
+
+    items.sort((a, b) => (b.isLive ? 1 : 0) - (a.isLive ? 1 : 0));
+    items.add((
+      id: null,
+      title: 'Mechanics Mock Test — 60 Q',
+      subtitle: 'Sep 10, 10:00 AM · 180 min',
+      courseId: 'c1',
+      isLive: false,
+      isTest: true,
+    ));
+    return items;
+  }
+
+  Future<void> _handleJoinWorkshop(({
+    String? id,
+    String title,
+    String subtitle,
+    String courseId,
+    bool isLive,
+    bool isTest,
+  }) session) async {
+    bool isAuthenticated = false;
+    try {
+      isAuthenticated = Supabase.instance.client.auth.currentUser != null;
+    } catch (_) {}
+
+    if (!widget.enrollments.isEnrolled(session.courseId)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text('Payment required to join this live workshop.'),
+              backgroundColor: AppTheme.coral,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+      }
+      widget.session.openCheckout(session.courseId);
+      return;
+    }
+
+    if (isAuthenticated) {
+      final access = await PlatformFeaturesRepository().joinLiveWorkshop(
+        workshopId: session.id,
+        title: session.title,
+        courseCode: session.courseId,
+      );
+      if (!mounted) return;
+
+      if (!access.allowed) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                access.error ??
+                    'Verified payment required on server to join this workshop.',
+              ),
+              backgroundColor: AppTheme.rose,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        if (access.paymentRequired) {
+          widget.session.openCheckout(session.courseId);
+        }
+        return;
+      }
+
+      _openStudentLiveRoomDialog(session.title, access.meetingUrl ?? '');
+      return;
+    }
+
+    widget.session.openCoursePlayer(session.courseId);
+  }
+
+  Future<void> _openStudentLiveRoomDialog(String title, String meetingUrl) async {
+    String studentId = 'student-local';
+    try {
+      studentId = Supabase.instance.client.auth.currentUser?.id ?? studentId;
+    } catch (_) {}
+
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => StudentLiveRoomScreen(
+          title: title,
+          studentName: _studentDisplayName,
+          studentId: studentId,
+          meetingUrl: meetingUrl,
+        ),
+      ),
+    );
+    if (mounted) {
+      _refreshDashboardData();
+    }
+  }
 
   String get _studentDisplayName {
     try {
@@ -118,6 +327,20 @@ class _StudentDashboardState extends State<StudentDashboard> {
       );
     }
 
+    RealtimeSyncService? realtime;
+    try {
+      realtime = context.watch<RealtimeSyncService?>();
+    } catch (_) {}
+    if (realtime != null && realtime.revision != _lastSyncedRevision) {
+      _lastSyncedRevision = realtime.revision;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _refreshDashboardData();
+        }
+      });
+    }
+
+    final liveSessions = _upcomingSessions.where((s) => s.isLive).toList();
     final enrolled = widget.enrollments.enrolled;
     final continueCourse =
         enrolled.isNotEmpty ? findCourse(enrolled.first.courseId) : null;
@@ -149,6 +372,89 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
               ),
               SliverToBoxAdapter(child: _buildGreeting(continueCourse)),
+              if (liveSessions.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: ListenableBuilder(
+                    listenable: widget.enrollments,
+                    builder: (ctx, _) {
+                      final active = liveSessions.first;
+                      final isPaid =
+                          widget.enrollments.isEnrolled(active.courseId);
+                      return Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+                        child: Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppTheme.navy,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: AppTheme.rose.withAlpha(140),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.rose,
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'LIVE NOW',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      active.title,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    Text(
+                                      active.subtitle,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11.5,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              ElevatedButton(
+                                onPressed: () => isPaid
+                                    ? _handleJoinWorkshop(active)
+                                    : widget.session
+                                        .openCheckout(active.courseId),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isPaid
+                                      ? AppTheme.emerald
+                                      : AppTheme.coral,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: Text(isPaid ? 'Join Live' : 'Pay & Join'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
               SliverToBoxAdapter(child: _buildQuickStats(enrolled.length)),
               SliverToBoxAdapter(
                 child: _sectionHeader(
@@ -224,12 +530,31 @@ class _StudentDashboardState extends State<StudentDashboard> {
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                sliver: SliverList.separated(
-                  itemCount: 3,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (ctx, i) => _UpcomingTile(
-                    index: i,
-                    onJoinLive: () => widget.session.openCoursePlayer('c3'),
+                sliver: SliverToBoxAdapter(
+                  child: ListenableBuilder(
+                    listenable: widget.enrollments,
+                    builder: (ctx, _) {
+                      final sessions = _upcomingSessions;
+                      return Column(
+                        children: [
+                          for (var i = 0; i < sessions.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 10),
+                            _UpcomingTile(
+                              title: sessions[i].title,
+                              subtitle: sessions[i].subtitle,
+                              isLive: sessions[i].isLive,
+                              isTest: sessions[i].isTest,
+                              isPaid: widget.enrollments
+                                  .isEnrolled(sessions[i].courseId),
+                              onJoinLive: () =>
+                                  _handleJoinWorkshop(sessions[i]),
+                              onPayToJoin: () => widget.session
+                                  .openCheckout(sessions[i].courseId),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
                 ),
               ),
@@ -841,12 +1166,22 @@ class _ResourceTile extends StatelessWidget {
 }
 
 class _UpcomingTile extends StatefulWidget {
-  final int index;
+  final String title;
+  final String subtitle;
+  final bool isLive;
+  final bool isTest;
+  final bool isPaid;
   final VoidCallback onJoinLive;
+  final VoidCallback onPayToJoin;
 
   const _UpcomingTile({
-    required this.index,
+    required this.title,
+    required this.subtitle,
+    required this.isLive,
+    required this.isTest,
+    required this.isPaid,
     required this.onJoinLive,
+    required this.onPayToJoin,
   });
 
   @override
@@ -858,8 +1193,8 @@ class _UpcomingTileState extends State<_UpcomingTile> {
 
   @override
   Widget build(BuildContext context) {
-    final isLive = widget.index == 0;
-    final isTest = widget.index == 1;
+    final isLive = widget.isLive;
+    final isTest = widget.isTest;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -940,11 +1275,7 @@ class _UpcomingTileState extends State<_UpcomingTile> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isLive
-                      ? 'Cell Biology — Live Microscopy'
-                      : isTest
-                          ? 'Mechanics Mock Test — 60 Q'
-                          : 'Organic Chemistry Workshop',
+                  widget.title,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -952,11 +1283,7 @@ class _UpcomingTileState extends State<_UpcomingTile> {
                   ),
                 ),
                 Text(
-                  isLive
-                      ? 'Dr. Meera Nair · Started 5 min ago'
-                      : isTest
-                          ? 'Sep 10, 10:00 AM · 180 min'
-                          : 'Sep 08, 4:00 PM · 90 min',
+                  widget.subtitle,
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     color: AppTheme.muted,
@@ -968,7 +1295,11 @@ class _UpcomingTileState extends State<_UpcomingTile> {
           ElevatedButton(
             onPressed: () {
               if (isLive) {
-                widget.onJoinLive();
+                if (widget.isPaid) {
+                  widget.onJoinLive();
+                } else {
+                  widget.onPayToJoin();
+                }
               } else {
                 setState(() => _reminderSet = !_reminderSet);
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -988,14 +1319,16 @@ class _UpcomingTileState extends State<_UpcomingTile> {
               }
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: _reminderSet ? AppTheme.emerald : null,
+              backgroundColor: _reminderSet
+                  ? AppTheme.emerald
+                  : (isLive && !widget.isPaid ? AppTheme.navy : null),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: Text(
               isLive
-                  ? 'Join'
+                  ? (widget.isPaid ? 'Join' : 'Pay & Join')
                   : (_reminderSet ? 'Set ✓' : 'Remind'),
               style: GoogleFonts.plusJakartaSans(
                 fontSize: 13,

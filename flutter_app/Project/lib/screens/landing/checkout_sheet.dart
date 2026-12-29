@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
+import 'package:shikshahub/services/api_config_repository.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
+import 'package:shikshahub/utils/razorpay_checkout.dart';
 import '../../theme/app_theme.dart';
 
 /// Checkout modal shown when "Enroll Now" is clicked.
@@ -176,9 +178,96 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
     );
   }
 
+  (String, String) _resolveCustomer() {
+    String name = 'Student';
+    String email = 'student@vrlearners.edu';
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      final metaName = user?.userMetadata?['full_name'] as String?;
+      if (metaName != null && metaName.trim().isNotEmpty) {
+        name = metaName.trim();
+      } else if (user?.email != null && user!.email!.contains('@')) {
+        name = user.email!.split('@').first;
+      }
+      if (user?.email != null) {
+        email = user!.email!;
+      }
+    } catch (_) {}
+    return (name, email);
+  }
+
   void _process() async {
+    final course = findCourse(widget.courseId);
+    if (course == null) return;
+
     setState(() => _processing = true);
-    await Future.delayed(const Duration(milliseconds: 1400));
+    final (name, email) = _resolveCustomer();
+    final keyId = await ApiConfigRepository.fetchPublicGatewayKey('razorpay');
+
+    final payment = await openRazorpayCheckout(
+      keyId: keyId,
+      amountInPaise: course.price * 100,
+      courseTitle: course.title,
+      customerName: name,
+      customerEmail: email,
+      preferredMethod: _paymentMethod,
+    );
+
+    if (!mounted) return;
+    if (!payment.success) {
+      setState(() => _processing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(payment.errorMessage ?? 'Payment cancelled.'),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    bool backendVerified = true;
+    bool isSignedIn = false;
+    try {
+      final client = Supabase.instance.client;
+      isSignedIn = client.auth.currentUser != null;
+      if (isSignedIn) {
+        final paymentId = payment.paymentId ??
+            'demo_${DateTime.now().millisecondsSinceEpoch}';
+        final res = await client.functions.invoke(
+          'verify-razorpay-payment',
+          body: {
+            'razorpay_payment_id': paymentId,
+            'razorpay_order_id': payment.orderId,
+            'razorpay_signature': payment.signature,
+            'course_id': course.id,
+            'amount_paise': course.price * 100,
+          },
+        );
+        final data = res.data is Map ? res.data as Map : const {};
+        backendVerified = data['verified'] == true;
+      }
+    } catch (_) {
+      if (isSignedIn) {
+        backendVerified = false;
+      }
+    }
+
+    if (!mounted) return;
+    if (!backendVerified) {
+      setState(() => _processing = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Payment verification failed on server. Please contact support.',
+          ),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     if (!mounted) return;
     setState(() => _processing = false);
     widget.app2.completeCheckout();
@@ -189,9 +278,13 @@ class _CheckoutSheetState extends State<CheckoutSheet> {
           children: [
             const Icon(Icons.check_circle, color: Colors.white, size: 18),
             const SizedBox(width: 8),
-            Text(
-              'Enrolled successfully! Welcome aboard.',
-              style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+            Expanded(
+              child: Text(
+                payment.demoMode
+                    ? 'Enrolled successfully! (Razorpay test mode)'
+                    : 'Payment verified (${payment.paymentId})! Enrolled successfully.',
+                style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),

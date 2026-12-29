@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { resolveApiCredential } from "../_shared/credentials.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,7 +24,6 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
@@ -82,8 +82,15 @@ Deno.serve(async (req) => {
     }
 
     // 2. Generate via Gemini API when no suitable questions exist
+    const geminiCred = await resolveApiCredential(
+      adminClient,
+      "gemini",
+      userProfile.tenant_id,
+      "GEMINI_API_KEY",
+    );
+    const geminiApiKey = geminiCred?.secret;
     if (!geminiApiKey) {
-      return jsonResponse({ error: "GEMINI_API_KEY not configured" }, 500);
+      return jsonResponse({ error: "GEMINI_API_KEY not configured in vault or env" }, 500);
     }
 
     const count = body.count ?? 3;

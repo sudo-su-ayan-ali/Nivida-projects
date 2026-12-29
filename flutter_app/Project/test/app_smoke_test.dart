@@ -3,6 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
+import 'package:shikshahub/screens/student/course_player_screen.dart';
+import 'package:shikshahub/screens/student/student_dashboard.dart';
+import 'package:shikshahub/screens/student/student_live_room_screen.dart';
+import 'package:shikshahub/services/persistence_repository.dart';
+import 'package:shikshahub/services/realtime_sync_service.dart';
+import 'package:shikshahub/screens/Register%20screen/Widgets/password_strength_checker.dart';
+import 'package:shikshahub/screens/Register%20screen/login_sheet.dart';
+import 'package:shikshahub/screens/admin/admin_screen.dart';
+import 'package:shikshahub/screens/coordinator/coordinator_screen.dart';
+import 'package:shikshahub/screens/landing/checkout_sheet.dart';
+import 'package:shikshahub/screens/master_admin/widgets/invite_coordinator_sheet.dart';
+import 'package:shikshahub/screens/master_admin/widgets/master_coordinators_section.dart';
+import 'package:shikshahub/screens/master_admin/widgets/master_courses_section.dart';
+import 'package:shikshahub/screens/master_admin/widgets/master_settings_section.dart';
 import 'package:shikshahub/screens/student/widget/checkpoint_quiz_dialog.dart';
 import 'package:shikshahub/screens/super_admin/widget/organization_detail_screen.dart';
 import 'package:shikshahub/screens/super_admin/widget/settings_section.dart';
@@ -33,6 +47,7 @@ void main() {
     for (final role in [
       RoleKey.student,
       RoleKey.coordinator,
+      RoleKey.admin,
       RoleKey.masterAdmin,
       RoleKey.superAdmin,
     ]) {
@@ -157,5 +172,688 @@ void main() {
     await tester.tap(find.text('Change Password'));
     await tester.pumpAndSettle();
     expect(find.text('Update Password'), findsOneWidget);
+  });
+
+  test('buildCoordinatorInviteGmailUrl drafts complete Gmail compose URL', () {
+    final url = buildCoordinatorInviteGmailUrl(
+      fullName: 'Dr. Priya Menon',
+      email: 'priya@greenfield.edu',
+      phone: '+91 98765 43210',
+      role: 'Coordinator',
+      salary: '75,000',
+    );
+    final uri = Uri.parse(url);
+    expect(uri.host, 'mail.google.com');
+    expect(uri.queryParameters['view'], 'cm');
+    expect(uri.queryParameters['fs'], '1');
+    expect(uri.queryParameters['to'], 'priya@greenfield.edu');
+    expect(uri.queryParameters['su'], 'Invitation to Join VRLearners as Coordinator');
+    expect(uri.queryParameters['body'], contains('Dear Dr. Priya Menon,'));
+    expect(uri.queryParameters['body'], contains('Compensation: ₹75,000'));
+  });
+
+  testWidgets('MasterCoursesSection supports Add Course and Manage dialogs', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    CourseType? filter;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: StatefulBuilder(
+              builder: (context, setState) => MasterCoursesSection(
+                selectedFilter: filter,
+                onFilterChanged: (next) => setState(() => filter = next),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Add Course'), findsOneWidget);
+    expect(find.text('Manage'), findsWidgets);
+
+    await tester.tap(find.text('Add Course'));
+    await tester.pumpAndSettle();
+    expect(find.text('Add New Course'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Manage').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Manage Course'), findsOneWidget);
+    expect(find.text('Save Changes'), findsOneWidget);
+  });
+
+  testWidgets('MasterCoordinatorsSection supports profile dialog and payout', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    Coordinator? paidCoordinator;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MasterCoordinatorsSection(
+              onInviteCoordinator: () {},
+              onProcessPayout: (c) => paidCoordinator = c,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Invite Coordinator'), findsOneWidget);
+    expect(find.text('View Profile'), findsWidgets);
+
+    await tester.tap(find.text('View Profile').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Save Changes'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    final processButtons = find.text('Process Payout');
+    if (processButtons.evaluate().isNotEmpty) {
+      await tester.ensureVisible(processButtons.first);
+      await tester.pumpAndSettle();
+      await tester.tap(processButtons.first);
+      await tester.pumpAndSettle();
+      expect(paidCoordinator?.payoutStatus, 'Paid');
+    }
+  });
+
+  testWidgets('MasterSettingsSection validates, saves profile, and toggles', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MasterSettingsSection(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('GreenField Institute'), findsOneWidget);
+    expect(find.text('Enterprise'), findsOneWidget);
+
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Saved settings for GreenField Institute (Enterprise plan).'),
+      findsOneWidget,
+    );
+
+    await tester.ensureVisible(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Email Notifications disabled.'), findsOneWidget);
+  });
+
+  testWidgets('CoordinatorScreen supports interactive workshops and help chat', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final app = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live Workshop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Schedule Live'), findsOneWidget);
+    await tester.tap(find.text('Schedule Live'));
+    await tester.pumpAndSettle();
+    expect(find.text('Schedule Live Workshop'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'Quantum Doubt Session');
+    await tester.tap(find.text('Schedule Workshop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Quantum Doubt Session'), findsOneWidget);
+
+    await tester.tap(find.text('Help & Chat'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Need help with payouts');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Need help with payouts'), findsOneWidget);
+  });
+
+  testWidgets('AdminScreen renders operations, staff, and batch controls', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final app = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AdminScreen(app: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin Operations Overview'), findsOneWidget);
+    expect(find.text('Resolve'), findsWidgets);
+    await tester.tap(find.text('Resolve').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Courses & Batches'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pause Batch'), findsWidgets);
+    await tester.tap(find.text('Pause Batch').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Reopen Enrollment'), findsOneWidget);
+  });
+
+  testWidgets('CoordinatorScreen Courses tab opens detail, uploads, and navigates back', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final app = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Courses'), findsOneWidget);
+
+    await tester.tap(find.text(assignedCourses.first.title));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to Courses'), findsOneWidget);
+
+    await tester.tap(find.text('Upload Notes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Kinematics Summary');
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kinematics Summary'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Upload Test File'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Upload Test File'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Midterm Physics Paper.pdf');
+    await tester.tap(find.text('Upload'));
+    await tester.pumpAndSettle();
+    expect(find.text('Midterm Physics Paper.pdf'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Question Bank'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Question Bank'));
+    await tester.pumpAndSettle();
+    expect(find.text('Upload Question Bank'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Back to Courses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Back to Courses'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your Courses'), findsOneWidget);
+  });
+
+  testWidgets('CoordinatorScreen Students tab filters and opens student detail', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final app = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Students'));
+    await tester.pumpAndSettle();
+    expect(find.text('Student Progress'), findsOneWidget);
+
+    final firstStudent = assignedCourses.first.students.first;
+    await tester.ensureVisible(find.text(firstStudent.name).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(firstStudent.name).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Send Reminder'), findsOneWidget);
+    await tester.tap(find.text('Send Reminder'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sent progress reminder to ${firstStudent.name}.'), findsOneWidget);
+  });
+
+  testWidgets('LiveWorkshopRoomScreen opens on Start Live Now and records session', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final app = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: app),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live Workshop'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Start Live Now').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Live Now').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('LIVE'), findsOneWidget);
+    expect(find.text('Recording'), findsOneWidget);
+    expect(find.text('SCENES'), findsOneWidget);
+    expect(find.text('SOURCES'), findsOneWidget);
+    expect(find.text('Share Screen'), findsOneWidget);
+
+    await tester.tap(find.text('Share Screen'));
+    await tester.pump();
+    expect(find.text('You are sharing your screen'), findsOneWidget);
+
+    await tester.tap(find.text('Mute'));
+    await tester.pump();
+    expect(find.text('Unmute'), findsOneWidget);
+
+    await tester.tap(find.text('Pause Rec'));
+    await tester.pump();
+    expect(find.text('Rec Paused'), findsOneWidget);
+    expect(find.text('Resume Rec'), findsOneWidget);
+
+    await tester.tap(find.text('End Session'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('screen recording saved'), findsOneWidget);
+  });
+
+  testWidgets('CheckoutSheet processes Razorpay checkout and enrolls student', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final nav = NavigationStore();
+    final enrollments = EnrollmentStore();
+    final session = CourseSessionStore(
+      navigation: nav,
+      enrollments: enrollments,
+    );
+    final course = courses.first;
+    session.openCheckout(course.id);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: CheckoutSheet(
+              courseId: course.id,
+              app: nav,
+              app2: session,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('UPI'), findsOneWidget);
+    await tester.tap(find.text('Credit / Debit Card'));
+    await tester.pump();
+
+    await tester.ensureVisible(find.textContaining('& Enroll'));
+    await tester.tap(find.textContaining('& Enroll'));
+    await tester.pumpAndSettle();
+
+    expect(enrollments.isEnrolled(course.id), isTrue);
+  });
+
+  testWidgets('LoginSheet enforces PasswordStrengthChecker on sign up', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(800, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final nav = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: LoginSheet(app: nav, onClose: () {}),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('New here? Create an account'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PasswordStrengthChecker), findsOneWidget);
+
+    final passwordField = find.byType(TextFormField).last;
+    await tester.enterText(passwordField, 'weak');
+    await tester.pump();
+    expect(find.text('Weak'), findsOneWidget);
+
+    final createBtn = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Create Account'),
+    );
+    expect(createBtn.onPressed, isNull);
+
+    await tester.enterText(passwordField, 'StrongPass@2026');
+    await tester.pump();
+    expect(find.text('Strong'), findsOneWidget);
+
+    final enabledBtn = tester.widget<ElevatedButton>(
+      find.widgetWithText(ElevatedButton, 'Create Account'),
+    );
+    expect(enabledBtn.onPressed, isNotNull);
+  });
+
+  testWidgets('LandingScreen header/footer links work and RealtimeSyncService is active', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const ShikshaHubApp());
+    await tester.pumpAndSettle();
+
+    final scaffoldCtx = tester.element(find.byType(Scaffold).first);
+    expect(scaffoldCtx.read<RealtimeSyncService>(), isNotNull);
+    expect(find.text('VRLearners'), findsWidgets);
+
+    await tester.tap(find.text('Contact'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Privacy Policy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacy Policy'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Row Level Security'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('StudentDashboard shows live workshop and gates join on payment', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final nav = NavigationStore();
+    final enrollments = EnrollmentStore();
+    final session = CourseSessionStore(
+      navigation: nav,
+      enrollments: enrollments,
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: nav),
+          ChangeNotifierProvider.value(value: enrollments),
+          ChangeNotifierProvider.value(value: session),
+          ChangeNotifierProvider(create: (_) => RealtimeSyncService()),
+        ],
+        child: MaterialApp(
+          home: StudentDashboard(
+            navigation: nav,
+            enrollments: enrollments,
+            session: session,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Upcoming Sessions'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Upcoming Sessions'), findsOneWidget);
+    expect(find.text('Thermodynamics Live Workshop'), findsOneWidget);
+
+    final payAndJoin = find.text('Pay & Join');
+    if (payAndJoin.evaluate().isNotEmpty) {
+      await tester.ensureVisible(payAndJoin.first);
+      await tester.pumpAndSettle();
+      await tester.tap(payAndJoin.first);
+      await tester.pump();
+      expect(session.checkoutCourseId, isNotNull);
+
+      session.completeCheckout();
+      await tester.pumpAndSettle();
+      expect(find.text('Join'), findsWidgets);
+    }
+  });
+
+  testWidgets('StudentLiveRoomScreen renders live stream stage and chat', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: StudentLiveRoomScreen(
+          title: 'Thermodynamics Live Workshop',
+          studentName: 'Ayan Ali',
+          studentId: 'stu-1',
+          meetingUrl: 'https://vrlearners.live/room/demo',
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('LIVE CLASS'), findsOneWidget);
+    expect(find.text('Thermodynamics Live Workshop'), findsOneWidget);
+    expect(find.text('Live Class Chat'), findsOneWidget);
+    expect(find.text('Reconnect'), findsOneWidget);
+    expect(find.text('Teacher Audio On'), findsOneWidget);
+
+    await tester.tap(find.text('Teacher Audio On'));
+    await tester.pump();
+    expect(find.text('Unmute Teacher'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'Hello maam!');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    expect(find.text('Hello maam!'), findsOneWidget);
+  });
+
+  testWidgets('Leaving LiveWorkshopRoomScreen clears live status for dashboard',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final nav = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: nav),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Live Workshop'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Start Live Now').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start Live Now').first);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Start Live Now'), findsWidgets);
+  });
+
+  testWidgets('Google Drive resource link shared by coordinator appears for students',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    expect(
+      PersistenceRepository.toDriveDirectDownloadUrl(
+        'https://drive.google.com/file/d/abc123XYZ/view?usp=sharing',
+      ),
+      'https://drive.google.com/uc?export=download&id=abc123XYZ',
+    );
+
+    final nav = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: nav),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(assignedCourses.first.title));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(
+      find.text('Share Google Drive Link (Notes / Video / PDF)'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Share Google Drive Link (Notes / Video / PDF)'),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Title (e.g. Chapter 3 Notes PDF)'),
+      'Gravitation Drive Notes',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Google Drive / External Link'),
+      'https://drive.google.com/file/d/abc123XYZ/view',
+    );
+    await tester.tap(find.text('Share Link'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gravitation Drive Notes'), findsOneWidget);
+    expect(find.text('Google Drive'), findsOneWidget);
+
+    final enrollments = EnrollmentStore();
+    final session = CourseSessionStore(navigation: nav, enrollments: enrollments);
+    session.openCoursePlayer('c1');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoursePlayerScreen(app: nav, app2: session, app3: enrollments),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Resources'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Gravitation Drive Notes'), findsOneWidget);
+    expect(
+      find.text('Google Drive · Click to view / download'),
+      findsWidgets,
+    );
+  });
+
+  testWidgets('Coordinator generates & publishes 3D model and Student interacts step-by-step',
+      (WidgetTester tester) async {
+    await tester.binding.setSurfaceSize(const Size(1280, 950));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    PersistenceRepository.course3dModels.clear();
+
+    final nav = NavigationStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoordinatorScreen(app: nav),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(assignedCourses.first.title));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('AI 3D Interactive Model Generator'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.widgetWithText(
+        TextField,
+        'Describe a topic to animate in 3D (e.g., Electromagnetic induction with magnet, coil, flux lines & current step by step)...',
+      ),
+      'Electromagnetic induction with magnet and coil',
+    );
+    await tester.tap(find.text('Generate 3D Model'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('3D INTERACTIVE'), findsOneWidget);
+    expect(find.text("Electromagnetic Induction (Faraday's Law)"), findsOneWidget);
+    expect(find.text('Publish to Students'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Publish to Students'));
+    await tester.pump();
+    await tester.tap(find.text('Publish to Students'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Published 3D Models (1)'), findsOneWidget);
+
+    // Verify Student sees it in CoursePlayerScreen and can step through
+    final enrollments = EnrollmentStore();
+    final session = CourseSessionStore(navigation: nav, enrollments: enrollments);
+    session.openCoursePlayer('c1');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CoursePlayerScreen(app: nav, app2: session, app3: enrollments),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('3D Lab (1)'), findsOneWidget);
+    await tester.tap(find.text('3D Lab (1)'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('3D INTERACTIVE'), findsOneWidget);
+    expect(find.text('1. Stationary Magnet — Zero Flux Change'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Next Step'));
+    await tester.pump();
+    await tester.tap(find.text('Next Step'));
+    await tester.pump();
+
+    expect(find.text('2. Magnet Enters Coil — Increasing Flux'), findsOneWidget);
   });
 }

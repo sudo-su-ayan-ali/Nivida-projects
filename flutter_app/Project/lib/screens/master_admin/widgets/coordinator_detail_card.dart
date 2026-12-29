@@ -7,11 +7,13 @@ import 'package:shikshahub/widgets/shared_widgets.dart';
 class CoordinatorDetailCard extends StatelessWidget {
   final Coordinator coordinator;
   final VoidCallback onProcessPayout;
+  final VoidCallback? onViewProfile;
 
   const CoordinatorDetailCard({
     super.key,
     required this.coordinator,
     required this.onProcessPayout,
+    this.onViewProfile,
   });
 
   Widget _statBox(String label, String value, IconData icon, Color color) {
@@ -325,21 +327,33 @@ class CoordinatorDetailCard extends StatelessWidget {
             runSpacing: 8,
             children: [
               OutlinedButton.icon(
-                onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Viewing profile for ${coordinator.name}'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
+                onPressed: onViewProfile ??
+                    () {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text('Viewing profile for ${coordinator.name}'),
+                          behavior: SnackBarBehavior.floating,
+                        ),
+                      );
+                    },
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('View Profile'),
               ),
               ElevatedButton.icon(
-                onPressed: onProcessPayout,
-                icon: const Icon(Icons.payment_rounded, size: 16),
-                label: const Text('Process Payout'),
+                onPressed: coordinator.payoutStatus == 'Paid'
+                    ? null
+                    : onProcessPayout,
+                icon: Icon(
+                  coordinator.payoutStatus == 'Paid'
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.payment_rounded,
+                  size: 16,
+                ),
+                label: Text(
+                  coordinator.payoutStatus == 'Paid'
+                      ? 'Payout Paid'
+                      : 'Process Payout',
+                ),
               ),
             ],
           ),

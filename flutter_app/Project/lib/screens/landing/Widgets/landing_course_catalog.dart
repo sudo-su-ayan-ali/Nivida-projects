@@ -25,14 +25,12 @@ class LandingCourseCatalog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final crossCount = isDesktop ? 4 : 2;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final cardWidth =
-        (screenWidth - 40 - 12 * (crossCount - 1)) / crossCount;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
           child: Column(
@@ -89,18 +87,28 @@ class LandingCourseCatalog extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: courses.map((course) {
-              return SizedBox(
-                width: cardWidth,
-                child: CourseCard(course: course, app: app,app2: app2,),
+          child: LayoutBuilder(
+            builder: (ctx, constraints) {
+              final w = constraints.maxWidth;
+              final cols = w >= 1020 ? 3 : (w >= 660 ? 2 : 1);
+              const gap = 14.0;
+              final cardWidth = cols == 1 ? w : (w - gap * (cols - 1)) / cols;
+              return Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: courses.map((course) {
+                  return SizedBox(
+                    width: cardWidth,
+                    child: CourseCard(course: course, app: app, app2: app2),
+                  );
+                }).toList(),
               );
-            }).toList(),
+            },
           ),
         ),
       ],
+        ),
+      ),
     );
   }
 }
