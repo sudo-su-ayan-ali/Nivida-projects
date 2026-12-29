@@ -70,6 +70,27 @@
   </div>
   <script>
     (function () {
+      if (window.location.hostname === '0.0.0.0') {
+        var hasCode = window.location.search.indexOf('code=') !== -1;
+        var hasVerifier = false;
+        try {
+          for (var j = 0; j < localStorage.length; j++) {
+            var lk = localStorage.key(j);
+            if (lk && lk.indexOf('code-verifier') !== -1) {
+              hasVerifier = true;
+              break;
+            }
+          }
+        } catch (_) {}
+        if (!hasCode || !hasVerifier) {
+          var target = window.location.protocol + '//localhost' +
+            (window.location.port ? ':' + window.location.port : '') +
+            window.location.pathname + window.location.search + window.location.hash;
+          window.location.replace(target);
+          return;
+        }
+      }
+
       var roleLabels = {
         super_admin: 'Super Admin Dashboard',
         master_admin: 'Master Admin Dashboard',

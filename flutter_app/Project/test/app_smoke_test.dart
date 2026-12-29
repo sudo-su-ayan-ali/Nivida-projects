@@ -856,4 +856,19 @@ void main() {
 
     expect(find.text('2. Magnet Enters Coil — Increasing Flux'), findsOneWidget);
   });
+
+  test('buildWebOAuthRedirectUrl preserves origin and path without query params', () {
+    expect(
+      buildWebOAuthRedirectUrl(Uri.parse('http://localhost:8080/?code=abc&state=xyz')),
+      'http://localhost:8080/',
+    );
+    expect(
+      buildWebOAuthRedirectUrl(Uri.parse('http://10.95.75.150:8080')),
+      'http://10.95.75.150:8080/',
+    );
+    expect(
+      buildWebOAuthRedirectUrl(Uri.parse('https://demo.ngrok-free.dev/app/#/home')),
+      'https://demo.ngrok-free.dev/app/',
+    );
+  });
 }

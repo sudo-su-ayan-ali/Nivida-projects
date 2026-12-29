@@ -14,6 +14,13 @@ import '../Register screen/Widgets/login_secure_foooter.dart';
 import '../Register screen/Widgets/password_strength_checker.dart';
 
 
+/// Builds a clean OAuth callback URL for Flutter Web preserving the active
+/// scheme, host, port, and path while stripping transient query/fragment params.
+String buildWebOAuthRedirectUrl(Uri baseUri) {
+  final path = baseUri.path.isEmpty ? '/' : baseUri.path;
+  return '${baseUri.origin}$path';
+}
+
 class LoginSheet extends StatefulWidget {
   final NavigationStore app;
   final VoidCallback onClose;
@@ -234,7 +241,7 @@ Widget build(BuildContext context) {
     try {
       await Supabase.instance.client.auth.signInWithOAuth(
         OAuthProvider.google,
-        redirectTo: kIsWeb ? '${Uri.base.origin}/' : null,
+        redirectTo: kIsWeb ? buildWebOAuthRedirectUrl(Uri.base) : null,
       );
     } on AuthException catch (e) {
       if (!mounted) return;

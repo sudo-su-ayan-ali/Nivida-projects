@@ -24,6 +24,9 @@ import 'package:shikshahub/screens/coordinator/coordinator_screen.dart';
 
 import 'theme/app_theme.dart';
 
+final GlobalKey<ScaffoldMessengerState> _rootMessengerKey =
+    GlobalKey<ScaffoldMessengerState>();
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -62,6 +65,7 @@ class ShikshaHubApp extends StatelessWidget {
       ],
       child: MaterialApp(
         title: 'Vr Learners — Multi-Tenant Learning Platform',
+        scaffoldMessengerKey: _rootMessengerKey,
         debugShowCheckedModeBanner: false,
         scrollBehavior: const _AppScrollBehavior(),
         theme: AppTheme.light(),
@@ -93,17 +97,32 @@ class _AppShellState extends State<_AppShell> {
         PersistenceRepository().syncPlatformCourses();
         _syncSession(Supabase.instance.client.auth.currentSession);
         _authSub =
-            Supabase.instance.client.auth.onAuthStateChange.listen((data) {
-          if (data.event == AuthChangeEvent.signedIn ||
-              data.event == AuthChangeEvent.initialSession) {
-            _syncSession(data.session);
-            enrollments.refreshEnrollments();
-          } else if (data.event == AuthChangeEvent.signedOut) {
-            if (mounted) {
-              context.read<NavigationStore>().setView(AppView.landing);
+            Supabase.instance.client.auth.onAuthStateChange.listen(
+          (data) {
+            if (data.event == AuthChangeEvent.signedIn ||
+                data.event == AuthChangeEvent.initialSession) {
+              _syncSession(data.session);
+            } else if (data.event == AuthChangeEvent.signedOut) {
+              if (mounted) {
+                context.read<CourseSessionStore>().closeCoursePlayer();
+                context.read<NavigationStore>().setView(AppView.landing);
+              }
             }
-          }
-        });
+          },
+          onError: (Object error) {
+            final msg = error is AuthException
+                ? error.message
+                : 'Sign-in redirect failed. Please try signing in again.';
+            _rootMessengerKey.currentState
+              ?..clearSnackBars()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(msg),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+          },
+        );
       } catch (_) {
         // Supabase is not initialized in isolated widget tests.
       }
@@ -113,6 +132,8 @@ class _AppShellState extends State<_AppShell> {
   Future<void> _syncSession(Session? session) async {
     if (!mounted || session == null) return;
     final navigation = context.read<NavigationStore>();
+    final enrollments = context.read<EnrollmentStore>();
+    enrollments.refreshEnrollments();
 
     // 1. Check top-level JWT claims (from custom_access_token_hook) and appMetadata
     String? roleName = _extractRoleFromJwt(session.accessToken) ??
