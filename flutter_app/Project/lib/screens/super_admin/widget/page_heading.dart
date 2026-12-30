@@ -20,17 +20,17 @@ class PageHeading extends StatelessWidget {
         Text(
           title,
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
             color: AppTheme.ink,
-            letterSpacing: -0.4,
+            letterSpacing: -0.02,
           ),
         ),
         const SizedBox(height: 3),
         Text(
           subtitle,
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 10,
+            fontSize: 13,
             color: AppTheme.muted,
           ),
         ),

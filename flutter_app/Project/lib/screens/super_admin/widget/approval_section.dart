@@ -4,8 +4,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
 import 'approval_card.dart';
-import '../../super_admin/widget/organization_dialog.dart';
+import 'organization_dialog.dart';
 import 'page_heading.dart';
+import 'super_admin_components.dart';
 
 class ApprovalsSection extends StatefulWidget {
   final String activeFilter;
@@ -188,25 +189,6 @@ class _ApprovalsSectionState extends State<ApprovalsSection> {
         .toList();
   }
 
-  Color _pastelForAccent(Color color) {
-    if (color == AppTheme.violet || color == AppTheme.violetFg) {
-      return AppTheme.violetBg;
-    }
-    if (color == AppTheme.emerald || color == AppTheme.mintFg) {
-      return AppTheme.mintBg;
-    }
-    if (color == AppTheme.amber || color == AppTheme.amberFg) {
-      return AppTheme.amberBg;
-    }
-    if (color == AppTheme.rose || color == AppTheme.coralFg) {
-      return AppTheme.coralBg;
-    }
-    if (color == AppTheme.cyan || color == AppTheme.iceFg) {
-      return AppTheme.iceBg;
-    }
-    return AppTheme.lavender;
-  }
-
   @override
   Widget build(BuildContext context) {
     final pendingCount =
@@ -216,6 +198,37 @@ class _ApprovalsSectionState extends State<ApprovalsSection> {
     final rejectedCount =
         _items.where((t) => t.status == TenantStatus.rejected).length;
     final filtered = _filteredTenants;
+
+    final tiles = [
+      (
+        key: 'all',
+        title: 'All Requests',
+        value: '${_items.length}',
+        color: AppTheme.periwinkleDark,
+        bg: AppTheme.lavender,
+      ),
+      (
+        key: 'pending',
+        title: 'Pending',
+        value: '$pendingCount',
+        color: AppTheme.amberFg,
+        bg: AppTheme.amberBg,
+      ),
+      (
+        key: 'approved',
+        title: 'Approved',
+        value: '$approvedCount',
+        color: AppTheme.mintFg,
+        bg: AppTheme.mintBg,
+      ),
+      (
+        key: 'rejected',
+        title: 'Rejected',
+        value: '$rejectedCount',
+        color: AppTheme.coralFg,
+        bg: AppTheme.coralBg,
+      ),
+    ];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,103 +250,61 @@ class _ApprovalsSectionState extends State<ApprovalsSection> {
           ],
         ),
         const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: _StatFilterTile(
-                title: 'All',
-                value: '${_items.length}',
-                color: AppTheme.periwinkleDark,
-                pastelColor: _pastelForAccent(AppTheme.periwinkleDark),
-                selected: widget.activeFilter == 'all',
-                onTap: () => widget.onFilterChanged('all'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatFilterTile(
-                title: 'Pending',
-                value: '$pendingCount',
-                color: AppTheme.amberFg,
-                pastelColor: _pastelForAccent(AppTheme.amberFg),
-                selected: widget.activeFilter == 'pending',
-                onTap: () => widget.onFilterChanged('pending'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatFilterTile(
-                title: 'Approved',
-                value: '$approvedCount',
-                color: AppTheme.mintFg,
-                pastelColor: _pastelForAccent(AppTheme.mintFg),
-                selected: widget.activeFilter == 'approved',
-                onTap: () => widget.onFilterChanged('approved'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _StatFilterTile(
-                title: 'Rejected',
-                value: '$rejectedCount',
-                color: AppTheme.coralFg,
-                pastelColor: _pastelForAccent(AppTheme.coralFg),
-                selected: widget.activeFilter == 'rejected',
-                onTap: () => widget.onFilterChanged('rejected'),
-              ),
-            ),
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final cols = c.maxWidth >= 700 ? 4 : 2;
+            const gap = 12.0;
+            final width = (c.maxWidth - gap * (cols - 1)) / cols;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final tile in tiles)
+                  SizedBox(
+                    width: width,
+                    child: _StatFilterTile(
+                      title: tile.title,
+                      value: tile.value,
+                      color: tile.color,
+                      pastelColor: tile.bg,
+                      selected: widget.activeFilter == tile.key,
+                      onTap: () => widget.onFilterChanged(tile.key),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        SuperFilterChipStrip(
+          options: const [
+            (value: 'all', label: 'All'),
+            (value: 'pending', label: 'Pending'),
+            (value: 'approved', label: 'Approved'),
+            (value: 'rejected', label: 'Rejected'),
           ],
+          selected: widget.activeFilter,
+          onSelected: widget.onFilterChanged,
         ),
         const SizedBox(height: 18),
-        Row(
-          children: [
-            _FilterPill(
-              label: 'All',
-              selected: widget.activeFilter == 'all',
-              onTap: () => widget.onFilterChanged('all'),
-            ),
-            const SizedBox(width: 8),
-            _FilterPill(
-              label: 'Pending',
-              selected: widget.activeFilter == 'pending',
-              onTap: () => widget.onFilterChanged('pending'),
-            ),
-            const SizedBox(width: 8),
-            _FilterPill(
-              label: 'Approved',
-              selected: widget.activeFilter == 'approved',
-              onTap: () => widget.onFilterChanged('approved'),
-            ),
-            const SizedBox(width: 8),
-            _FilterPill(
-              label: 'Rejected',
-              selected: widget.activeFilter == 'rejected',
-              onTap: () => widget.onFilterChanged('rejected'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
         if (filtered.isEmpty)
           const _EmptyApprovalsCard()
         else
-          Column(
-            children: filtered.map((tenant) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: ApprovalCard(
+          for (final tenant in filtered)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: ApprovalCard(
+                tenant: tenant,
+                onInspect: () => showApprovalDetailsDialog(
+                  context,
                   tenant: tenant,
-                  onInspect: () => showApprovalDetailsDialog(
-                    context,
-                    tenant: tenant,
-                    onApprove: () => _reviewRequest(tenant, 'approve'),
-                    onReject: () => _reviewRequest(tenant, 'reject'),
-                  ),
                   onApprove: () => _reviewRequest(tenant, 'approve'),
                   onReject: () => _reviewRequest(tenant, 'reject'),
                 ),
-              );
-            }).toList(),
-          ),
+                onApprove: () => _reviewRequest(tenant, 'approve'),
+                onReject: () => _reviewRequest(tenant, 'reject'),
+              ),
+            ),
       ],
     );
   }
@@ -358,97 +329,59 @@ class _StatFilterTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: selected ? pastelColor : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? color.withAlpha(55) : AppTheme.ink.withAlpha(8),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: pastelColor,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              alignment: Alignment.center,
-              child: Icon(Icons.circle, size: 9, color: color),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 9,
-                      color: AppTheme.muted,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    value,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+    return Material(
+      color: selected ? pastelColor : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: selected ? color.withAlpha(90) : AppTheme.ink.withAlpha(9),
         ),
       ),
-    );
-  }
-}
-
-class _FilterPill extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(999),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.periwinkleDark : Colors.white,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? AppTheme.periwinkleDark
-                : AppTheme.ink.withAlpha(12),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 9,
-            fontWeight: FontWeight.w700,
-            color: selected ? Colors.white : AppTheme.inkSoft,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: pastelColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                alignment: Alignment.center,
+                child: Icon(Icons.circle, size: 10, color: color),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        color: AppTheme.muted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -463,17 +396,17 @@ class _EmptyApprovalsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 60),
+      padding: const EdgeInsets.symmetric(vertical: 54),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.ink.withAlpha(8)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
       child: Column(
         children: [
           Container(
-            width: 54,
-            height: 54,
+            width: 56,
+            height: 56,
             decoration: const BoxDecoration(
               color: AppTheme.creamDark,
               shape: BoxShape.circle,
@@ -482,15 +415,15 @@ class _EmptyApprovalsCard extends StatelessWidget {
             child: const Icon(
               Icons.fact_check_outlined,
               color: AppTheme.muted,
-              size: 24,
+              size: 25,
             ),
           ),
           const SizedBox(height: 14),
           Text(
             'No approvals found',
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
               color: AppTheme.ink,
             ),
           ),
@@ -498,7 +431,7 @@ class _EmptyApprovalsCard extends StatelessWidget {
           Text(
             'There are no organizations in this status.',
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 9,
+              fontSize: 12.5,
               color: AppTheme.muted,
             ),
           ),

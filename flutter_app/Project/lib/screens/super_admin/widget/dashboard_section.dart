@@ -2,90 +2,77 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../data/mock_data.dart';
 import '../../../theme/app_theme.dart';
-import 'metric_card.dart';
 import 'organization_table.dart';
 import 'page_heading.dart';
 import 'revenue_bar_chart.dart';
+import 'super_admin_components.dart';
 
 class DashboardSection extends StatelessWidget {
   final List<double> monthlyRevenue;
   final VoidCallback onViewAllMasterAdmins;
+  final VoidCallback onOpenApprovals;
 
   const DashboardSection({
     super.key,
     required this.monthlyRevenue,
     required this.onViewAllMasterAdmins,
+    required this.onOpenApprovals,
   });
 
   @override
   Widget build(BuildContext context) {
     final metrics = platformMetrics;
-    final cards = [
-      MetricCardData(
-        title: 'Platform Revenue',
-        value: formatINR(metrics.totalRevenue),
-        subtitle: '+12.4% this year',
-        icon: Icons.account_balance_wallet_rounded,
-        color: AppTheme.violetFg,
-      ),
-      MetricCardData(
-        title: 'Active Tenants',
-        value: '${metrics.activeOrgs}',
-        subtitle: 'Operational organizations',
-        icon: Icons.business_rounded,
-        color: AppTheme.mintFg,
-      ),
-      MetricCardData(
-        title: 'Pending Approvals',
-        value: '${metrics.pendingApprovals}',
-        subtitle: 'Requires attention',
-        icon: Icons.hourglass_top_rounded,
-        color: AppTheme.amberFg,
-      ),
-    ];
+    final pendingCount =
+        tenants.where((t) => t.status == TenantStatus.pending).length;
+    final activeCount =
+        tenants.where((t) => t.status == TenantStatus.approved).length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const PageHeading(
-          title: 'Platform Overview',
-          subtitle: 'Monitor organizations, revenue and platform activity.',
+        SuperHeroBanner(
+          activeOrgs: activeCount,
+          pendingApprovals: pendingCount,
+          totalOrgs: tenants.length,
+          totalRevenue: formatINR(metrics.totalRevenue),
+          onReviewApprovals: onOpenApprovals,
+          onViewOrganizations: onViewAllMasterAdmins,
         ),
         const SizedBox(height: 18),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            if (constraints.maxWidth < 760) {
-              return Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: cards
-                    .map(
-                      (card) => SizedBox(
-                        width: (constraints.maxWidth - 12) / 2,
-                        child: MetricCard(data: card),
-                      ),
-                    )
-                    .toList(),
-              );
-            }
-
-            return Row(
-              children: cards.asMap().entries.map((entry) {
-                final isLast = entry.key == cards.length - 1;
-                return Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: isLast ? 0 : 12),
-                    child: MetricCard(data: entry.value),
-                  ),
-                );
-              }).toList(),
-            );
-          },
+        SuperKpiGrid(
+          desktopColumns: 3,
+          items: [
+            (
+              label: 'Platform Revenue',
+              value: formatINR(metrics.totalRevenue),
+              delta: '+12.4%',
+              icon: Icons.account_balance_wallet_rounded,
+              color: AppTheme.violetFg,
+              positive: true,
+            ),
+            (
+              label: 'Active Tenants',
+              value: '${metrics.activeOrgs}',
+              delta: 'Live',
+              icon: Icons.business_rounded,
+              color: AppTheme.mintFg,
+              positive: true,
+            ),
+            (
+              label: 'Pending Approvals',
+              value: '${metrics.pendingApprovals}',
+              delta: metrics.pendingApprovals == 0 ? 'Clear' : 'Review',
+              icon: Icons.hourglass_top_rounded,
+              color: AppTheme.amberFg,
+              positive: metrics.pendingApprovals == 0,
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        RevenueBarChart(monthlyRevenue: monthlyRevenue),
         const SizedBox(height: 22),
+        RevenueBarChart(monthlyRevenue: monthlyRevenue),
+        const SizedBox(height: 24),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             const Expanded(
               child: PageHeading(
@@ -93,12 +80,13 @@ class DashboardSection extends StatelessWidget {
                 subtitle: 'Organizations currently registered on the platform.',
               ),
             ),
-            TextButton(
+            TextButton.icon(
               onPressed: onViewAllMasterAdmins,
-              child: Text(
+              icon: const Icon(Icons.arrow_forward_rounded, size: 15),
+              label: Text(
                 'View all',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   color: AppTheme.periwinkleDark,
                 ),

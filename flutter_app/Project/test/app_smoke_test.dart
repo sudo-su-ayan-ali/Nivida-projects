@@ -22,6 +22,7 @@ import 'package:shikshahub/screens/master_admin/widgets/master_coordinators_sect
 import 'package:shikshahub/screens/master_admin/widgets/master_courses_section.dart';
 import 'package:shikshahub/screens/master_admin/widgets/master_settings_section.dart';
 import 'package:shikshahub/screens/student/widget/checkpoint_quiz_dialog.dart';
+import 'package:shikshahub/screens/super_admin/super_admin_screen.dart';
 import 'package:shikshahub/screens/super_admin/widget/organization_detail_screen.dart';
 import 'package:shikshahub/screens/super_admin/widget/settings_section.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
@@ -1860,6 +1861,114 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Help & Support'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned SuperAdminScreen switches across all 5 desktop tabs without overflow',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SuperAdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Platform Overview'), findsOneWidget);
+      expect(find.text('Onboarding Rate'), findsOneWidget);
+      expect(find.text('Platform Revenue'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Master Admins'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search organization or owner...'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Approved'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Analytics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Revenue Breakdown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Approvals'));
+      await tester.pumpAndSettle();
+      expect(find.text('All Requests'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Pending'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Platform Profile'), findsOneWidget);
+      expect(find.text('Platform Configuration'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned SuperAdminScreen renders mobile navigation bar and drawer cleanly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SuperAdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Platform Overview'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Orgs'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Search organization or owner...'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Stats'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Revenue Breakdown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Queue'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All Requests'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Platform Profile'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
