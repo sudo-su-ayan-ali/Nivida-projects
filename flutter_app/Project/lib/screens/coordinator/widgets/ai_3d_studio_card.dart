@@ -119,22 +119,24 @@ class _Ai3dStudioCardState extends State<Ai3dStudioCard> {
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(20),
+        insetPadding: const EdgeInsets.all(12),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 780),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Interactive3DViewer(model: model, height: 360),
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerRight,
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Close Preview'),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Interactive3DViewer(model: model, height: 340),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    child: const Text('Close Preview'),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -237,7 +239,9 @@ class _Ai3dStudioCardState extends State<Ai3dStudioCard> {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
               ElevatedButton.icon(
                 onPressed: _generating ? null : _generate,
@@ -263,8 +267,7 @@ class _Ai3dStudioCardState extends State<Ai3dStudioCard> {
                   _generating ? 'Generating 3D Model...' : 'Generate 3D Model',
                 ),
               ),
-              if (_draftModel != null) ...[
-                const SizedBox(width: 10),
+              if (_draftModel != null)
                 ElevatedButton.icon(
                   onPressed: _publishing ? null : _publishDraft,
                   style: ElevatedButton.styleFrom(
@@ -280,7 +283,6 @@ class _Ai3dStudioCardState extends State<Ai3dStudioCard> {
                     _publishing ? 'Publishing...' : 'Publish to Students',
                   ),
                 ),
-              ],
             ],
           ),
           if (_draftModel != null) ...[

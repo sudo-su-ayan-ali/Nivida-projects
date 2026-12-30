@@ -1324,4 +1324,54 @@ void main() {
       expect(find.text('Download'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Interactive3DViewer fits cleanly inside CoursePlayerScreen on 360px mobile',
+    (WidgetTester tester) async {
+      PersistenceRepository.course3dModels.clear();
+      await tester.binding.setSurfaceSize(const Size(360, 740));
+      addTearDown(() {
+        PersistenceRepository.course3dModels.clear();
+        tester.binding.setSurfaceSize(null);
+      });
+
+      final repo = PersistenceRepository();
+      await repo.saveAi3dModel(
+        courseTitle: 'Newtonian Mechanics in Motion',
+        model: Ai3dModel.fromPrompt(
+          id: '3d-mobile-1',
+          courseCode: 'c1',
+          prompt: 'Electromagnetic induction Faraday coil and moving magnet',
+        ),
+      );
+
+      final nav = NavigationStore();
+      final enrollments = EnrollmentStore();
+      final session = CourseSessionStore(
+        navigation: nav,
+        enrollments: enrollments,
+      );
+      session.openCoursePlayer('c1', model3dId: '3d-mobile-1');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CoursePlayerScreen(app: nav, app2: session, app3: enrollments),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('3D INTERACTIVE'), findsOneWidget);
+      expect(find.text('Drag to rotate • Pinch to zoom'), findsOneWidget);
+      expect(find.text('Prev Step'), findsOneWidget);
+      expect(find.text('Auto Walkthrough'), findsOneWidget);
+      expect(find.text('Next Step'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Next Step'));
+      await tester.pump();
+      await tester.tap(find.text('Next Step'));
+      await tester.pump();
+      expect(find.text('2. Magnet Enters Coil — Increasing Flux'), findsOneWidget);
+    },
+  );
 }

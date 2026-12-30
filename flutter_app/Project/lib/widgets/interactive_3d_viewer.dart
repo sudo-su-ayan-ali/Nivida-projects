@@ -30,6 +30,7 @@ class _Interactive3DViewerState extends State<Interactive3DViewer>
   double _yaw = -0.45;
   double _pitch = 0.35;
   double _zoom = 1.0;
+  double _baseZoom = 1.0;
   bool _playing = true;
   bool _showFieldLines = true;
   bool _showLabels = true;
@@ -115,404 +116,491 @@ class _Interactive3DViewerState extends State<Interactive3DViewer>
         ? steps[_activeStepIndex.clamp(0, steps.length - 1)]
         : null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF0B1120),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withAlpha(24)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Top bar
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            color: const Color(0xFF111827),
-            child: Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: AppTheme.periwinkle.withAlpha(35),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.view_in_ar_rounded,
-                        size: 13,
-                        color: AppTheme.periwinkle,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        '3D INTERACTIVE',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.periwinkle,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    widget.model.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                _iconBtn(
-                  icon: _showFieldLines
-                      ? Icons.waves_rounded
-                      : Icons.waves_outlined,
-                  tooltip: 'Toggle Field Lines',
-                  active: _showFieldLines,
-                  onTap: () =>
-                      setState(() => _showFieldLines = !_showFieldLines),
-                ),
-                const SizedBox(width: 4),
-                _iconBtn(
-                  icon: _showLabels
-                      ? Icons.label_rounded
-                      : Icons.label_off_outlined,
-                  tooltip: 'Toggle 3D Labels',
-                  active: _showLabels,
-                  onTap: () => setState(() => _showLabels = !_showLabels),
-                ),
-                const SizedBox(width: 4),
-                _iconBtn(
-                  icon: Icons.zoom_in_rounded,
-                  tooltip: 'Zoom In',
-                  onTap: () =>
-                      setState(() => _zoom = (_zoom + 0.15).clamp(0.6, 2.0)),
-                ),
-                const SizedBox(width: 4),
-                _iconBtn(
-                  icon: Icons.zoom_out_rounded,
-                  tooltip: 'Zoom Out',
-                  onTap: () =>
-                      setState(() => _zoom = (_zoom - 0.15).clamp(0.6, 2.0)),
-                ),
-                const SizedBox(width: 4),
-                _iconBtn(
-                  icon: Icons.center_focus_strong_rounded,
-                  tooltip: 'Reset Camera',
-                  onTap: () => setState(() {
-                    _yaw = -0.45;
-                    _pitch = 0.35;
-                    _zoom = 1.0;
-                  }),
-                ),
-              ],
-            ),
-          ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : MediaQuery.sizeOf(context).width;
+        final isCompact = maxW < 520;
+        final effectiveHeight = isCompact
+            ? math.min(widget.height, (maxW * 0.72).clamp(210.0, 290.0))
+            : widget.height;
 
-          // 3D Viewport (Mouse drag to rotate + wheel to zoom)
-          SizedBox(
-            height: widget.height,
-            child: Listener(
-              onPointerSignal: (event) {
-                if (event is PointerScrollEvent) {
-                  setState(() {
-                    _zoom = (_zoom - event.scrollDelta.dy * 0.001)
-                        .clamp(0.6, 2.0);
-                  });
-                }
-              },
-              child: GestureDetector(
-                onPanUpdate: (details) {
-                  setState(() {
-                    _yaw += details.delta.dx * 0.01;
-                    _pitch =
-                        (_pitch + details.delta.dy * 0.01).clamp(-1.2, 1.2);
-                  });
-                },
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: AnimatedBuilder(
-                        animation: _anim,
-                        builder: (ctx, _) {
-                          return CustomPaint(
-                            painter: _Scene3DPainter(
-                              model: widget.model,
-                              t: _playing ? _anim.value : 0.25,
-                              yaw: _yaw,
-                              pitch: _pitch,
-                              zoom: _zoom,
-                              primaryParam: _primaryParam,
-                              secondaryParam: _secondaryParam,
-                              showFieldLines: _showFieldLines,
-                              showLabels: _showLabels,
-                              highlightId: currentStep?.highlightId,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      left: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withAlpha(140),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: Colors.white.withAlpha(24)),
-                        ),
-                        child: Text(
-                          'Drag with mouse to rotate 3D • Scroll to zoom',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10.5,
-                            color: Colors.white70,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 10,
-                      right: 12,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.navy.withAlpha(210),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppTheme.periwinkle.withAlpha(80),
-                          ),
-                        ),
-                        child: Text(
-                          widget.model.formula,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.periwinkle,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+        final toolbarButtons = Wrap(
+          spacing: 4,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _iconBtn(
+              icon:
+                  _showFieldLines ? Icons.waves_rounded : Icons.waves_outlined,
+              tooltip: 'Toggle Field Lines',
+              active: _showFieldLines,
+              onTap: () => setState(() => _showFieldLines = !_showFieldLines),
+            ),
+            _iconBtn(
+              icon:
+                  _showLabels ? Icons.label_rounded : Icons.label_off_outlined,
+              tooltip: 'Toggle 3D Labels',
+              active: _showLabels,
+              onTap: () => setState(() => _showLabels = !_showLabels),
+            ),
+            _iconBtn(
+              icon: Icons.zoom_in_rounded,
+              tooltip: 'Zoom In',
+              onTap: () =>
+                  setState(() => _zoom = (_zoom + 0.15).clamp(0.6, 2.0)),
+            ),
+            _iconBtn(
+              icon: Icons.zoom_out_rounded,
+              tooltip: 'Zoom Out',
+              onTap: () =>
+                  setState(() => _zoom = (_zoom - 0.15).clamp(0.6, 2.0)),
+            ),
+            _iconBtn(
+              icon: Icons.center_focus_strong_rounded,
+              tooltip: 'Reset Camera',
+              onTap: () => setState(() {
+                _yaw = -0.45;
+                _pitch = 0.35;
+                _zoom = 1.0;
+              }),
+            ),
+          ],
+        );
+
+        final badge = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: AppTheme.periwinkle.withAlpha(35),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.view_in_ar_rounded,
+                size: 13,
+                color: AppTheme.periwinkle,
+              ),
+              const SizedBox(width: 5),
+              Text(
+                '3D INTERACTIVE',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.periwinkle,
                 ),
               ),
-            ),
+            ],
           ),
+        );
 
-          // Interactive Parameter Controls
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-            color: const Color(0xFF111827),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () {
-                        setState(() => _playing = !_playing);
-                        if (_playing) {
-                          _anim.repeat();
-                        } else {
-                          _anim.stop();
-                        }
-                      },
-                      icon: Icon(
-                        _playing
-                            ? Icons.pause_circle_filled_rounded
-                            : Icons.play_circle_filled_rounded,
-                        color: AppTheme.emerald,
-                        size: 30,
-                      ),
-                      tooltip: _playing ? 'Pause 3D Motion' : 'Play 3D Motion',
-                    ),
-                    Expanded(
-                      child: _paramSlider(
-                        label: widget.model.primaryParamLabel,
-                        value: _primaryParam,
-                        min: widget.model.primaryParamMin,
-                        max: widget.model.primaryParamMax,
-                        onChanged: (v) => setState(() => _primaryParam = v),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _paramSlider(
-                        label: widget.model.secondaryParamLabel,
-                        value: _secondaryParam,
-                        min: widget.model.secondaryParamMin,
-                        max: widget.model.secondaryParamMax,
-                        onChanged: (v) => setState(() => _secondaryParam = v),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        final playButton = IconButton(
+          onPressed: () {
+            setState(() => _playing = !_playing);
+            if (_playing) {
+              _anim.repeat();
+            } else {
+              _anim.stop();
+            }
+          },
+          icon: Icon(
+            _playing
+                ? Icons.pause_circle_filled_rounded
+                : Icons.play_circle_filled_rounded,
+            color: AppTheme.emerald,
+            size: 30,
           ),
+          tooltip: _playing ? 'Pause 3D Motion' : 'Play 3D Motion',
+        );
 
-          // Step-by-Step Working Guide
-          if (currentStep != null)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF161F33),
-                border: Border(
-                  top: BorderSide(color: Colors.white.withAlpha(18)),
+        final slider1 = _paramSlider(
+          label: widget.model.primaryParamLabel,
+          value: _primaryParam,
+          min: widget.model.primaryParamMin,
+          max: widget.model.primaryParamMax,
+          onChanged: (v) => setState(() => _primaryParam = v),
+        );
+
+        final slider2 = _paramSlider(
+          label: widget.model.secondaryParamLabel,
+          value: _secondaryParam,
+          min: widget.model.secondaryParamMin,
+          max: widget.model.secondaryParamMax,
+          onChanged: (v) => setState(() => _secondaryParam = v),
+        );
+
+        return Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0B1120),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withAlpha(24)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Top bar (responsive single-row on desktop, two-row on mobile)
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: isCompact ? 12 : 14,
+                  vertical: 10,
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Step-by-Step Working',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.periwinkle,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                      const Spacer(),
-                      Wrap(
-                        spacing: 6,
-                        children: List.generate(steps.length, (i) {
-                          final active = i == _activeStepIndex;
-                          return InkWell(
-                            onTap: () => _selectStep(i),
-                            borderRadius: BorderRadius.circular(999),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active
-                                    ? AppTheme.periwinkle
-                                    : Colors.white.withAlpha(18),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                '${i + 1}',
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: active ? AppTheme.navy : Colors.white70,
+                color: const Color(0xFF111827),
+                child: isCompact
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              badge,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.model.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: toolbarButtons,
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          badge,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              widget.model.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
-                          );
-                        }),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    currentStep.title,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    currentStep.description,
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12.5,
-                      color: Colors.white70,
-                      height: 1.45,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _activeStepIndex > 0
-                            ? () => _selectStep(_activeStepIndex - 1)
-                            : null,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: BorderSide(color: Colors.white.withAlpha(45)),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
                           ),
-                        ),
-                        icon: const Icon(Icons.arrow_back_rounded, size: 14),
-                        label: const Text('Prev Step'),
+                          const SizedBox(width: 8),
+                          toolbarButtons,
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: _toggleAutoPlaySteps,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: _autoStepTimer != null
-                              ? AppTheme.amber
-                              : AppTheme.emerald,
-                          side: BorderSide(
-                            color: (_autoStepTimer != null
-                                    ? AppTheme.amber
-                                    : AppTheme.emerald)
-                                .withAlpha(120),
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
-                          ),
-                        ),
-                        icon: Icon(
-                          _autoStepTimer != null
-                              ? Icons.stop_rounded
-                              : Icons.play_arrow_rounded,
-                          size: 14,
-                        ),
-                        label: Text(
-                          _autoStepTimer != null ? 'Stop Walkthrough' : 'Auto Walkthrough',
-                        ),
-                      ),
-                      const Spacer(),
-                      ElevatedButton.icon(
-                        onPressed: _activeStepIndex < steps.length - 1
-                            ? () => _selectStep(_activeStepIndex + 1)
-                            : () => _selectStep(0),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.periwinkle,
-                          foregroundColor: AppTheme.navy,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                        ),
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 14),
-                        label: Text(
-                          _activeStepIndex < steps.length - 1
-                              ? 'Next Step'
-                              : 'Restart',
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ),
-            ),
-        ],
-      ),
+
+              // 3D Viewport (drag to rotate, scroll or pinch to zoom)
+              SizedBox(
+                height: effectiveHeight,
+                child: Listener(
+                  onPointerSignal: (event) {
+                    if (event is PointerScrollEvent) {
+                      setState(() {
+                        _zoom = (_zoom - event.scrollDelta.dy * 0.001)
+                            .clamp(0.6, 2.0);
+                      });
+                    }
+                  },
+                  child: GestureDetector(
+                    onScaleStart: (_) => _baseZoom = _zoom,
+                    onScaleUpdate: (details) {
+                      setState(() {
+                        if (details.pointerCount >= 2) {
+                          _zoom = (_baseZoom * details.scale).clamp(0.6, 2.0);
+                        } else {
+                          _yaw += details.focalPointDelta.dx * 0.01;
+                          _pitch = (_pitch + details.focalPointDelta.dy * 0.01)
+                              .clamp(-1.2, 1.2);
+                        }
+                      });
+                    },
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: AnimatedBuilder(
+                            animation: _anim,
+                            builder: (ctx, _) {
+                              return CustomPaint(
+                                painter: _Scene3DPainter(
+                                  model: widget.model,
+                                  t: _playing ? _anim.value : 0.25,
+                                  yaw: _yaw,
+                                  pitch: _pitch,
+                                  zoom: _zoom,
+                                  primaryParam: _primaryParam,
+                                  secondaryParam: _secondaryParam,
+                                  showFieldLines: _showFieldLines,
+                                  showLabels: _showLabels,
+                                  highlightId: currentStep?.highlightId,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          left: 10,
+                          right: 10,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withAlpha(140),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: Colors.white.withAlpha(24),
+                                  ),
+                                ),
+                                child: Text(
+                                  isCompact
+                                      ? 'Drag to rotate • Pinch to zoom'
+                                      : 'Drag with mouse to rotate 3D • Scroll to zoom',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: isCompact ? 10 : 10.5,
+                                    color: Colors.white70,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.navy.withAlpha(210),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: AppTheme.periwinkle.withAlpha(80),
+                                  ),
+                                ),
+                                child: Text(
+                                  widget.model.formula,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: isCompact ? 10 : 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.periwinkle,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Interactive Parameter Controls (side-by-side desktop, stacked mobile)
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                color: const Color(0xFF111827),
+                child: isCompact
+                    ? Column(
+                        children: [
+                          Row(
+                            children: [
+                              playButton,
+                              Expanded(child: slider1),
+                            ],
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(left: 10),
+                            child: slider2,
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          playButton,
+                          Expanded(child: slider1),
+                          const SizedBox(width: 12),
+                          Expanded(child: slider2),
+                        ],
+                      ),
+              ),
+
+              // Step-by-Step Working Guide
+              if (currentStep != null)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161F33),
+                    border: Border(
+                      top: BorderSide(color: Colors.white.withAlpha(18)),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Text(
+                            'Step-by-Step Working',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.periwinkle,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: List.generate(steps.length, (i) {
+                              final active = i == _activeStepIndex;
+                              return InkWell(
+                                onTap: () => _selectStep(i),
+                                borderRadius: BorderRadius.circular(999),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? AppTheme.periwinkle
+                                        : Colors.white.withAlpha(18),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '${i + 1}',
+                                    style: GoogleFonts.plusJakartaSans(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color:
+                                          active ? AppTheme.navy : Colors.white70,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        currentStep.title,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: isCompact ? 13.5 : 14,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        currentStep.description,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: isCompact ? 12 : 12.5,
+                          color: Colors.white70,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            onPressed: _activeStepIndex > 0
+                                ? () => _selectStep(_activeStepIndex - 1)
+                                : null,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: BorderSide(color: Colors.white.withAlpha(45)),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                            ),
+                            icon: const Icon(Icons.arrow_back_rounded, size: 14),
+                            label: const Text('Prev Step'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: _toggleAutoPlaySteps,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: _autoStepTimer != null
+                                  ? AppTheme.amber
+                                  : AppTheme.emerald,
+                              side: BorderSide(
+                                color: (_autoStepTimer != null
+                                        ? AppTheme.amber
+                                        : AppTheme.emerald)
+                                    .withAlpha(120),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                            ),
+                            icon: Icon(
+                              _autoStepTimer != null
+                                  ? Icons.stop_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 14,
+                            ),
+                            label: Text(
+                              _autoStepTimer != null
+                                  ? 'Stop Walkthrough'
+                                  : 'Auto Walkthrough',
+                            ),
+                          ),
+                          ElevatedButton.icon(
+                            onPressed: _activeStepIndex < steps.length - 1
+                                ? () => _selectStep(_activeStepIndex + 1)
+                                : () => _selectStep(0),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppTheme.periwinkle,
+                              foregroundColor: AppTheme.navy,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                            ),
+                            icon:
+                                const Icon(Icons.arrow_forward_rounded, size: 14),
+                            label: Text(
+                              _activeStepIndex < steps.length - 1
+                                  ? 'Next Step'
+                                  : 'Restart',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -658,7 +746,12 @@ class _Scene3DPainter extends CustomPainter {
 
     const cameraDist = 5.2;
     final denom = (cameraDist - z2).clamp(1.2, 20.0);
-    final scale = (math.min(size.width, size.height) * 0.34 * zoom) / (denom / 4.0);
+    final isCompact = size.width < 420;
+    final baseFactor = math.min(
+      size.width * (isCompact ? 0.25 : 0.30),
+      size.height * (isCompact ? 0.33 : 0.34),
+    );
+    final scale = (baseFactor * zoom) / (denom / 4.0);
 
     return _ProjPt(
       Offset(size.width / 2 + x2 * scale, size.height / 2 - y2 * scale),
@@ -778,23 +871,32 @@ class _Scene3DPainter extends CustomPainter {
     }
 
     if (showLabels && obj.label.isNotEmpty) {
+      final isCompact = size.width < 420;
       final labelPos = _project(_Vec3(pos.x, pos.y + 0.58 * obj.scale, pos.z), size);
       final tp = TextPainter(
         text: TextSpan(
           text: obj.label,
           style: GoogleFonts.plusJakartaSans(
-            fontSize: 10.5,
+            fontSize: isCompact ? 9.0 : 10.5,
             fontWeight: isHighlighted ? FontWeight.w800 : FontWeight.w600,
             color: isHighlighted ? AppTheme.amber : Colors.white,
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
+      final boxW = tp.width + (isCompact ? 10 : 12);
+      final boxH = tp.height + (isCompact ? 4 : 6);
+      final clampedX = labelPos.offset.dx
+          .clamp(boxW / 2 + 4, math.max(boxW / 2 + 4, size.width - boxW / 2 - 4))
+          .toDouble();
+      final clampedY = labelPos.offset.dy
+          .clamp(boxH / 2 + 34, math.max(boxH / 2 + 34, size.height - boxH / 2 - 4))
+          .toDouble();
       final bg = RRect.fromRectAndRadius(
         Rect.fromCenter(
-          center: labelPos.offset,
-          width: tp.width + 12,
-          height: tp.height + 6,
+          center: Offset(clampedX, clampedY),
+          width: boxW,
+          height: boxH,
         ),
         const Radius.circular(6),
       );
@@ -807,10 +909,7 @@ class _Scene3DPainter extends CustomPainter {
       );
       tp.paint(
         canvas,
-        Offset(
-          labelPos.offset.dx - tp.width / 2,
-          labelPos.offset.dy - tp.height / 2,
-        ),
+        Offset(clampedX - tp.width / 2, clampedY - tp.height / 2),
       );
     }
   }

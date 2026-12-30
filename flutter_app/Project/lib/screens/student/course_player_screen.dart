@@ -273,15 +273,29 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     if (isWide) {
                       return Row(
                         children: [
-                          Expanded(flex: 3, child: _buildCanvas(course)),
-                          Expanded(flex: 2, child: _buildSidePanel(note, course)),
+                          Expanded(flex: 3, child: _buildCanvas(course, isWide: true)),
+                          Expanded(flex: 2, child: _buildSidePanel(note, course, isWide: true)),
                         ],
+                      );
+                    }
+                    if (_selected3dModel != null) {
+                      return SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildCanvas(course, isWide: false),
+                            SizedBox(
+                              height: (constraints.maxHeight * 0.65).clamp(360.0, 520.0),
+                              child: _buildSidePanel(note, course, isWide: false),
+                            ),
+                          ],
+                        ),
                       );
                     }
                     return Column(
                       children: [
-                        Expanded(flex: 3, child: _buildCanvas(course)),
-                        Expanded(flex: 2, child: _buildSidePanel(note, course)),
+                        Expanded(flex: 3, child: _buildCanvas(course, isWide: false)),
+                        Expanded(flex: 2, child: _buildSidePanel(note, course, isWide: false)),
                       ],
                     );
                   },
@@ -298,57 +312,87 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
   // Interactive Animation Canvas (Touch-friendly responsive activity view)
   // ============================================================
 
-  Widget _buildCanvas(Course course) {
+  Widget _buildCanvas(Course course, {required bool isWide}) {
     if (_selected3dModel != null) {
-      return Container(
-        margin: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => setState(() => _selected3dModel = null),
-                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                  label: const Text('Standard Canvas'),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _remote3dModels.map((m) {
-                        final active = m.id == _selected3dModel?.id;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: ChoiceChip(
-                            label: Text(m.title),
-                            selected: active,
-                            onSelected: (_) =>
-                                setState(() => _selected3dModel = m),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Interactive3DViewer(
-                  model: _selected3dModel!,
-                  height: 300,
-                ),
+      final headerRow = Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: () => setState(() => _selected3dModel = null),
+            style: OutlinedButton.styleFrom(
+              padding: EdgeInsets.symmetric(
+                horizontal: isWide ? 14 : 10,
+                vertical: 8,
               ),
             ),
-          ],
+            icon: const Icon(Icons.arrow_back_rounded, size: 16),
+            label: Text(isWide ? 'Standard Canvas' : 'Back'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _remote3dModels.map((m) {
+                  final active = m.id == _selected3dModel?.id;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
+                      label: Text(
+                        m.title,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      selected: active,
+                      onSelected: (_) =>
+                          setState(() => _selected3dModel = m),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+        ],
+      );
+
+      final viewer = Interactive3DViewer(
+        model: _selected3dModel!,
+        height: isWide ? 300 : 250,
+      );
+
+      return Container(
+        margin: EdgeInsets.fromLTRB(
+          isWide ? 16 : 10,
+          isWide ? 16 : 6,
+          isWide ? 16 : 10,
+          isWide ? 16 : 10,
         ),
+        child: isWide
+            ? Column(
+                children: [
+                  headerRow,
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: SingleChildScrollView(child: viewer),
+                  ),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  headerRow,
+                  const SizedBox(height: 8),
+                  viewer,
+                ],
+              ),
       );
     }
 
     return Container(
-      margin: const EdgeInsets.all(16),
+      margin: EdgeInsets.fromLTRB(
+        isWide ? 16 : 10,
+        isWide ? 16 : 6,
+        isWide ? 16 : 10,
+        isWide ? 16 : 10,
+      ),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -646,8 +690,11 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.white.withAlpha(40)),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 2,
                     children: [
                       Text(
                         formula,
@@ -725,9 +772,14 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
   // Side Panel — Lesson notes, syllabus, resources
   // ============================================================
 
-  Widget _buildSidePanel(LessonNote note, Course course) {
+  Widget _buildSidePanel(LessonNote note, Course course, {required bool isWide}) {
     return Container(
-      margin: const EdgeInsets.only(right: 16, bottom: 16, top: 4),
+      margin: EdgeInsets.fromLTRB(
+        isWide ? 0 : 10,
+        4,
+        isWide ? 16 : 10,
+        isWide ? 16 : 12,
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
