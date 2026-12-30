@@ -1067,4 +1067,173 @@ void main() {
       expect(find.text('1. Stationary Magnet — Zero Flux Change'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Redesigned StudentDashboard main tabs filter and switch cleanly on desktop',
+    (WidgetTester tester) async {
+      PersistenceRepository.localUploadedMaterials.clear();
+      PersistenceRepository.localTestSeries.clear();
+      PersistenceRepository.course3dModels.clear();
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() {
+        PersistenceRepository.localUploadedMaterials.clear();
+        PersistenceRepository.localTestSeries.clear();
+        PersistenceRepository.course3dModels.clear();
+        tester.binding.setSurfaceSize(null);
+      });
+
+      final repo = PersistenceRepository();
+      await repo.saveCourseMaterial(
+        courseIdOrTitle: 'c1',
+        courseTitle: 'Newtonian Mechanics in Motion',
+        material: const CourseMaterial(
+          id: 'mat-srv-2',
+          title: 'Wave Optics Sheet.pdf',
+          type: 'pdf',
+          size: '0.4 MB',
+          uploadedOn: 'Today',
+          downloads: 0,
+          storagePath: 'tenant-1/c1/wave_optics.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: 400000,
+        ),
+      );
+      await repo.saveCourseMaterial(
+        courseIdOrTitle: 'c1',
+        courseTitle: 'Newtonian Mechanics in Motion',
+        material: const CourseMaterial(
+          id: 'mat-drv-2',
+          title: 'Magnetism Demo Video',
+          type: 'video',
+          size: 'Google Drive',
+          uploadedOn: 'Today',
+          downloads: 0,
+          externalUrl: 'https://drive.google.com/file/d/demo123/view',
+        ),
+      );
+      await repo.saveAi3dModel(
+        courseTitle: 'Newtonian Mechanics in Motion',
+        model: Ai3dModel.fromPrompt(
+          id: '3d-phy-2',
+          courseCode: 'c1',
+          prompt: 'Electromagnetic induction Faraday coil and moving magnet',
+        ),
+      );
+
+      final nav = NavigationStore();
+      final enrollments = EnrollmentStore();
+      final session = CourseSessionStore(
+        navigation: nav,
+        enrollments: enrollments,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: nav),
+            ChangeNotifierProvider.value(value: enrollments),
+            ChangeNotifierProvider.value(value: session),
+          ],
+          child: MaterialApp(
+            home: StudentDashboard(
+              navigation: nav,
+              enrollments: enrollments,
+              session: session,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Learning · Overview'), findsOneWidget);
+      expect(find.text('COURSE MASTERY'), findsOneWidget);
+      expect(find.text('Resume Learning'), findsOneWidget);
+      expect(find.text('3D Lab Models'), findsOneWidget);
+
+      await tester.tap(find.text('My Courses').last);
+      await tester.pumpAndSettle();
+      expect(find.text('My Learning · My Courses'), findsOneWidget);
+      expect(find.text('Your Enrolled Courses (3)'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(
+          TextField,
+          'Search courses by title, subject, or instructor...',
+        ),
+        'Newtonian',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Your Enrolled Courses (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Resources').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Server Docs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wave Optics Sheet.pdf'), findsOneWidget);
+      expect(find.text('Magnetism Demo Video'), findsNothing);
+
+      await tester.tap(find.text('Google Drive'));
+      await tester.pumpAndSettle();
+      expect(find.text('Magnetism Demo Video'), findsOneWidget);
+      expect(find.text('Wave Optics Sheet.pdf'), findsNothing);
+
+      await tester.tap(find.text('Live & Tests').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Remind').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remind').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Set ✓'), findsOneWidget);
+
+      await tester.tap(find.text('3D Lab').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Interactive 3D Lab (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Interact →'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('1. Stationary Magnet — Zero Flux Change'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Redesigned StudentDashboard renders responsive mobile NavigationBar cleanly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      final enrollments = EnrollmentStore();
+      final session = CourseSessionStore(
+        navigation: nav,
+        enrollments: enrollments,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: nav),
+            ChangeNotifierProvider.value(value: enrollments),
+            ChangeNotifierProvider.value(value: session),
+          ],
+          child: MaterialApp(
+            home: StudentDashboard(
+              navigation: nav,
+              enrollments: enrollments,
+              session: session,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Docs'), findsOneWidget);
+
+      await tester.tap(find.text('Docs'));
+      await tester.pumpAndSettle();
+      expect(find.text('Server Docs'), findsOneWidget);
+    },
+  );
 }
