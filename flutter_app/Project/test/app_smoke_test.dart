@@ -1622,4 +1622,120 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Redesigned AdminScreen switches across all 4 desktop tabs and filters without overflow',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() {
+        PersistenceRepository.pausedCourseIds.clear();
+        tester.binding.setSurfaceSize(null);
+      });
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Admin Operations Overview'), findsOneWidget);
+      expect(find.text('Ops Readiness'), findsOneWidget);
+      expect(find.text('Organization Pulse'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Coordinators & Staff'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search staff by name or email...'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, 'On Leave'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Courses & Batches'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enrollment Open'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, 'Paused'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Operations'));
+      await tester.pumpAndSettle();
+      expect(find.text('Operations Queue'), findsOneWidget);
+      await tester.tap(
+        find.widgetWithText(ChoiceChip, 'Pending'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned AdminScreen renders mobile navigation bar and drawer cleanly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() {
+        PersistenceRepository.pausedCourseIds.clear();
+        tester.binding.setSurfaceSize(null);
+      });
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Admin Operations Overview'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Staff'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Search staff by name or email...'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Courses'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Enrollment Open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Ops'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Operations Queue'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Overview'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Admin Operations Overview'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
