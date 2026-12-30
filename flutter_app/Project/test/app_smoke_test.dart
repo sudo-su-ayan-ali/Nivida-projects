@@ -1500,4 +1500,126 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Redesigned CoordinatorScreen switches across all 6 desktop tabs without overflow',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CoordinatorScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Welcome back, Dr. Ananya'), findsOneWidget);
+      expect(find.text('Cohort Pulse'), findsOneWidget);
+      expect(find.text('Course Mastery'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Courses'));
+      await tester.pumpAndSettle();
+      expect(find.text('Your Courses'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Students'));
+      await tester.pumpAndSettle();
+      expect(find.text('Student Progress'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Payout'));
+      await tester.pumpAndSettle();
+      expect(find.text('CURRENT MONTH SALARY'), findsOneWidget);
+      expect(find.text('Payout History'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Live Workshop'));
+      await tester.pumpAndSettle();
+      expect(find.text('Live Workshops'), findsOneWidget);
+      await tester.tap(find.text('Upcoming'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Help & Chat'));
+      await tester.pumpAndSettle();
+      expect(find.text('Support Team'), findsOneWidget);
+      expect(find.text('Frequently Asked Questions'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned CoordinatorScreen renders mobile navigation bar and drawer cleanly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CoordinatorScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Welcome back, Dr. Ananya'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Courses'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Your Courses'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Students'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Student Progress'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Payout'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('CURRENT MONTH SALARY'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Live'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Live Workshops'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Help & Chat'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Support Team'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

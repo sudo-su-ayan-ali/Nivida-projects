@@ -2,21 +2,25 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../theme/app_theme.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/screens/coordinator/live_workshop_room.dart';
 import 'package:shikshahub/screens/coordinator/widgets/ai_3d_studio_card.dart';
+import 'package:shikshahub/screens/coordinator/widgets/coordinator_dashboard_components.dart';
 import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/platform_features_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
+import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/utils/file_picker_helper.dart';
 import 'package:shikshahub/widgets/document_preview_dialog.dart';
 import 'package:shikshahub/widgets/responsive.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
 
-enum CoordinatorSection { dashboard, courses, students, payout, liveWorkshop, help }
+export 'widgets/coordinator_dashboard_components.dart' show CoordinatorSection;
 
+/// Redesigned multi-tab Coordinator Dashboard preserving all course management,
+/// hybrid Server/Google Drive uploads, AI 3D studio, student analytics, payout
+/// history, live workshop broadcasting, and persistent support chat workflows.
 class CoordinatorScreen extends StatefulWidget {
   final NavigationStore app;
   const CoordinatorScreen({super.key, required this.app});
@@ -28,9 +32,12 @@ class CoordinatorScreen extends StatefulWidget {
 class _CoordinatorScreenState extends State<CoordinatorScreen> {
   CoordinatorSection _activeSection = CoordinatorSection.dashboard;
   bool _sidebarCollapsed = false;
+  bool _syncing = false;
   String? _selectedCourseId;
   String _studentFilter = 'All';
   String _studentSearch = '';
+  String _workshopFilter = 'All';
+  final ScrollController _scrollController = ScrollController();
   final _chatController = TextEditingController();
   final List<({bool isSupport, String text})> _chatMessages = [
     (
@@ -50,32 +57,58 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   }
 
   Future<void> _syncPersistedCoordinatorData() async {
+    if (mounted) setState(() => _syncing = true);
     final repo = PersistenceRepository();
-    await repo.syncPlatformCourses();
-    await repo.syncAssignedCourseMaterials();
-    await repo.syncAssignedTestSeries();
-    final liveStudents = await repo.fetchEnrolledStudentProgressForStaff();
-    final helpMsgs = await repo.fetchCoordinatorHelpMessages();
-    if (!mounted) return;
-    setState(() {
-      _liveStudentProgress = liveStudents;
-      if (helpMsgs.isNotEmpty) {
-        _chatMessages
-          ..clear()
-          ..add((
-            isSupport: true,
-            text:
-                'Hi! Synced your support conversation across sessions.',
-          ))
-          ..addAll(helpMsgs.map((m) => (isSupport: m.isSupport, text: m.text)));
-      }
-    });
+    try {
+      await repo.syncPlatformCourses();
+      await repo.syncAssignedCourseMaterials();
+      await repo.syncAssignedTestSeries();
+      final liveStudents = await repo.fetchEnrolledStudentProgressForStaff();
+      final helpMsgs = await repo.fetchCoordinatorHelpMessages();
+      if (!mounted) return;
+      setState(() {
+        _liveStudentProgress = liveStudents;
+        if (helpMsgs.isNotEmpty) {
+          _chatMessages
+            ..clear()
+            ..add((
+              isSupport: true,
+              text: 'Hi! Synced your support conversation across sessions.',
+            ))
+            ..addAll(helpMsgs.map((m) => (isSupport: m.isSupport, text: m.text)));
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.dispose();
     _chatController.dispose();
     super.dispose();
+  }
+
+  void _selectSection(CoordinatorSection section, {bool closeDrawer = false}) {
+    setState(() {
+      _activeSection = section;
+      _selectedCourseId = null;
+    });
+    if (closeDrawer) Navigator.pop(context);
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  void _openCourseDetail(String courseId) {
+    setState(() {
+      _activeSection = CoordinatorSection.courses;
+      _selectedCourseId = courseId;
+    });
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
   }
 
   @override
@@ -91,15 +124,19 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       });
     }
 
-    final isMobile = MediaQuery.of(context).size.width < AppBreakpoints.tablet;
-    if (isMobile) {
-      return _buildMobileLayout();
-    }
-    return _buildDesktopLayout();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isMobile = constraints.maxWidth < AppBreakpoints.tablet;
+        if (isMobile) {
+          return _buildMobileLayout();
+        }
+        return _buildDesktopLayout();
+      },
+    );
   }
 
   // ============================================================
-  // Desktop Layout
+  // Responsive Shell (Desktop Sidebar + Mobile Drawer / Nav Bar)
   // ============================================================
 
   Widget _buildDesktopLayout() {
@@ -108,8 +145,23 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       body: SafeArea(
         child: Row(
           children: [
-            _buildSidebar(),
-            Expanded(child: _buildContentArea()),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: _sidebarCollapsed ? 76 : 256,
+              color: AppTheme.navy,
+              child: SafeArea(
+                right: false,
+                child: _buildSidebarContent(isMobile: false),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  _buildDesktopTopBar(),
+                  Expanded(child: _buildScrollBody(horizontalPadding: 28)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -117,6 +169,12 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   }
 
   Widget _buildMobileLayout() {
+    final navSections = CoordinatorSection.values.take(5).toList();
+    final isHelpActive = _activeSection == CoordinatorSection.help;
+    final mobileIndex = _activeSection.index < navSections.length
+        ? _activeSection.index
+        : 0;
+
     return Scaffold(
       backgroundColor: AppTheme.cream,
       drawer: Drawer(
@@ -132,123 +190,458 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
             onPressed: () => Scaffold.of(ctx).openDrawer(),
           ),
         ),
-        title: Text(
-          _sectionTitle,
-          style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.ink),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _selectedCourseId != null
+                  ? 'Course Studio'
+                  : _activeSection.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            Text(
+              'Dr. Ananya Rao · Coordinator',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 11,
+                color: AppTheme.muted,
+              ),
+            ),
+          ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Support Desk',
+            onPressed: () => _selectSection(CoordinatorSection.help),
+            style: isHelpActive
+                ? IconButton.styleFrom(backgroundColor: AppTheme.lavender)
+                : null,
+            icon: Icon(
+              isHelpActive
+                  ? Icons.support_agent_rounded
+                  : Icons.support_agent_outlined,
+              color: isHelpActive ? AppTheme.periwinkleDark : AppTheme.ink,
+              size: 21,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Sync data',
+            onPressed: _syncing ? null : _syncPersistedCoordinatorData,
+            icon: Icon(
+              Icons.refresh_rounded,
+              color: _syncing ? AppTheme.muted : AppTheme.ink,
+              size: 21,
+            ),
+          ),
           const NotificationBell(),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
         ],
       ),
-      body: SafeArea(child: _buildContentArea()),
-    );
-  }
-
-  // ============================================================
-  // Sidebar
-  // ============================================================
-
-  Widget _buildSidebar() {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: _sidebarCollapsed ? 72 : 260,
-      color: AppTheme.navy,
-      child: SafeArea(
-        right: false,
-        child: _buildSidebarContent(isMobile: false),
+      body: SafeArea(child: _buildScrollBody(horizontalPadding: 16)),
+      bottomNavigationBar: NavigationBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        selectedIndex: mobileIndex,
+        indicatorColor:
+            isHelpActive ? Colors.transparent : AppTheme.lavender,
+        onDestinationSelected: (idx) => _selectSection(navSections[idx]),
+        destinations: [
+          for (final section in navSections)
+            NavigationDestination(
+              icon: Icon(section.icon),
+              selectedIcon: Icon(
+                isHelpActive ? section.icon : section.activeIcon,
+              ),
+              label: section.mobileLabel,
+            ),
+        ],
       ),
     );
   }
 
+  Widget _buildScrollBody({required double horizontalPadding}) {
+    return Container(
+      color: AppTheme.cream,
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        child: MaxWidthBox(
+          maxWidth: AppBreakpoints.dashboardMax,
+          horizontalPadding: horizontalPadding,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 36),
+            child: _buildActiveSection(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDesktopTopBar() {
+    final eyebrow =
+        _selectedCourseId != null ? 'COURSE DETAIL STUDIO' : _activeSection.eyebrow;
+    final subtitle = _selectedCourseId != null
+        ? 'Manage videos, Server/Drive resources, AI 3D lab, and test series'
+        : _activeSection.subtitle;
+    final liveCount =
+        liveWorkshops.where((w) => w.status == 'live').length;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
+      decoration: BoxDecoration(
+        color: Colors.white.withAlpha(220),
+        border: Border(
+          bottom: BorderSide(color: AppTheme.ink.withAlpha(8)),
+        ),
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: _selectedCourseId != null
+                ? () => setState(() => _selectedCourseId = null)
+                : widget.app.goLanding,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppTheme.creamDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.ink.withAlpha(10)),
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                _selectedCourseId != null
+                    ? Icons.arrow_back_rounded
+                    : Icons.home_rounded,
+                size: 18,
+                color: AppTheme.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.periwinkleDark,
+                    letterSpacing: 0.7,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (liveCount > 0) ...[
+            CoordinatorPillBadge(
+              label: '$liveCount live now',
+              color: AppTheme.rose,
+              icon: Icons.radio_button_checked_rounded,
+            ),
+            const SizedBox(width: 10),
+          ],
+          OutlinedButton.icon(
+            onPressed: _syncing ? null : _syncPersistedCoordinatorData,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppTheme.ink,
+              side: BorderSide(color: AppTheme.ink.withAlpha(14)),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: Icon(
+              _syncing ? Icons.sync_rounded : Icons.refresh_rounded,
+              size: 16,
+            ),
+            label: Text(
+              _syncing ? 'Syncing...' : 'Sync',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          const NotificationBell(),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // Collapsible Navy Sidebar (Column, never ListView)
+  // ============================================================
+
   Widget _buildSidebarContent({required bool isMobile}) {
+    final compact = _sidebarCollapsed && !isMobile;
+    final liveCount = liveWorkshops.where((w) => w.status == 'live').length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 14 : 18,
+            vertical: 18,
+          ),
           child: Row(
+            mainAxisAlignment:
+                compact ? MainAxisAlignment.center : MainAxisAlignment.start,
             children: [
               Container(
-                width: 36,
-                height: 36,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: AppTheme.periwinkle.withAlpha(30),
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: LinearGradient(
+                    colors: [
+                      AppTheme.periwinkle.withAlpha(65),
+                      AppTheme.periwinkle.withAlpha(25),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 alignment: Alignment.center,
-                child: const Icon(Icons.cast_for_education_rounded, color: AppTheme.periwinkle, size: 20),
+                child: const Icon(
+                  Icons.cast_for_education_rounded,
+                  color: AppTheme.periwinkle,
+                  size: 20,
+                ),
               ),
-              if (!_sidebarCollapsed || isMobile) ...[
-                const SizedBox(width: 10),
+              if (!compact) ...[
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Coordinator', style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white)),
-                      Text('Dr. Ananya Rao', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: Colors.white.withAlpha(120))),
+                      Text(
+                        'ShikshaHub',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Text(
+                        'FACULTY STUDIO',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppTheme.periwinkle.withAlpha(210),
+                          letterSpacing: 0.7,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ],
-              if (!isMobile && !_sidebarCollapsed)
-                InkWell(
-                  onTap: () => setState(() => _sidebarCollapsed = true),
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(Icons.chevron_left_rounded, color: Colors.white.withAlpha(120), size: 18),
+                if (!isMobile)
+                  InkWell(
+                    onTap: () => setState(() => _sidebarCollapsed = true),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Icon(
+                        Icons.chevron_left_rounded,
+                        color: Colors.white.withAlpha(140),
+                        size: 18,
+                      ),
+                    ),
                   ),
-                ),
+              ],
             ],
           ),
         ),
-        Divider(color: Colors.white.withAlpha(10), height: 1),
-        const SizedBox(height: 12),
+        if (!compact)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Container(
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: Colors.white.withAlpha(14)),
+              ),
+              child: Row(
+                children: [
+                  Stack(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: AppTheme.periwinkle.withAlpha(45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          'AR',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: -1,
+                        bottom: -1,
+                        child: Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: AppTheme.emerald,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.navy,
+                              width: 1.8,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dr. Ananya Rao',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          'Lead Coordinator',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10.5,
+                            color: Colors.white.withAlpha(135),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Divider(color: Colors.white.withAlpha(12), height: 1),
+        const SizedBox(height: 14),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 12),
           child: Column(
             children: [
-              _navItem(Icons.dashboard_rounded, 'Dashboard', CoordinatorSection.dashboard, isMobile),
-              _navItem(Icons.menu_book_rounded, 'Courses', CoordinatorSection.courses, isMobile),
-              _navItem(Icons.people_alt_rounded, 'Students', CoordinatorSection.students, isMobile),
-              _navItem(Icons.payments_rounded, 'Payout', CoordinatorSection.payout, isMobile),
-              _navItem(Icons.videocam_rounded, 'Live Workshop', CoordinatorSection.liveWorkshop, isMobile),
-              _navItem(Icons.help_outline_rounded, 'Help & Chat', CoordinatorSection.help, isMobile),
+              for (final section in CoordinatorSection.values)
+                _navItem(
+                  section: section,
+                  isMobile: isMobile,
+                  compact: compact,
+                  badgeText: switch (section) {
+                    CoordinatorSection.courses => '${assignedCourses.length}',
+                    CoordinatorSection.liveWorkshop =>
+                      liveCount > 0 ? 'LIVE' : null,
+                    _ => null,
+                  },
+                  badgeColor: section == CoordinatorSection.liveWorkshop
+                      ? AppTheme.rose
+                      : AppTheme.periwinkle,
+                ),
             ],
           ),
         ),
         const Spacer(),
         if (!isMobile && _sidebarCollapsed)
           Padding(
-            padding: const EdgeInsets.only(left: 12, bottom: 8),
-            child: InkWell(
-              onTap: () => setState(() => _sidebarCollapsed = false),
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(color: Colors.white.withAlpha(8), borderRadius: BorderRadius.circular(8)),
-                alignment: Alignment.center,
-                child: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 20),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Center(
+              child: InkWell(
+                onTap: () => setState(() => _sidebarCollapsed = false),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(12),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
               ),
             ),
           ),
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(compact ? 12 : 16),
           child: InkWell(
             onTap: widget.app.goLanding,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed && !isMobile ? 0 : 14, vertical: 11),
-              decoration: BoxDecoration(color: Colors.red.withAlpha(15), borderRadius: BorderRadius.circular(10)),
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 0 : 14,
+                vertical: 11,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.red.withAlpha(22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.redAccent.withAlpha(45)),
+              ),
               child: Row(
-                mainAxisAlignment: _sidebarCollapsed && !isMobile ? MainAxisAlignment.center : MainAxisAlignment.start,
+                mainAxisAlignment:
+                    compact ? MainAxisAlignment.center : MainAxisAlignment.start,
                 children: [
-                  const Icon(Icons.logout_rounded, color: Colors.redAccent, size: 18),
-                  if (!_sidebarCollapsed || isMobile) ...[
-                    const SizedBox(width: 12),
-                    Text('Logout', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: Colors.redAccent)),
+                  const Icon(
+                    Icons.logout_rounded,
+                    color: Colors.redAccent,
+                    size: 18,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 11),
+                    Text(
+                      'Logout',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.redAccent,
+                      ),
+                    ),
                   ],
                 ],
               ),
@@ -259,716 +652,972 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     );
   }
 
-  Widget _navItem(IconData icon, String label, CoordinatorSection section, bool isMobile) {
+  Widget _navItem({
+    required CoordinatorSection section,
+    required bool isMobile,
+    required bool compact,
+    String? badgeText,
+    Color badgeColor = AppTheme.periwinkle,
+  }) {
     final active = _activeSection == section;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _activeSection = section;
-          _selectedCourseId = null;
-        });
-        if (isMobile) Navigator.pop(context);
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 4),
-        padding: EdgeInsets.symmetric(horizontal: _sidebarCollapsed && !isMobile ? 0 : 14, vertical: 11),
-        decoration: BoxDecoration(color: active ? AppTheme.periwinkle.withAlpha(25) : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-        child: Row(
-          mainAxisAlignment: _sidebarCollapsed && !isMobile ? MainAxisAlignment.center : MainAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: active ? AppTheme.periwinkle : Colors.white.withAlpha(120)),
-            if (!_sidebarCollapsed || isMobile) ...[
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: active ? Colors.white : Colors.white.withAlpha(160)),
-                ),
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => _selectSection(section, closeDrawer: isMobile),
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 5),
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 0 : 13,
+            vertical: 11,
+          ),
+          decoration: BoxDecoration(
+            color: active
+                ? AppTheme.periwinkle.withAlpha(32)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: active
+                ? Border.all(color: AppTheme.periwinkle.withAlpha(55))
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment:
+                compact ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              Icon(
+                active ? section.activeIcon : section.icon,
+                size: 19,
+                color: active
+                    ? AppTheme.periwinkle
+                    : Colors.white.withAlpha(135),
               ),
-              if (active) Container(width: 6, height: 6, decoration: const BoxDecoration(color: AppTheme.periwinkle, shape: BoxShape.circle)),
+              if (!compact) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    section.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                      color: active
+                          ? Colors.white
+                          : Colors.white.withAlpha(175),
+                    ),
+                  ),
+                ),
+                if (badgeText != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeColor.withAlpha(active ? 55 : 32),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: badgeColor == AppTheme.rose
+                            ? Colors.white
+                            : badgeColor,
+                      ),
+                    ),
+                  )
+                else if (active)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.periwinkle,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
   // ============================================================
-  // Content Area
+  // Active Section Switch
   // ============================================================
-
-  String get _sectionTitle {
-    switch (_activeSection) {
-      case CoordinatorSection.dashboard: return 'Dashboard';
-      case CoordinatorSection.courses: return _selectedCourseId != null ? 'Course Detail' : 'Courses';
-      case CoordinatorSection.students: return 'Students';
-      case CoordinatorSection.payout: return 'Payout';
-      case CoordinatorSection.liveWorkshop: return 'Live Workshop';
-      case CoordinatorSection.help: return 'Help & Chat';
-    }
-  }
-
-  String get _sectionSubtitle {
-    switch (_activeSection) {
-      case CoordinatorSection.dashboard: return 'Overview of your courses, materials, students, and tests';
-      case CoordinatorSection.courses: return _selectedCourseId != null ? 'Manage course content, videos, materials, and tests' : 'Your assigned courses — click to manage content';
-      case CoordinatorSection.students: return 'Student progress and test series results';
-      case CoordinatorSection.payout: return 'Your salary and payout history';
-      case CoordinatorSection.liveWorkshop: return 'Schedule and launch live classes';
-      case CoordinatorSection.help: return 'Support and documentation';
-    }
-  }
-
-  Widget _buildContentArea() {
-    return Container(
-      color: AppTheme.cream,
-      child: Column(
-        children: [
-          if (MediaQuery.of(context).size.width >= AppBreakpoints.tablet) _buildTopBar(),
-          Expanded(
-            child: SingleChildScrollView(
-              child: MaxWidthBox(
-                maxWidth: AppBreakpoints.dashboardMax,
-                horizontalPadding: 24,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 32),
-                  child: _buildActiveSection(),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-      decoration: BoxDecoration(color: AppTheme.cream, border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(8)))),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: _selectedCourseId != null ? () => setState(() => _selectedCourseId = null) : widget.app.goLanding,
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999), border: Border.all(color: AppTheme.ink.withAlpha(15))),
-              alignment: Alignment.center,
-              child: Icon(_selectedCourseId != null ? Icons.arrow_back_rounded : Icons.home_rounded, size: 18, color: AppTheme.ink),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_sectionTitle, style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
-                Text(_sectionSubtitle, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-              ],
-            ),
-          ),
-          const NotificationBell(),
-        ],
-      ),
-    );
-  }
 
   Widget _buildActiveSection() {
     switch (_activeSection) {
-      case CoordinatorSection.dashboard: return _buildDashboardSection();
-      case CoordinatorSection.courses: return _selectedCourseId != null ? _buildCourseDetail() : _buildCoursesSection();
-      case CoordinatorSection.students: return _buildStudentsSection();
-      case CoordinatorSection.payout: return _buildPayoutSection();
-      case CoordinatorSection.liveWorkshop: return _buildLiveWorkshopSection();
-      case CoordinatorSection.help: return _buildHelpSection();
+      case CoordinatorSection.dashboard:
+        return _buildDashboardSection();
+      case CoordinatorSection.courses:
+        return _selectedCourseId != null
+            ? _buildCourseDetail()
+            : _buildCoursesSection();
+      case CoordinatorSection.students:
+        return _buildStudentsSection();
+      case CoordinatorSection.payout:
+        return _buildPayoutSection();
+      case CoordinatorSection.liveWorkshop:
+        return _buildLiveWorkshopSection();
+      case CoordinatorSection.help:
+        return _buildHelpSection();
     }
   }
 
+  List<({StudentProgress student, String courseTitle, bool isLive})>
+      get _allStudents => [
+            ..._liveStudentProgress.map(
+              (e) => (
+                student: e.student,
+                courseTitle: e.courseTitle,
+                isLive: true,
+              ),
+            ),
+            ...assignedCourses.expand(
+              (c) => c.students.map(
+                (s) => (
+                  student: s,
+                  courseTitle: c.title,
+                  isLive: false,
+                ),
+              ),
+            ),
+          ];
+
   // ============================================================
-  // 1. Dashboard Section
+  // 1. Dashboard Overview Tab
   // ============================================================
 
   Widget _buildDashboardSection() {
     final totalCourses = assignedCourses.length;
-    final totalStudents = assignedCourses.fold(0, (s, c) => s + c.studentsCount);
-    final totalActive = assignedCourses.fold(0, (s, c) => s + c.activeStudents);
-    final totalTests = assignedCourses.fold(0, (s, c) => s + c.testSeriesCount);
+    final totalStudents =
+        assignedCourses.fold<int>(0, (s, c) => s + c.studentsCount);
+    final totalActive =
+        assignedCourses.fold<int>(0, (s, c) => s + c.activeStudents);
+    final totalTests =
+        assignedCourses.fold<int>(0, (s, c) => s + c.testSeriesCount);
+    final avgProgress = totalCourses == 0
+        ? 0
+        : (assignedCourses.fold<int>(0, (s, c) => s + c.avgProgress) /
+                totalCourses)
+            .round();
+    final liveCount = liveWorkshops.where((w) => w.status == 'live').length;
+
+    final allMaterials = assignedCourses
+        .expand((c) => c.materials.map((m) => (m, c.title)))
+        .toList();
+    final serverDocsCount = allMaterials
+        .where((e) => e.$1.storagePath != null && e.$1.storagePath!.isNotEmpty)
+        .length;
+    final driveLinksCount = allMaterials
+        .where((e) => e.$1.externalUrl != null && e.$1.externalUrl!.isNotEmpty)
+        .length;
+    final recentMaterials = allMaterials.take(5).toList();
+    final allTests = assignedCourses
+        .expand((c) => c.testSeries.map((t) => (t, c.title)))
+        .toList();
+    final roster = _allStudents;
+    final atRiskCount =
+        roster.where((e) => e.student.status == 'At Risk').length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // KPI Cards
+        CoordinatorHeroBanner(
+          totalCourses: totalCourses,
+          totalStudents: totalStudents,
+          totalActive: totalActive,
+          totalTests: totalTests,
+          avgProgress: avgProgress,
+          liveCount: liveCount,
+          serverDocsCount: serverDocsCount,
+          driveLinksCount: driveLinksCount,
+          onOpenCourses: () => _selectSection(CoordinatorSection.courses),
+          onOpenWorkshops: () =>
+              _selectSection(CoordinatorSection.liveWorkshop),
+        ),
+        const SizedBox(height: 18),
+        CoordinatorKpiGrid(
+          items: [
+            (
+              label: 'Leading Courses',
+              value: '$totalCourses',
+              delta: '+1',
+              icon: Icons.menu_book_rounded,
+              color: AppTheme.periwinkleDark,
+              positive: true,
+            ),
+            (
+              label: 'Total Students',
+              value: '$totalStudents',
+              delta: '+8.2%',
+              icon: Icons.people_alt_rounded,
+              color: AppTheme.emerald,
+              positive: true,
+            ),
+            (
+              label: 'Active Students',
+              value: '$totalActive',
+              delta: '+5.1%',
+              icon: Icons.trending_up_rounded,
+              color: AppTheme.amberFg,
+              positive: true,
+            ),
+            (
+              label: 'Test Series',
+              value: '$totalTests',
+              delta: '+2',
+              icon: Icons.quiz_rounded,
+              color: AppTheme.violet,
+              positive: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
         LayoutBuilder(
-          builder: (ctx, c) {
-            final crossCount = c.maxWidth > 700 ? 4 : 2;
-            final spacing = 14.0;
-            final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
+          builder: (ctx, constraints) {
+            final isWide = constraints.maxWidth >= 960;
+            final leftColumn = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: width, child: StatCard(label: 'Leading Courses', value: '$totalCourses', delta: '+1', icon: Icons.menu_book_rounded, iconColor: AppTheme.periwinkleDark)),
-                SizedBox(width: width, child: StatCard(label: 'Total Students', value: '$totalStudents', delta: '+8.2%', icon: Icons.people_alt_rounded, iconColor: AppTheme.emerald)),
-                SizedBox(width: width, child: StatCard(label: 'Active Students', value: '$totalActive', delta: '+5.1%', icon: Icons.trending_up_rounded, iconColor: AppTheme.amber)),
-                SizedBox(width: width, child: StatCard(label: 'Test Series', value: '$totalTests', delta: '+2', icon: Icons.quiz_rounded, iconColor: AppTheme.violet)),
+                CoordinatorSectionHeader(
+                  title: 'My Assigned Courses',
+                  subtitle:
+                      'Select any course to manage lessons, uploads, 3D labs & tests',
+                  trailing: CoordinatorPillBadge(
+                    label: '$totalCourses assigned',
+                    color: AppTheme.periwinkleDark,
+                    backgroundColor: AppTheme.lavender,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final c in assignedCourses) ...[
+                  CoordinatorCourseCard(
+                    course: c,
+                    onTap: () => _openCourseDetail(c.id),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                const SizedBox(height: 12),
+                CoordinatorSectionHeader(
+                  title: 'Recent Materials',
+                  subtitle:
+                      'Latest study documents and cloud media across courses',
+                  trailing: CoordinatorPillBadge(
+                    label: '${allMaterials.length} total',
+                    color: AppTheme.inkSoft,
+                    backgroundColor: AppTheme.creamDark,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppTheme.ink.withAlpha(9)),
+                  ),
+                  child: recentMaterials.isEmpty
+                      ? Padding(
+                          padding: const EdgeInsets.all(18),
+                          child: Text(
+                            'No materials uploaded yet.',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 13,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            for (final item in recentMaterials)
+                              CoordinatorMaterialRow(
+                                material: item.$1,
+                                courseName: item.$2,
+                                onView: () =>
+                                    showDocumentPreviewDialog(context, item.$1),
+                                onDownload: () => _downloadMaterial(item.$1),
+                              ),
+                          ],
+                        ),
+                ),
+              ],
+            );
+
+            final rightColumn = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const CoordinatorSectionHeader(
+                  title: 'Cohort Pulse',
+                  subtitle: 'Engagement health across enrolled learners',
+                ),
+                const SizedBox(height: 12),
+                _buildCohortPulseCard(
+                  active: totalActive,
+                  total: totalStudents,
+                  atRisk: atRiskCount,
+                ),
+                const SizedBox(height: 24),
+                CoordinatorSectionHeader(
+                  title: 'Test Series',
+                  subtitle: 'Scheduled, live & completed assessments',
+                  trailing: CoordinatorPillBadge(
+                    label: '${allTests.length} sets',
+                    color: AppTheme.violet,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (allTests.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: AppTheme.ink.withAlpha(9)),
+                    ),
+                    child: Text(
+                      'No tests configured yet.',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 13,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  )
+                else
+                  for (final item in allTests)
+                    CoordinatorTestSeriesCard(
+                      test: item.$1,
+                      courseName: item.$2,
+                    ),
+              ],
+            );
+
+            if (!isWide) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  leftColumn,
+                  const SizedBox(height: 24),
+                  rightColumn,
+                ],
+              );
+            }
+
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(flex: 7, child: leftColumn),
+                const SizedBox(width: 20),
+                Expanded(flex: 4, child: rightColumn),
               ],
             );
           },
         ),
-        const SizedBox(height: 24),
-        // My Assigned Courses
-        _buildSectionTitle('My Assigned Courses', 'Click a course to manage content, upload videos & materials'),
-        const SizedBox(height: 12),
-        ...assignedCourses.map((c) => _buildAssignedCourseCard(c)),
-        const SizedBox(height: 24),
-        // Material overview
-        _buildSectionTitle('Recent Materials', 'Uploaded notes and resources across courses'),
-        const SizedBox(height: 12),
-        _buildMaterialsOverview(),
-        const SizedBox(height: 24),
-        // Student data overview
-        _buildSectionTitle('Student Data', 'Active students and progress overview'),
-        const SizedBox(height: 12),
-        _buildStudentDataOverview(totalActive, totalStudents),
-        const SizedBox(height: 24),
-        // Test series overview
-        _buildSectionTitle('Test Series', 'Tests across all your courses'),
-        const SizedBox(height: 12),
-        _buildTestSeriesOverview(),
       ],
     );
   }
 
-  Widget _buildSectionTitle(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 18, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.01)),
-        const SizedBox(height: 4),
-        Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
-      ],
-    );
-  }
-
-  Widget _buildAssignedCourseCard(AssignedCourse c) {
+  Widget _buildCohortPulseCard({
+    required int active,
+    required int total,
+    required int atRisk,
+  }) {
+    final activePct = total == 0 ? 0 : ((active / total) * 100).round();
+    final riskPct = total == 0 ? 0 : ((atRisk / total) * 100).round();
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: InkWell(
-        onTap: () => setState(() {
-          _activeSection = CoordinatorSection.courses;
-          _selectedCourseId = c.id;
-        }),
-        child: Row(
-          children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(15), borderRadius: BorderRadius.circular(14)),
-              alignment: Alignment.center,
-              child: Text(c.emoji, style: const TextStyle(fontSize: 28)),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(c.title, style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  const SizedBox(height: 4),
-                  Text('${c.videoCount}/${c.totalVideos} videos · ${c.materials.length} materials · ${c.testSeriesCount} tests', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.people_outline_rounded, size: 13, color: AppTheme.muted),
-                      const SizedBox(width: 4),
-                      Text('${c.activeStudents}/${c.studentsCount} active', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.inkSoft, fontWeight: FontWeight.w500)),
-                      const SizedBox(width: 12),
-                      Icon(Icons.trending_up_rounded, size: 13, color: AppTheme.muted),
-                      const SizedBox(width: 4),
-                      Text('${c.avgProgress}% avg', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.inkSoft, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
-          ],
-        ),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
-    );
-  }
-
-  Widget _buildMaterialsOverview() {
-    final allMaterials = assignedCourses.expand((c) => c.materials.map((m) => (m, c.title))).take(5).toList();
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
       child: Column(
         children: [
-          ...allMaterials.map((item) => _materialRow(item.$1, item.$2)),
-        ],
-      ),
-    );
-  }
-
-  Widget _materialRow(CourseMaterial m, String courseName) {
-    IconData icon;
-    Color color;
-    switch (m.type) {
-      case 'pdf':
-        icon = Icons.picture_as_pdf_outlined;
-        color = AppTheme.rose;
-        break;
-      case 'video':
-        icon = Icons.play_circle_outline;
-        color = AppTheme.periwinkleDark;
-        break;
-      case 'photo':
-      case 'image':
-        icon = Icons.image_outlined;
-        color = AppTheme.violet;
-        break;
-      case 'assignment':
-        icon = Icons.assignment_outlined;
-        color = AppTheme.amber;
-        break;
-      case 'test':
-        icon = Icons.quiz_outlined;
-        color = AppTheme.coral;
-        break;
-      default:
-        icon = Icons.note_outlined;
-        color = AppTheme.emerald;
-    }
-    final hasDrive =
-        m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
-    final hasServer =
-        m.storagePath != null && m.storagePath!.trim().isNotEmpty;
-    final badgeLabel =
-        hasDrive ? 'Google Drive' : (hasServer ? 'Server' : 'Not uploaded');
-    final badgeColor = hasDrive
-        ? AppTheme.emerald
-        : (hasServer ? AppTheme.periwinkleDark : AppTheme.amberFg);
-    return InkWell(
-      onTap: (hasDrive || hasServer)
-          ? () => showDocumentPreviewDialog(context, m)
-          : null,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Container(width: 36, height: 36, decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(10)), alignment: Alignment.center, child: Icon(icon, size: 18, color: color)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(m.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: badgeColor.withAlpha(22),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          badgeLabel,
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            color: badgeColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text('$courseName · ${m.size} · ${m.downloads} downloads', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
-                ],
-              ),
-            ),
-            if (hasDrive || hasServer) ...[
-              IconButton(
-                tooltip: 'View',
-                onPressed: () => showDocumentPreviewDialog(context, m),
-                icon: const Icon(Icons.visibility_outlined, size: 17),
-                color: AppTheme.inkSoft,
-                visualDensity: VisualDensity.compact,
-              ),
-              IconButton(
-                tooltip: 'Download',
-                onPressed: () async {
-                  final res = await PersistenceRepository()
-                      .accessMaterial(m, download: true);
-                  if (!mounted) return;
-                  _showCoordinatorMessage(res.message);
-                },
-                icon: Icon(
-                  hasDrive
-                      ? Icons.open_in_new_rounded
-                      : Icons.download_outlined,
-                  size: 17,
+          _pulseBreakdownRow(
+            icon: Icons.check_circle_rounded,
+            label: 'Active Learners',
+            value: '$active',
+            percent: activePct,
+            color: AppTheme.emerald,
+          ),
+          const SizedBox(height: 14),
+          _pulseBreakdownRow(
+            icon: Icons.people_alt_rounded,
+            label: 'Total Enrolled',
+            value: '$total',
+            percent: total > 0 ? 100 : 0,
+            color: AppTheme.periwinkleDark,
+          ),
+          const SizedBox(height: 14),
+          _pulseBreakdownRow(
+            icon: Icons.warning_amber_rounded,
+            label: 'At Risk',
+            value: '$atRisk',
+            percent: riskPct.clamp(4, 100),
+            color: AppTheme.rose,
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => _selectSection(CoordinatorSection.students),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppTheme.navy,
+                side: BorderSide(color: AppTheme.ink.withAlpha(14)),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                color: hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark,
-                visualDensity: VisualDensity.compact,
               ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStudentDataOverview(int active, int total) {
-    return LayoutBuilder(
-      builder: (ctx, c) {
-        final crossCount = c.maxWidth > 500 ? 3 : 1;
-        final spacing = 14.0;
-        final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
-        return Wrap(
-          spacing: spacing,
-          runSpacing: spacing,
-          children: [
-            SizedBox(width: width, child: _miniStatCard('Active', '$active', AppTheme.emerald, Icons.check_circle_rounded)),
-            SizedBox(width: width, child: _miniStatCard('Total', '$total', AppTheme.periwinkleDark, Icons.people_alt_rounded)),
-            SizedBox(width: width, child: _miniStatCard('At Risk', '5', AppTheme.rose, Icons.warning_amber_rounded)),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _miniStatCard(String label, String value, Color color, IconData icon) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(height: 8),
-          Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, height: 1, letterSpacing: -0.02)),
-          const SizedBox(height: 4),
-          Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTestSeriesOverview() {
-    final allTests = assignedCourses.expand((c) => c.testSeries.map((t) => (t, c.title))).toList();
-    return Container(
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: Column(
-        children: [
-          ...allTests.map((item) => _testSeriesRow(item.$1, item.$2)),
-        ],
-      ),
-    );
-  }
-
-  Widget _testSeriesRow(TestSeriesInfo t, String courseName) {
-    Color statusColor;
-    IconData statusIcon;
-    switch (t.status) {
-      case 'live':
-        statusColor = AppTheme.rose;
-        statusIcon = Icons.radio_button_checked;
-        break;
-      case 'scheduled':
-        statusColor = AppTheme.amber;
-        statusIcon = Icons.schedule_rounded;
-        break;
-      case 'completed':
-        statusColor = AppTheme.emerald;
-        statusIcon = Icons.check_circle_rounded;
-        break;
-      default:
-        statusColor = AppTheme.muted;
-        statusIcon = Icons.edit_note_rounded;
-    }
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(5)))),
-      child: Row(
-        children: [
-          Container(width: 36, height: 36, decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(10)), alignment: Alignment.center, child: Icon(statusIcon, size: 18, color: statusColor)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(t.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
-                Text('$courseName · ${t.questions} Q · ${t.duration}', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
-              ],
+              icon: const Icon(Icons.analytics_outlined, size: 17),
+              label: const Text('Inspect Student Roster'),
             ),
           ),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Text(t.status, style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor))),
         ],
       ),
+    );
+  }
+
+  Widget _pulseBreakdownRow({
+    required IconData icon,
+    required String label,
+    required String value,
+    required int percent,
+    required Color color,
+  }) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: color.withAlpha(18),
+                borderRadius: BorderRadius.circular(9),
+              ),
+              alignment: Alignment.center,
+              child: Icon(icon, size: 15, color: color),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                label,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.inkSoft,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.ink,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 7),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: (percent / 100).clamp(0.0, 1.0).toDouble(),
+            minHeight: 5,
+            backgroundColor: AppTheme.creamDark,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+        ),
+      ],
     );
   }
 
   // ============================================================
-  // 2. Courses Section (list + detail)
+  // 2. Courses Tab & Course Detail Studio
   // ============================================================
 
   Widget _buildCoursesSection() {
+    final totalVideos =
+        assignedCourses.fold<int>(0, (s, c) => s + c.videoCount);
+    final totalMaterials =
+        assignedCourses.fold<int>(0, (s, c) => s + c.materials.length);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Your Courses', style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Your Courses',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                color: AppTheme.ink,
+                letterSpacing: -0.02,
+              ),
+            ),
+            CoordinatorPillBadge(
+              label: '${assignedCourses.length} courses',
+              color: AppTheme.periwinkleDark,
+              backgroundColor: AppTheme.lavender,
+            ),
+            CoordinatorPillBadge(
+              label: '$totalVideos videos',
+              color: AppTheme.emerald,
+            ),
+            CoordinatorPillBadge(
+              label: '$totalMaterials files',
+              color: AppTheme.amberFg,
+            ),
+          ],
+        ),
         const SizedBox(height: 4),
-        Text('Click a course to upload videos, edit content, upload materials, and conduct tests', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
+        Text(
+          'Click a course to upload videos, edit content, upload materials, publish 3D models, and conduct tests',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.muted,
+          ),
+        ),
         const SizedBox(height: 20),
-        ...assignedCourses.map((c) => _buildCourseListCard(c)),
+        LayoutBuilder(
+          builder: (ctx, c) {
+            final cols = c.maxWidth >= 820 ? 2 : 1;
+            const spacing = 14.0;
+            final cardWidth = (c.maxWidth - spacing * (cols - 1)) / cols;
+            return Wrap(
+              spacing: spacing,
+              runSpacing: spacing,
+              children: [
+                for (final course in assignedCourses)
+                  SizedBox(
+                    width: cardWidth,
+                    child: CoordinatorCourseCard(
+                      course: course,
+                      expanded: true,
+                      onTap: () => _openCourseDetail(course.id),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
       ],
     );
   }
 
-  Widget _buildCourseListCard(AssignedCourse c) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppTheme.ink.withAlpha(8)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => setState(() => _selectedCourseId = c.id),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Container(width: 56, height: 56, decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(15), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Text(c.emoji, style: const TextStyle(fontSize: 28))),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(c.title, style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-                      const SizedBox(height: 4),
-                      Text('${c.category} · ${c.studentsCount} students · ${c.videoCount}/${c.totalVideos} videos', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // Course Detail (when a course is selected)
-  // ============================================================
-
   Widget _buildCourseDetail() {
-    final course = assignedCourses.firstWhere((c) => c.id == _selectedCourseId);
+    final course =
+        assignedCourses.firstWhere((c) => c.id == _selectedCourseId);
+    final ringValue = (course.avgProgress / 100).clamp(0.0, 1.0).toDouble();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextButton.icon(
+        OutlinedButton.icon(
           onPressed: () => setState(() => _selectedCourseId = null),
-          style: TextButton.styleFrom(
+          style: OutlinedButton.styleFrom(
             foregroundColor: AppTheme.navy,
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            backgroundColor: Colors.white,
+            side: BorderSide(color: AppTheme.ink.withAlpha(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
-          icon: const Icon(Icons.arrow_back_rounded, size: 18),
+          icon: const Icon(Icons.arrow_back_rounded, size: 17),
           label: const Text('Back to Courses'),
         ),
-        const SizedBox(height: 8),
-        // Course header
+        const SizedBox(height: 14),
+        // Course hero banner
         Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: AppTheme.navy, borderRadius: BorderRadius.circular(20)),
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [AppTheme.navy, Color(0xFF1E1B4B)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppTheme.periwinkle.withAlpha(55)),
+          ),
           child: Row(
             children: [
-              Container(width: 56, height: 56, decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(30), borderRadius: BorderRadius.circular(14)), alignment: Alignment.center, child: Text(course.emoji, style: const TextStyle(fontSize: 28))),
-              const SizedBox(width: 14),
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: AppTheme.periwinkle.withAlpha(35),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                alignment: Alignment.center,
+                child: Text(course.emoji, style: const TextStyle(fontSize: 30)),
+              ),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(course.title, style: GoogleFonts.plusJakartaSans(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white)),
-                    Text('${course.category} · ${course.studentsCount} students · ${course.activeStudents} active', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: Colors.white.withAlpha(140))),
+                    CoordinatorPillBadge(
+                      label: course.category,
+                      color: AppTheme.periwinkle,
+                      backgroundColor: Colors.white.withAlpha(20),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      course.title,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                        letterSpacing: -0.02,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${course.studentsCount} students · ${course.activeStudents} active · ${course.videoCount}/${course.totalVideos} videos',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        color: Colors.white.withAlpha(175),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 58,
+                height: 58,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: ringValue,
+                      strokeWidth: 6,
+                      backgroundColor: Colors.white.withAlpha(28),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppTheme.periwinkle,
+                      ),
+                      strokeCap: StrokeCap.round,
+                    ),
+                    Center(
+                      child: Text(
+                        '${course.avgProgress}%',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 24),
-        // Quick stats
-        LayoutBuilder(
-          builder: (ctx, c) {
-            final crossCount = c.maxWidth > 500 ? 4 : 2;
-            final spacing = 12.0;
-            final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                SizedBox(width: width, child: _detailStat('Videos', '${course.videoCount}/${course.totalVideos}', Icons.play_circle_outline_rounded, AppTheme.periwinkleDark)),
-                SizedBox(width: width, child: _detailStat('Materials', '${course.materials.length}', Icons.folder_outlined, AppTheme.amber)),
-                SizedBox(width: width, child: _detailStat('Students', '${course.studentsCount}', Icons.people_outline_rounded, AppTheme.emerald)),
-                SizedBox(width: width, child: _detailStat('Tests', '${course.testSeriesCount}', Icons.quiz_outlined, AppTheme.violet)),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 24),
-        // Upload section
-        _buildSectionTitle(
-          'Upload Content',
-          'Small documents (≤ 10 MB) upload to server; videos, photos & large files use Google Drive',
-        ),
-        const SizedBox(height: 12),
-        LayoutBuilder(
-          builder: (ctx, c) {
-            final buttons = [
-              _uploadButton(course, 'Upload Notes', 'notes', Icons.note_add_outlined, AppTheme.emerald),
-              _uploadButton(course, 'Upload Material', 'pdf', Icons.upload_file_outlined, AppTheme.amber),
-              ElevatedButton.icon(
-                onPressed: () => _openShareDriveLinkDialog(
-                  course,
-                  initialType: 'video',
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.periwinkleDark.withAlpha(15),
-                  foregroundColor: AppTheme.periwinkleDark,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                icon: const Icon(Icons.perm_media_outlined, size: 18),
-                label: Text(
-                  'Video / Photo (Drive)',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ];
-            if (c.maxWidth < 520) {
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: buttons.map((b) => SizedBox(width: c.maxWidth, child: b)).toList(),
-              );
-            }
-            return Row(
-              children: [
-                Expanded(child: buttons[0]),
-                const SizedBox(width: 10),
-                Expanded(child: buttons[1]),
-                const SizedBox(width: 10),
-                Expanded(child: buttons[2]),
-              ],
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => _openShareDriveLinkDialog(course),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.emerald,
-              side: BorderSide(color: AppTheme.emerald.withAlpha(120)),
-              padding: const EdgeInsets.symmetric(vertical: 14),
+        const SizedBox(height: 16),
+        CoordinatorKpiGrid(
+          items: [
+            (
+              label: 'Videos',
+              value: '${course.videoCount}/${course.totalVideos}',
+              delta: null,
+              icon: Icons.play_circle_outline_rounded,
+              color: AppTheme.periwinkleDark,
+              positive: true,
             ),
-            icon: const Icon(Icons.add_to_drive_rounded, size: 18),
-            label: const Text('Share Google Drive Link (Notes / Video / PDF)'),
+            (
+              label: 'Materials',
+              value: '${course.materials.length}',
+              delta: null,
+              icon: Icons.folder_outlined,
+              color: AppTheme.amberFg,
+              positive: true,
+            ),
+            (
+              label: 'Students',
+              value: '${course.studentsCount}',
+              delta: null,
+              icon: Icons.people_outline_rounded,
+              color: AppTheme.emerald,
+              positive: true,
+            ),
+            (
+              label: 'Tests',
+              value: '${course.testSeriesCount}',
+              delta: null,
+              icon: Icons.quiz_outlined,
+              color: AppTheme.violet,
+              positive: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: 22),
+        // Upload & Edit Studio Card
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.ink.withAlpha(9)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const CoordinatorSectionHeader(
+                title: 'Upload Content',
+                subtitle:
+                    'Small documents (≤ 10 MB) upload to server; videos, photos & large files use Drive links',
+              ),
+              const SizedBox(height: 14),
+              LayoutBuilder(
+                builder: (ctx, c) {
+                  final buttons = [
+                    _uploadButton(
+                      course,
+                      'Upload Notes',
+                      'notes',
+                      Icons.note_add_outlined,
+                      AppTheme.emerald,
+                    ),
+                    _uploadButton(
+                      course,
+                      'Upload Material',
+                      'pdf',
+                      Icons.upload_file_outlined,
+                      AppTheme.amberFg,
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: () => _openShareDriveLinkDialog(
+                        course,
+                        initialType: 'video',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.lavender,
+                        foregroundColor: AppTheme.periwinkleDark,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      icon: const Icon(Icons.perm_media_outlined, size: 18),
+                      label: Text(
+                        'Video / Photo (Drive)',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ];
+                  if (c.maxWidth < 560) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        buttons[0],
+                        const SizedBox(height: 10),
+                        buttons[1],
+                        const SizedBox(height: 10),
+                        buttons[2],
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: buttons[0]),
+                      const SizedBox(width: 10),
+                      Expanded(child: buttons[1]),
+                      const SizedBox(width: 10),
+                      Expanded(child: buttons[2]),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (ctx, c) {
+                  final driveBtn = OutlinedButton.icon(
+                    onPressed: () => _openShareDriveLinkDialog(course),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.emerald,
+                      side: BorderSide(color: AppTheme.emerald.withAlpha(120)),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.add_to_drive_rounded, size: 18),
+                    label: const Text(
+                      'Share Google Drive Link (Notes / Video / PDF)',
+                    ),
+                  );
+                  final editBtn = OutlinedButton.icon(
+                    onPressed: () => _openEditCourseDialog(course),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.navy,
+                      side: BorderSide(color: AppTheme.ink.withAlpha(24)),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 13,
+                        horizontal: 16,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Edit Course Content'),
+                  );
+                  if (c.maxWidth < 620) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        driveBtn,
+                        const SizedBox(height: 10),
+                        editBtn,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 3, child: driveBtn),
+                      const SizedBox(width: 10),
+                      Expanded(flex: 2, child: editBtn),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         // AI 3D Interactive Model Studio
-        _buildSectionTitle(
-          'AI 3D Interactive Lab',
-          'Generate interactive 3D models & step-by-step diagrams for students',
+        const CoordinatorSectionHeader(
+          title: 'AI 3D Interactive Lab',
+          subtitle:
+              'Generate interactive 3D models & step-by-step diagrams for students',
         ),
         const SizedBox(height: 12),
         Ai3dStudioCard(
           course: course,
           onNotify: _showCoordinatorMessage,
         ),
-        const SizedBox(height: 24),
-        // Edit content button
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => _openEditCourseDialog(course),
-            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14)),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('Edit Course Content'),
+        const SizedBox(height: 22),
+        // Course Materials
+        CoordinatorSectionHeader(
+          title: 'Course Materials',
+          subtitle: 'Uploaded notes, documents, and shared cloud resources',
+          trailing: CoordinatorPillBadge(
+            label: '${course.materials.length} items',
+            color: AppTheme.periwinkleDark,
+            backgroundColor: AppTheme.lavender,
           ),
         ),
-        const SizedBox(height: 24),
-        // Materials list
-        _buildSectionTitle('Course Materials', 'Uploaded notes and resources'),
         const SizedBox(height: 12),
         Container(
           width: double.infinity,
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.ink.withAlpha(9)),
+          ),
           child: course.materials.isEmpty
               ? Padding(
                   padding: const EdgeInsets.all(20),
                   child: Text(
                     'No materials uploaded yet.',
-                    style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppTheme.muted,
+                    ),
                   ),
                 )
               : Column(
                   children: [
-                    ...course.materials.map((m) => _materialRow(m, course.title)),
+                    for (final m in course.materials)
+                      CoordinatorMaterialRow(
+                        material: m,
+                        courseName: course.title,
+                        onView: () => showDocumentPreviewDialog(context, m),
+                        onDownload: () => _downloadMaterial(m),
+                      ),
                   ],
                 ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         // Test series management
-        _buildSectionTitle('Test Series', 'Conduct and manage tests for this course'),
+        const CoordinatorSectionHeader(
+          title: 'Test Series',
+          subtitle: 'Conduct, upload, and organize assessments for this course',
+        ),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (ctx, c) {
             final buttons = [
               ElevatedButton.icon(
                 onPressed: () => _openCreateTestDialog(course),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.navy,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 icon: const Icon(Icons.add_rounded, size: 18),
                 label: const Text('Create Test'),
               ),
               ElevatedButton.icon(
                 onPressed: () => _uploadTestFile(course),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.periwinkle.withAlpha(25),
+                  backgroundColor: AppTheme.lavender,
                   foregroundColor: AppTheme.periwinkleDark,
                   elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
                 icon: const Icon(Icons.upload_file_outlined, size: 18),
                 label: const Text('Upload Test File'),
               ),
               OutlinedButton.icon(
                 onPressed: () => _openQuestionBankDialog(course),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppTheme.navy,
+                  side: BorderSide(color: AppTheme.ink.withAlpha(20)),
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 icon: const Icon(Icons.quiz_outlined, size: 16),
                 label: const Text('Question Bank'),
               ),
             ];
-            if (c.maxWidth < 520) {
-              return Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: buttons.map((b) => SizedBox(width: c.maxWidth, child: b)).toList(),
+            if (c.maxWidth < 540) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  buttons[0],
+                  const SizedBox(height: 10),
+                  buttons[1],
+                  const SizedBox(height: 10),
+                  buttons[2],
+                ],
               );
             }
             return Row(
@@ -982,27 +1631,17 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
             );
           },
         ),
-        const SizedBox(height: 12),
-        ...course.testSeries.map((t) => _testSeriesRow(t, course.title)),
+        const SizedBox(height: 14),
+        for (final t in course.testSeries)
+          CoordinatorTestSeriesCard(test: t, courseName: course.title),
       ],
     );
   }
 
-  Widget _detailStat(String label, String value, IconData icon, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: color.withAlpha(8), borderRadius: BorderRadius.circular(12)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(height: 8),
-          Text(value, style: GoogleFonts.plusJakartaSans(fontSize: 16, fontWeight: FontWeight.w800, color: AppTheme.ink, height: 1, letterSpacing: -0.02)),
-          const SizedBox(height: 4),
-          Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
+  Future<void> _downloadMaterial(CourseMaterial m) async {
+    final res = await PersistenceRepository().accessMaterial(m, download: true);
+    if (!mounted) return;
+    _showCoordinatorMessage(res.message);
   }
 
   void _showCoordinatorMessage(String message) {
@@ -1022,9 +1661,23 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   ) {
     return ElevatedButton.icon(
       onPressed: () => _openUploadMaterialDialog(course, materialType, label),
-      style: ElevatedButton.styleFrom(backgroundColor: color.withAlpha(15), foregroundColor: color, elevation: 0, padding: const EdgeInsets.symmetric(vertical: 14)),
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color.withAlpha(20),
+        foregroundColor: color,
+        elevation: 0,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
       icon: Icon(icon, size: 18),
-      label: Text(label, style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w600)),
+      label: Text(
+        label,
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 
@@ -1152,8 +1805,12 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         id: course.id,
         title: course.title,
         category: course.category,
-        videoCount: materialType == 'video' ? course.videoCount + 1 : course.videoCount,
-        totalVideos: materialType == 'video' ? course.totalVideos + 1 : course.totalVideos,
+        videoCount: materialType == 'video'
+            ? course.videoCount + 1
+            : course.videoCount,
+        totalVideos: materialType == 'video'
+            ? course.totalVideos + 1
+            : course.totalVideos,
         studentsCount: course.studentsCount,
         activeStudents: course.activeStudents,
         avgProgress: course.avgProgress,
@@ -1207,8 +1864,10 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         id: course.id,
         title: course.title,
         category: course.category,
-        videoCount: res.type == 'video' ? course.videoCount + 1 : course.videoCount,
-        totalVideos: res.type == 'video' ? course.totalVideos + 1 : course.totalVideos,
+        videoCount:
+            res.type == 'video' ? course.videoCount + 1 : course.videoCount,
+        totalVideos:
+            res.type == 'video' ? course.totalVideos + 1 : course.totalVideos,
         studentsCount: course.studentsCount,
         activeStudents: course.activeStudents,
         avgProgress: course.avgProgress,
@@ -1225,7 +1884,9 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       material: added,
     );
     if (mounted) {
-      _showCoordinatorMessage('Shared Google Drive link "${added.title}" with students.');
+      _showCoordinatorMessage(
+        'Shared Google Drive link "${added.title}" with students.',
+      );
     }
   }
 
@@ -1243,7 +1904,8 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     );
     if (values == null || values[0].trim().isEmpty) return;
     final nextTitle = values[0].trim();
-    final nextCat = values[1].trim().isEmpty ? course.category : values[1].trim();
+    final nextCat =
+        values[1].trim().isEmpty ? course.category : values[1].trim();
 
     _replaceAssignedCourse(
       AssignedCourse(
@@ -1295,7 +1957,11 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         confirmLabel: 'Create',
         fields: [
           (label: 'Test Title', initialValue: '', keyboardType: null),
-          (label: 'Questions', initialValue: '20', keyboardType: TextInputType.number),
+          (
+            label: 'Questions',
+            initialValue: '20',
+            keyboardType: TextInputType.number,
+          ),
           (label: 'Duration', initialValue: '45 min', keyboardType: null),
         ],
       ),
@@ -1330,7 +1996,10 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         emoji: course.emoji,
       ),
     );
-    PersistenceRepository().upsertTestSeries(courseTitle: course.title, item: created);
+    PersistenceRepository().upsertTestSeries(
+      courseTitle: course.title,
+      item: created,
+    );
     _showCoordinatorMessage('Created test "${created.title}".');
   }
 
@@ -1475,25 +2144,30 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         title: Text('${course.title} — Question Bank'),
         content: SizedBox(
           width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${course.testSeries.length} test sets configured for this course:',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 12),
-              ...course.testSeries.map(
-                (t) => ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.quiz_outlined, size: 18),
-                  title: Text(t.title),
-                  subtitle: Text('${t.questions} questions • ${t.duration}'),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${course.testSeries.length} test sets configured for this course:',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppTheme.muted,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 12),
+                ...course.testSeries.map(
+                  (t) => ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.quiz_outlined, size: 18),
+                    title: Text(t.title),
+                    subtitle: Text('${t.questions} questions • ${t.duration}'),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         actions: [
@@ -1515,27 +2189,29 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   }
 
   // ============================================================
-  // 3. Students Section
+  // 3. Students Progress Tab
   // ============================================================
 
   Widget _buildStudentsSection() {
-    final allStudents = [
-      ..._liveStudentProgress.map((e) => (e.student, e.courseTitle)),
-      ...assignedCourses.expand((c) => c.students.map((s) => (s, c.title))),
-    ];
-    final activeCount = allStudents.where((s) => s.$1.status == 'Active').length;
-    final atRiskCount = allStudents.where((s) => s.$1.status == 'At Risk').length;
+    final allStudents = _allStudents;
+    final activeCount =
+        allStudents.where((s) => s.student.status == 'Active').length;
+    final atRiskCount =
+        allStudents.where((s) => s.student.status == 'At Risk').length;
     final avgScore = allStudents.isEmpty
         ? '0.0'
-        : (allStudents.fold<int>(0, (sum, s) => sum + s.$1.avgScore) / allStudents.length).toStringAsFixed(1);
+        : (allStudents.fold<int>(0, (sum, s) => sum + s.student.avgScore) /
+                allStudents.length)
+            .toStringAsFixed(1);
 
     final filteredStudents = allStudents.where((item) {
-      final s = item.$1;
-      final courseName = item.$2;
+      final s = item.student;
+      final courseName = item.courseTitle;
       if (_studentFilter != 'All' && s.status != _studentFilter) return false;
       if (_studentSearch.trim().isNotEmpty) {
         final q = _studentSearch.trim().toLowerCase();
-        return s.name.toLowerCase().contains(q) || courseName.toLowerCase().contains(q);
+        return s.name.toLowerCase().contains(q) ||
+            courseName.toLowerCase().contains(q);
       }
       return true;
     }).toList();
@@ -1543,72 +2219,122 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Student Progress', style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
-        const SizedBox(height: 4),
-        Text('Track student progress and test series results across all courses', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
-        const SizedBox(height: 20),
-        LayoutBuilder(
-          builder: (ctx, c) {
-            final crossCount = c.maxWidth > 700 ? 4 : 2;
-            final spacing = 14.0;
-            final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                SizedBox(width: width, child: StatCard(label: 'Total Students', value: '${allStudents.length}', icon: Icons.people_alt_rounded, iconColor: AppTheme.periwinkleDark)),
-                SizedBox(width: width, child: StatCard(label: 'Active', value: '$activeCount', delta: '+5%', icon: Icons.check_circle_rounded, iconColor: AppTheme.emerald)),
-                SizedBox(width: width, child: StatCard(label: 'At Risk', value: '$atRiskCount', delta: '2 new', icon: Icons.warning_amber_rounded, iconColor: AppTheme.amber, positive: false)),
-                SizedBox(width: width, child: StatCard(label: 'Avg Score', value: avgScore, delta: '+2.1', icon: Icons.emoji_events_rounded, iconColor: AppTheme.violet)),
-              ],
-            );
-          },
+        Text(
+          'Student Progress',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: AppTheme.ink,
+            letterSpacing: -0.02,
+          ),
         ),
-        const SizedBox(height: 20),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ['All', 'Active', 'At Risk', 'Inactive'].map((label) {
-                final active = _studentFilter == label;
-                return ChoiceChip(
-                  label: Text(label),
-                  selected: active,
-                  onSelected: (_) => setState(() => _studentFilter = label),
-                );
-              }).toList(),
+        const SizedBox(height: 4),
+        Text(
+          'Track learner engagement, course completion, and test series results across your cohort',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.muted,
+          ),
+        ),
+        const SizedBox(height: 18),
+        CoordinatorKpiGrid(
+          items: [
+            (
+              label: 'Total Students',
+              value: '${allStudents.length}',
+              delta: null,
+              icon: Icons.people_alt_rounded,
+              color: AppTheme.periwinkleDark,
+              positive: true,
             ),
-            SizedBox(
-              width: 240,
-              child: TextField(
-                onChanged: (val) => setState(() => _studentSearch = val),
-                decoration: InputDecoration(
-                  hintText: 'Search student or course...',
-                  hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppTheme.muted),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
-                  ),
-                ),
-              ),
+            (
+              label: 'Active',
+              value: '$activeCount',
+              delta: '+5%',
+              icon: Icons.check_circle_rounded,
+              color: AppTheme.emerald,
+              positive: true,
+            ),
+            (
+              label: 'At Risk',
+              value: '$atRiskCount',
+              delta: '$atRiskCount alert',
+              icon: Icons.warning_amber_rounded,
+              color: AppTheme.amberFg,
+              positive: false,
+            ),
+            (
+              label: 'Avg Score',
+              value: avgScore,
+              delta: '+2.1',
+              icon: Icons.emoji_events_rounded,
+              color: AppTheme.violet,
+              positive: true,
             ),
           ],
         ),
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.ink.withAlpha(9)),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              CoordinatorFilterChipStrip(
+                options: const ['All', 'Active', 'At Risk', 'Inactive'],
+                selected: _studentFilter,
+                onSelected: (label) => setState(() => _studentFilter = label),
+              ),
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  onChanged: (val) => setState(() => _studentSearch = val),
+                  decoration: InputDecoration(
+                    hintText: 'Search student or course...',
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppTheme.muted,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: AppTheme.muted,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.creamDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: 20),
-        _buildSectionTitle('Student List', 'Click a student to view detailed progress and test results'),
+        CoordinatorSectionHeader(
+          title: 'Student List',
+          subtitle: 'Click a learner to inspect detailed progress and send reminders',
+          trailing: CoordinatorPillBadge(
+            label: '${filteredStudents.length} shown',
+            color: AppTheme.periwinkleDark,
+            backgroundColor: AppTheme.lavender,
+          ),
+        ),
         const SizedBox(height: 12),
         if (filteredStudents.isEmpty)
           Container(
@@ -1616,104 +2342,119 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
             padding: const EdgeInsets.all(28),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.ink.withAlpha(8)),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.ink.withAlpha(9)),
             ),
-            child: Center(
-              child: Text(
-                'No students match the current filter.',
-                style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
-              ),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.person_search_rounded,
+                  size: 32,
+                  color: AppTheme.muted,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'No students match the current filter.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
             ),
           )
         else
-          ...filteredStudents.map((item) => _buildStudentDetailCard(item.$1, item.$2)),
+          for (final item in filteredStudents)
+            CoordinatorStudentCard(
+              student: item.student,
+              courseName: item.courseTitle,
+              isLiveSynced: item.isLive,
+              onTap: () =>
+                  _openStudentDetailDialog(item.student, item.courseTitle),
+            ),
       ],
     );
   }
 
-  Widget _buildStudentDetailCard(StudentProgress s, String courseName) {
-    Color statusColor;
-    switch (s.status) {
-      case 'Active':
-        statusColor = AppTheme.emerald;
-        break;
-      case 'At Risk':
-        statusColor = AppTheme.rose;
-        break;
-      default:
-        statusColor = AppTheme.muted;
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: AppTheme.ink.withAlpha(8)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _openStudentDetailDialog(s, courseName),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Container(width: 44, height: 44, decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.periwinkle, AppTheme.lavender]), borderRadius: BorderRadius.circular(12)), alignment: Alignment.center, child: Text(s.avatar, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w800, color: AppTheme.navy))),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(s.name, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                      Text('$courseName · ${s.testsCompleted} tests · ${s.avgScore} avg · ${s.lastActive}', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(child: ProgressMeter(value: s.progress, height: 5)),
-                          const SizedBox(width: 8),
-                          Text('${s.progress}%', style: GoogleFonts.plusJakartaSans(fontSize: 12, fontWeight: FontWeight.w700, color: s.progress >= 70 ? AppTheme.emerald : AppTheme.coral)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Text(s.status, style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor))),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right_rounded, size: 18, color: AppTheme.muted),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   void _openStudentDetailDialog(StudentProgress s, String courseName) {
+    final statusColor = switch (s.status) {
+      'Active' => AppTheme.emerald,
+      'At Risk' => AppTheme.rose,
+      _ => AppTheme.muted,
+    };
+
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(s.name),
+        title: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppTheme.periwinkle, AppTheme.lavender],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                s.avatar,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.navy,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                s.name,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
         content: SizedBox(
-          width: 380,
+          width: 390,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(courseName, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  CoordinatorPillBadge(
+                    label: courseName,
+                    color: AppTheme.periwinkleDark,
+                    backgroundColor: AppTheme.lavender,
+                  ),
+                  CoordinatorPillBadge(
+                    label: s.status,
+                    color: statusColor,
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
-              Text('Course Progress: ${s.progress}%', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700)),
+              Text(
+                'Course Progress: ${s.progress}%',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               const SizedBox(height: 6),
-              ProgressMeter(value: s.progress, height: 6),
-              const SizedBox(height: 14),
-              Text('Tests Completed: ${s.testsCompleted}', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
-              const SizedBox(height: 4),
-              Text('Average Score: ${s.avgScore}%', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
-              const SizedBox(height: 4),
-              Text('Last Active: ${s.lastActive}', style: GoogleFonts.plusJakartaSans(fontSize: 13)),
-              const SizedBox(height: 4),
-              Text('Status: ${s.status}', style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600)),
+              ProgressMeter(value: s.progress, height: 7),
+              const SizedBox(height: 16),
+              _dialogMetricLine('Tests Completed', '${s.testsCompleted}'),
+              _dialogMetricLine('Average Score', '${s.avgScore}%'),
+              _dialogMetricLine('Last Active', s.lastActive),
+              _dialogMetricLine('Status', s.status),
             ],
           ),
         ),
@@ -1731,6 +2472,10 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.navy,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Close'),
           ),
         ],
@@ -1738,289 +2483,352 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     );
   }
 
+  Widget _dialogMetricLine(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              color: AppTheme.muted,
+            ),
+          ),
+          Text(
+            value,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ============================================================
-  // 4. Payout Section
+  // 4. Payout Tab
   // ============================================================
 
   Widget _buildPayoutSection() {
-    final currentSalary = 85000;
-    final totalEarned = payoutHistory.fold(0, (s, p) => s + p.amount);
+    const currentSalary = 85000;
+    final totalEarned = payoutHistory.fold<int>(0, (s, p) => s + p.amount);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Payout & Salary', style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
-        const SizedBox(height: 4),
-        Text('Your salary details and payout history', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
-        const SizedBox(height: 20),
-        // Current salary card
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(gradient: const LinearGradient(colors: [AppTheme.navy, AppTheme.navyLight]), borderRadius: BorderRadius.circular(20)),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Current Month Salary', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: Colors.white.withAlpha(140))),
-                    const SizedBox(height: 8),
-                    Text(formatINR(currentSalary), style: GoogleFonts.plusJakartaSans(fontSize: 36, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.03)),
-                    const SizedBox(height: 8),
-                    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: AppTheme.amber.withAlpha(30), borderRadius: BorderRadius.circular(999)), child: Text('Processing', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.amber))),
-                  ],
-                ),
-              ),
-              Container(width: 64, height: 64, decoration: BoxDecoration(color: AppTheme.periwinkle.withAlpha(30), borderRadius: BorderRadius.circular(16)), alignment: Alignment.center, child: const Icon(Icons.payments_rounded, color: AppTheme.periwinkle, size: 32)),
-            ],
+        Text(
+          'Payout & Salary',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: AppTheme.ink,
+            letterSpacing: -0.02,
           ),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Your monthly compensation schedule and payout ledger',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.muted,
+          ),
+        ),
+        const SizedBox(height: 18),
+        const CoordinatorPayoutHero(
+          currentSalary: currentSalary,
+          nextPayoutDate: 'Sep 15',
+        ),
+        const SizedBox(height: 18),
+        CoordinatorKpiGrid(
+          desktopColumns: 3,
+          items: [
+            (
+              label: 'Total Earned',
+              value: formatINR(totalEarned),
+              delta: null,
+              icon: Icons.account_balance_wallet_rounded,
+              color: AppTheme.emerald,
+              positive: true,
+            ),
+            (
+              label: 'Monthly Salary',
+              value: formatINR(currentSalary),
+              delta: null,
+              icon: Icons.payments_rounded,
+              color: AppTheme.periwinkleDark,
+              positive: true,
+            ),
+            (
+              label: 'Next Payout',
+              value: 'Sep 15',
+              delta: 'On schedule',
+              icon: Icons.event_rounded,
+              color: AppTheme.amberFg,
+              positive: true,
+            ),
+          ],
+        ),
         const SizedBox(height: 24),
-        // Summary stats
+        const CoordinatorSectionHeader(
+          title: 'Payout History',
+          subtitle: 'Salary disbursements over the last 6 months',
+        ),
+        const SizedBox(height: 12),
         LayoutBuilder(
           builder: (ctx, c) {
-            final crossCount = c.maxWidth > 700 ? 3 : 1;
-            final spacing = 14.0;
-            final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
-            return Wrap(
-              spacing: spacing,
-              runSpacing: spacing,
-              children: [
-                SizedBox(width: width, child: StatCard(label: 'Total Earned', value: formatINR(totalEarned), icon: Icons.account_balance_wallet_rounded, iconColor: AppTheme.emerald)),
-                SizedBox(width: width, child: StatCard(label: 'Monthly Salary', value: formatINR(currentSalary), icon: Icons.payments_rounded, iconColor: AppTheme.periwinkleDark)),
-                SizedBox(width: width, child: StatCard(label: 'Next Payout', value: 'Sep 15', icon: Icons.event_rounded, iconColor: AppTheme.amber)),
-              ],
+            final compact = c.maxWidth < 560;
+            return Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: AppTheme.ink.withAlpha(9)),
+              ),
+              child: Column(
+                children: [
+                  if (!compact)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: AppTheme.creamDark,
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              'MONTH',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.muted,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              'AMOUNT',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.muted,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 2,
+                            child: Text(
+                              'PAID ON',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.muted,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            flex: 1,
+                            child: Text(
+                              'STATUS',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.muted,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  for (final p in payoutHistory)
+                    CoordinatorPayoutRow(record: p, compact: compact),
+                ],
+              ),
             );
           },
         ),
-        const SizedBox(height: 24),
-        // Payout history
-        _buildSectionTitle('Payout History', 'Your salary payments over the last 6 months'),
-        const SizedBox(height: 12),
-        Container(
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-          child: Column(
-            children: [
-              // Header
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                decoration: BoxDecoration(color: AppTheme.creamDark, borderRadius: const BorderRadius.vertical(top: Radius.circular(20))),
-                child: Row(
-                  children: [
-                    Expanded(flex: 2, child: Text('Month', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.muted))),
-                    Expanded(flex: 2, child: Text('Amount', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.muted))),
-                    Expanded(flex: 2, child: Text('Paid On', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.muted))),
-                    Expanded(flex: 1, child: Text('Status', style: GoogleFonts.plusJakartaSans(fontSize: 11, fontWeight: FontWeight.w700, color: AppTheme.muted))),
-                  ],
-                ),
-              ),
-              ...payoutHistory.map((p) => _buildPayoutRow(p)),
-            ],
-          ),
-        ),
       ],
     );
   }
 
-  Widget _buildPayoutRow(PayoutRecord p) {
-    Color statusColor;
-    switch (p.status) {
-      case 'Paid':
-        statusColor = AppTheme.emerald;
-        break;
-      case 'Processing':
-        statusColor = AppTheme.amber;
-        break;
-      case 'Pending':
-        statusColor = AppTheme.rose;
-        break;
-      default:
-        statusColor = AppTheme.muted;
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(5)))),
-      child: Row(
-        children: [
-          Expanded(flex: 2, child: Text(p.month, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink))),
-          Expanded(flex: 2, child: Text(formatINR(p.amount), style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w800, color: AppTheme.ink))),
-          Expanded(flex: 2, child: Text(p.paidOn, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted))),
-          Expanded(flex: 1, child: Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Text(p.status, style: GoogleFonts.plusJakartaSans(fontSize: 10, fontWeight: FontWeight.w700, color: statusColor)))),
-        ],
-      ),
-    );
-  }
-
   // ============================================================
-  // 5. Live Workshop Section
+  // 5. Live Workshops Tab
   // ============================================================
 
   Widget _buildLiveWorkshopSection() {
+    final liveCount = liveWorkshops.where((w) => w.status == 'live').length;
+    final upcomingCount =
+        liveWorkshops.where((w) => w.status == 'upcoming').length;
+
+    final filtered = liveWorkshops.where((w) {
+      if (_workshopFilter == 'All') return true;
+      return w.status.toLowerCase() == _workshopFilter.toLowerCase();
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Live Workshops', style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
-                  Text('Schedule and launch live classes for your students', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
-                ],
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Live Workshops',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.ink,
+                    letterSpacing: -0.02,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Schedule, notify learners, and launch interactive live classes',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
             ),
-            ElevatedButton.icon(onPressed: () => _showCreateWorkshopModal(), icon: const Icon(Icons.add_rounded, size: 18), label: const Text('Schedule Live')),
+            ElevatedButton.icon(
+              onPressed: () => _showCreateWorkshopModal(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.navy,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Schedule Live'),
+            ),
           ],
         ),
-        const SizedBox(height: 20),
-        ...liveWorkshops.map((w) => _buildWorkshopCard(w)),
-      ],
-    );
-  }
-
-  Widget _buildWorkshopCard(LiveWorkshop w) {
-    Color statusColor;
-    IconData statusIcon;
-    String statusLabel;
-    switch (w.status) {
-      case 'live':
-        statusColor = AppTheme.rose;
-        statusIcon = Icons.radio_button_checked;
-        statusLabel = 'LIVE NOW';
-        break;
-      case 'upcoming':
-        statusColor = AppTheme.amber;
-        statusIcon = Icons.schedule_rounded;
-        statusLabel = 'UPCOMING';
-        break;
-      case 'completed':
-        statusColor = AppTheme.emerald;
-        statusIcon = Icons.check_circle_rounded;
-        statusLabel = 'COMPLETED';
-        break;
-      default:
-        statusColor = AppTheme.muted;
-        statusIcon = Icons.edit_note_rounded;
-        statusLabel = 'DRAFT';
-    }
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: statusColor.withAlpha(15), borderRadius: BorderRadius.circular(6)), child: Row(mainAxisSize: MainAxisSize.min, children: [Icon(statusIcon, size: 10, color: statusColor), const SizedBox(width: 3), Text(statusLabel, style: GoogleFonts.plusJakartaSans(fontSize: 9, fontWeight: FontWeight.w700, color: statusColor))])),
-              const Spacer(),
-              PopupMenuButton<String>(
-                onSelected: (v) {
-                  final idx = liveWorkshops.indexWhere((item) => item.id == w.id);
-                  if (idx == -1) return;
-                  if (v == 'edit') {
-                    _showCreateWorkshopModal(existing: w);
-                  } else if (v == 'duplicate') {
-                    setState(() {
-                      liveWorkshops.insert(
-                        idx + 1,
-                        LiveWorkshop(
-                          id: 'lw-${DateTime.now().millisecondsSinceEpoch}',
-                          title: '${w.title} (Copy)',
-                          scheduledOn: w.scheduledOn,
-                          duration: w.duration,
-                          registered: 0,
-                          status: 'draft',
-                        ),
-                      );
-                    });
-                    _showCoordinatorMessage('Duplicated "${w.title}".');
-                  } else if (v == 'delete') {
-                    setState(() {
-                      liveWorkshops.removeAt(idx);
-                    });
-                    _showCoordinatorMessage('Deleted "${w.title}".');
-                  }
-                },
-                icon: const Icon(Icons.more_vert_rounded, color: AppTheme.muted, size: 18),
-                itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-                  if (w.status != 'completed')
-                    const PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
+        const SizedBox(height: 16),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            CoordinatorFilterChipStrip(
+              options: const ['All', 'Live', 'Upcoming', 'Completed', 'Draft'],
+              selected: _workshopFilter,
+              onSelected: (val) => setState(() => _workshopFilter = val),
+            ),
+            if (liveCount > 0)
+              CoordinatorPillBadge(
+                label: '$liveCount live',
+                color: AppTheme.rose,
+                icon: Icons.radio_button_checked_rounded,
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(w.title, style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(Icons.event_outlined, size: 14, color: AppTheme.muted),
-              const SizedBox(width: 4),
-              Text(w.scheduledOn, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.inkSoft, fontWeight: FontWeight.w500)),
-              const SizedBox(width: 14),
-              Icon(Icons.timer_outlined, size: 14, color: AppTheme.muted),
-              const SizedBox(width: 4),
-              Text(w.duration, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.inkSoft, fontWeight: FontWeight.w500)),
-              const SizedBox(width: 14),
-              Icon(Icons.people_outline_rounded, size: 14, color: AppTheme.muted),
-              const SizedBox(width: 4),
-              Text('${w.registered} registered', style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.inkSoft, fontWeight: FontWeight.w500)),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (w.status == 'live')
-            ElevatedButton.icon(
-              onPressed: () => _launchLiveWorkshopRoom(w),
-              style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose),
-              icon: const Icon(Icons.videocam_rounded, size: 16),
-              label: const Text('Start Live Now'),
-            )
-          else if (w.status == 'upcoming')
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              ElevatedButton.icon(
-                onPressed: () => _launchLiveWorkshopRoom(w),
-                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.rose),
-                icon: const Icon(Icons.videocam_rounded, size: 16),
-                label: const Text('Start Live Now'),
+            CoordinatorPillBadge(
+              label: '$upcomingCount upcoming',
+              color: AppTheme.amberFg,
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        if (filtered.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppTheme.ink.withAlpha(9)),
+            ),
+            child: Center(
+              child: Text(
+                'No workshops in this status yet.',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13,
+                  color: AppTheme.muted,
+                ),
               ),
-              OutlinedButton.icon(onPressed: () => _showCreateWorkshopModal(existing: w), icon: const Icon(Icons.edit_outlined, size: 16), label: const Text('Edit')),
-              ElevatedButton.icon(onPressed: () => _showCoordinatorMessage('Notified ${w.registered} students about "${w.title}".'), icon: const Icon(Icons.notifications_active_outlined, size: 16), label: const Text('Notify Students')),
-            ])
-          else if (w.status == 'completed')
-            OutlinedButton.icon(
-              onPressed: () => _showCoordinatorMessage(
-                'Recording ready for "${w.title}" (${w.recordingUrl ?? 'available'}).',
-              ),
-              icon: const Icon(Icons.play_circle_outline, size: 16),
-              label: const Text('View Recording'),
-            )
-          else
-            OutlinedButton.icon(
-              onPressed: () {
-                final idx = liveWorkshops.indexWhere((item) => item.id == w.id);
-                if (idx != -1) {
-                  setState(() {
-                    liveWorkshops[idx] = LiveWorkshop(
-                      id: w.id,
-                      title: w.title,
+            ),
+          )
+        else
+          for (final w in filtered)
+            CoordinatorWorkshopCard(
+              workshop: w,
+              onStartLive: () => _launchLiveWorkshopRoom(w),
+              onEdit: () => _showCreateWorkshopModal(existing: w),
+              onDuplicate: () {
+                final idx =
+                    liveWorkshops.indexWhere((item) => item.id == w.id);
+                if (idx == -1) return;
+                setState(() {
+                  liveWorkshops.insert(
+                    idx + 1,
+                    LiveWorkshop(
+                      id: 'lw-${DateTime.now().millisecondsSinceEpoch}',
+                      title: '${w.title} (Copy)',
                       scheduledOn: w.scheduledOn,
                       duration: w.duration,
-                      registered: w.registered,
-                      status: 'upcoming',
-                      recordingUrl: w.recordingUrl,
-                    );
-                  });
-                  _showCoordinatorMessage('Published workshop "${w.title}".');
-                }
+                      registered: 0,
+                      status: 'draft',
+                    ),
+                  );
+                });
+                _showCoordinatorMessage('Duplicated "${w.title}".');
               },
-              icon: const Icon(Icons.send_rounded, size: 16),
-              label: const Text('Publish'),
+              onDelete: () {
+                final idx =
+                    liveWorkshops.indexWhere((item) => item.id == w.id);
+                if (idx == -1) return;
+                setState(() => liveWorkshops.removeAt(idx));
+                _showCoordinatorMessage('Deleted "${w.title}".');
+              },
+              onNotify: () => _showCoordinatorMessage(
+                'Notified ${w.registered} students about "${w.title}".',
+              ),
+              onViewRecording: () => _showCoordinatorMessage(
+                'Recording ready for "${w.title}" (${w.recordingUrl ?? 'available'}).',
+              ),
+              onPublish: () {
+                final idx =
+                    liveWorkshops.indexWhere((item) => item.id == w.id);
+                if (idx == -1) return;
+                setState(() {
+                  liveWorkshops[idx] = LiveWorkshop(
+                    id: w.id,
+                    title: w.title,
+                    scheduledOn: w.scheduledOn,
+                    duration: w.duration,
+                    registered: w.registered,
+                    status: 'upcoming',
+                    recordingUrl: w.recordingUrl,
+                  );
+                });
+                _showCoordinatorMessage('Published workshop "${w.title}".');
+              },
             ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -2130,12 +2938,14 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     });
     PersistenceRepository().upsertScheduledWorkshop(result);
     _showCoordinatorMessage(
-      existing == null ? 'Workshop "${result.title}" scheduled!' : 'Updated "${result.title}".',
+      existing == null
+          ? 'Workshop "${result.title}" scheduled!'
+          : 'Updated "${result.title}".',
     );
   }
 
   // ============================================================
-  // 6. Help & Chat Section
+  // 6. Help & Chat Tab
   // ============================================================
 
   void _sendChatMessage() {
@@ -2156,88 +2966,169 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Help & Chat', style: GoogleFonts.plusJakartaSans(fontSize: 22, fontWeight: FontWeight.w800, color: AppTheme.ink, letterSpacing: -0.02)),
+        Text(
+          'Help & Chat',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: AppTheme.ink,
+            letterSpacing: -0.02,
+          ),
+        ),
         const SizedBox(height: 4),
-        Text('Get support and chat with the team', style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted)),
-        const SizedBox(height: 20),
-        // Quick help cards
+        Text(
+          'Get direct support, browse coordinator guides, and check quick answers',
+          style: GoogleFonts.plusJakartaSans(
+            fontSize: 13,
+            color: AppTheme.muted,
+          ),
+        ),
+        const SizedBox(height: 18),
         LayoutBuilder(
           builder: (ctx, c) {
-            final crossCount = c.maxWidth > 600 ? 3 : 1;
-            final spacing = 14.0;
-            final width = (c.maxWidth - spacing * (crossCount - 1)) / crossCount;
+            final cols = c.maxWidth >= 700 ? 3 : 1;
+            const spacing = 12.0;
+            final width = (c.maxWidth - spacing * (cols - 1)) / cols;
             return Wrap(
               spacing: spacing,
               runSpacing: spacing,
               children: [
-                SizedBox(width: width, child: _helpCard(Icons.chat_bubble_outline_rounded, 'Live Chat', 'Chat with support team', AppTheme.periwinkleDark)),
-                SizedBox(width: width, child: _helpCard(Icons.menu_book_rounded, 'Documentation', 'Read guides & tutorials', AppTheme.emerald)),
-                SizedBox(width: width, child: _helpCard(Icons.play_circle_outline_rounded, 'Video Tutorials', 'Watch how-to videos', AppTheme.amber)),
+                SizedBox(
+                  width: width,
+                  child: CoordinatorHelpCard(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    title: 'Live Chat',
+                    subtitle: 'Message the support desk',
+                    color: AppTheme.periwinkleDark,
+                    onTap: () => _showCoordinatorMessage(
+                      'Support team is online below — type your question in chat.',
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: CoordinatorHelpCard(
+                    icon: Icons.menu_book_rounded,
+                    title: 'Documentation',
+                    subtitle: 'Coordinator guides & tips',
+                    color: AppTheme.emerald,
+                    onTap: () => _showCoordinatorMessage(
+                      'See the Frequently Asked Questions panel for quick guides.',
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: width,
+                  child: CoordinatorHelpCard(
+                    icon: Icons.play_circle_outline_rounded,
+                    title: 'Video Tutorials',
+                    subtitle: 'Studio walkthrough clips',
+                    color: AppTheme.amberFg,
+                    onTap: () => _showCoordinatorMessage(
+                      'Walkthrough clips are available inside your assigned Course Studio.',
+                    ),
+                  ),
+                ),
               ],
             );
           },
         ),
-        const SizedBox(height: 24),
-        // Chat preview
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(width: 40, height: 40, decoration: const BoxDecoration(color: AppTheme.periwinkle, shape: BoxShape.circle), alignment: Alignment.center, child: const Icon(Icons.support_agent, color: AppTheme.navy, size: 20)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Support Team', style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-                        Text('Usually replies in 5 minutes', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.emerald)),
-                      ],
-                    ),
-                  ),
-                  Container(width: 8, height: 8, decoration: const BoxDecoration(color: AppTheme.emerald, shape: BoxShape.circle)),
-                ],
+        const SizedBox(height: 20),
+        LayoutBuilder(
+          builder: (ctx, constraints) {
+            final isWide = constraints.maxWidth >= 900;
+            final chatCard = Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: AppTheme.ink.withAlpha(9)),
               ),
-              const SizedBox(height: 16),
-              ..._chatMessages.map(
-                (msg) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Align(
-                    alignment: msg.isSupport ? Alignment.centerLeft : Alignment.centerRight,
-                    child: Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: msg.isSupport ? AppTheme.creamDark : AppTheme.periwinkle.withAlpha(25),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        msg.text,
-                        style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Container(
-                      decoration: BoxDecoration(color: AppTheme.creamDark, borderRadius: BorderRadius.circular(999), border: Border.all(color: AppTheme.ink.withAlpha(10))),
-                      child: TextField(
-                        controller: _chatController,
-                        onSubmitted: (_) => _sendChatMessage(),
-                        decoration: InputDecoration(
-                          hintText: 'Type your message...',
-                          hintStyle: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
-                          border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                          suffixIcon: IconButton(
-                            onPressed: _sendChatMessage,
-                            icon: const Icon(Icons.send_rounded, color: AppTheme.periwinkleDark, size: 18),
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: AppTheme.lavender,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        alignment: Alignment.center,
+                        child: const Icon(
+                          Icons.support_agent_rounded,
+                          color: AppTheme.navy,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Support Team',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                            Text(
+                              'Usually replies in 5 minutes',
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 11.5,
+                                color: AppTheme.emerald,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const CoordinatorPillBadge(
+                        label: 'Online',
+                        color: AppTheme.emerald,
+                        icon: Icons.circle,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(height: 1),
+                  const SizedBox(height: 16),
+                  for (final msg in _chatMessages)
+                    CoordinatorChatBubble(
+                      isSupport: msg.isSupport,
+                      text: msg.text,
+                    ),
+                  const SizedBox(height: 10),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.creamDark,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppTheme.ink.withAlpha(10)),
+                    ),
+                    child: TextField(
+                      controller: _chatController,
+                      onSubmitted: (_) => _sendChatMessage(),
+                      decoration: InputDecoration(
+                        hintText: 'Type your message...',
+                        hintStyle: GoogleFonts.plusJakartaSans(
+                          fontSize: 13,
+                          color: AppTheme.muted,
+                        ),
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 13,
+                        ),
+                        suffixIcon: IconButton(
+                          onPressed: _sendChatMessage,
+                          icon: const Icon(
+                            Icons.send_rounded,
+                            color: AppTheme.periwinkleDark,
+                            size: 19,
                           ),
                         ),
                       ),
@@ -2245,61 +3136,108 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        // FAQ
-        Material(
-          color: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: AppTheme.ink.withAlpha(8)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
+            );
+
+            final faqCard = Material(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(color: AppTheme.ink.withAlpha(9)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Frequently Asked Questions',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    for (final f in _faqs)
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        shape: const Border(),
+                        collapsedShape: Border(
+                          bottom: BorderSide(color: AppTheme.ink.withAlpha(7)),
+                        ),
+                        title: Text(
+                          f.$1,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                f.$2,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  color: AppTheme.inkSoft,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            );
+
+            if (!isWide) {
+              return Column(
+                children: [
+                  chatCard,
+                  const SizedBox(height: 18),
+                  faqCard,
+                ],
+              );
+            }
+
+            return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Frequently Asked Questions', style: GoogleFonts.plusJakartaSans(fontSize: 17, fontWeight: FontWeight.w800, color: AppTheme.ink)),
-                const SizedBox(height: 16),
-                ..._faqs.map((f) => ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: Text(f.$1, style: GoogleFonts.plusJakartaSans(fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.ink)),
-                  children: [Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(f.$2, style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.inkSoft, height: 1.5)))],
-                )),
+                Expanded(flex: 6, child: chatCard),
+                const SizedBox(width: 18),
+                Expanded(flex: 4, child: faqCard),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ],
     );
   }
 
-  final List<(String, String)> _faqs = [
-    ('How do I upload videos?', 'Go to the Courses section, click on a course, and use the "Upload Video" button in the Upload Content area.'),
-    ('How do I create a test series?', 'Navigate to a course detail page and click "Create Test" in the Test Series section.'),
-    ('When will I receive my payout?', 'Payouts are processed on the 15th of each month. Check the Payout section for your history.'),
-    ('How do I start a live workshop?', 'Go to the Live Workshop section, schedule a workshop, and click "Start Live Now" when it\'s time.'),
+  final List<(String, String)> _faqs = const [
+    (
+      'How do I upload videos?',
+      'Open your course inside the Course Studio and use "Video / Photo (Drive)" or paste a shared Drive link.',
+    ),
+    (
+      'How do I create a test series?',
+      'Navigate to a course detail page and click "Create Test" or "Upload Test File" in the Test Series section.',
+    ),
+    (
+      'When will I receive my payout?',
+      'Payouts are processed on the 15th of each month. Check the Payout section for your history.',
+    ),
+    (
+      'How do I start a live workshop?',
+      'Go to the Live Workshop section, schedule a workshop, and click "Start Live Now" when it\'s time.',
+    ),
   ];
-
-  Widget _helpCard(IconData icon, String title, String subtitle, Color color) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: AppTheme.ink.withAlpha(8))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(width: 40, height: 40, decoration: BoxDecoration(color: color.withAlpha(15), borderRadius: BorderRadius.circular(10)), alignment: Alignment.center, child: Icon(icon, size: 20, color: color)),
-          const SizedBox(height: 12),
-          Text(title, style: GoogleFonts.plusJakartaSans(fontSize: 15, fontWeight: FontWeight.w700, color: AppTheme.ink)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: GoogleFonts.plusJakartaSans(fontSize: 12, color: AppTheme.muted)),
-        ],
-      ),
-    );
-  }
 }
 
 class _WorkshopModalSheet extends StatefulWidget {
@@ -2357,7 +3295,10 @@ class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
           ),
         ),
         const SizedBox(height: 4),
-        TextField(controller: controller, decoration: InputDecoration(hintText: hint)),
+        TextField(
+          controller: controller,
+          decoration: InputDecoration(hintText: hint),
+        ),
       ],
     );
   }
@@ -2366,7 +3307,8 @@ class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppBreakpoints.formMax),
@@ -2401,11 +3343,17 @@ class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  _field('Workshop Title', 'e.g., Mechanics Doubt Session', _titleCtrl),
+                  _field(
+                    'Workshop Title',
+                    'e.g., Mechanics Doubt Session',
+                    _titleCtrl,
+                  ),
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: _field('Date', 'Sep 16, 2026', _dateCtrl)),
+                      Expanded(
+                        child: _field('Date', 'Sep 16, 2026', _dateCtrl),
+                      ),
                       const SizedBox(width: 12),
                       Expanded(child: _field('Time', '5:00 PM', _timeCtrl)),
                     ],
@@ -2424,9 +3372,11 @@ class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
                         Navigator.pop(
                           context,
                           LiveWorkshop(
-                            id: existing?.id ?? 'lw-${DateTime.now().millisecondsSinceEpoch}',
+                            id: existing?.id ??
+                                'lw-${DateTime.now().millisecondsSinceEpoch}',
                             title: title,
-                            scheduledOn: '${_dateCtrl.text.trim()}, ${_timeCtrl.text.trim()}',
+                            scheduledOn:
+                                '${_dateCtrl.text.trim()}, ${_timeCtrl.text.trim()}',
                             duration: _durationCtrl.text.trim().isEmpty
                                 ? '90 min'
                                 : _durationCtrl.text.trim(),
@@ -2438,10 +3388,15 @@ class _WorkshopModalSheetState extends State<_WorkshopModalSheet> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.navy,
+                        foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
                       icon: const Icon(Icons.send_rounded, size: 16),
-                      label: Text(existing == null ? 'Schedule Workshop' : 'Save Workshop'),
+                      label: Text(
+                        existing == null
+                            ? 'Schedule Workshop'
+                            : 'Save Workshop',
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -2568,7 +3523,9 @@ class _ShareDriveLinkDialogState extends State<_ShareDriveLinkDialog> {
       return;
     }
     if (url == null) {
-      setState(() => _error = 'Please enter a valid https:// or Google Drive URL.');
+      setState(
+        () => _error = 'Please enter a valid https:// or Google Drive URL.',
+      );
       return;
     }
     Navigator.pop(context, (type: _selectedType, title: title, url: url));
@@ -2580,64 +3537,81 @@ class _ShareDriveLinkDialogState extends State<_ShareDriveLinkDialog> {
       title: const Text('Share Google Drive Resource'),
       content: SizedBox(
         width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _selectedType,
-              decoration: const InputDecoration(
-                labelText: 'Resource Type',
-                border: OutlineInputBorder(),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DropdownButtonFormField<String>(
+                initialValue: _selectedType,
+                decoration: const InputDecoration(
+                  labelText: 'Resource Type',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'notes',
+                    child: Text('Notes / Study Guide'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'video',
+                    child: Text('Recorded Lecture Video (Drive)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'photo',
+                    child: Text('Photo / Diagram Image (Drive)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'pdf',
+                    child: Text('Large Course Material / PDF (Drive)'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'assignment',
+                    child: Text('Assignment / Practice Sheet'),
+                  ),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _selectedType = v);
+                },
               ),
-              items: const [
-                DropdownMenuItem(value: 'notes', child: Text('Notes / Study Guide')),
-                DropdownMenuItem(value: 'video', child: Text('Recorded Lecture Video (Drive)')),
-                DropdownMenuItem(value: 'photo', child: Text('Photo / Diagram Image (Drive)')),
-                DropdownMenuItem(value: 'pdf', child: Text('Large Course Material / PDF (Drive)')),
-                DropdownMenuItem(value: 'assignment', child: Text('Assignment / Practice Sheet')),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Title (e.g. Chapter 3 Notes PDF)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _urlCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Google Drive / External Link',
+                  hintText: 'https://drive.google.com/file/d/.../view',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    color: Colors.red.shade700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
-              onChanged: (v) {
-                if (v != null) setState(() => _selectedType = v);
-              },
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _titleCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Title (e.g. Chapter 3 Notes PDF)',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _urlCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Google Drive / External Link',
-                hintText: 'https://drive.google.com/file/d/.../view',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            if (_error != null) ...[
               const SizedBox(height: 8),
               Text(
-                _error!,
+                'Tip: Set Drive sharing to "Anyone with the link can view" so enrolled students can download directly.',
                 style: GoogleFonts.plusJakartaSans(
-                  fontSize: 12,
-                  color: Colors.red.shade700,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 11.5,
+                  color: AppTheme.muted,
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Text(
-              'Tip: Set Drive sharing to "Anyone with the link can view" so enrolled students can download directly.',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11.5,
-                color: AppTheme.muted,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
       actions: [
