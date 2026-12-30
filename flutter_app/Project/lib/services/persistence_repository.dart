@@ -5,6 +5,29 @@ import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/models/ai_3d_model.dart';
 import 'package:shikshahub/utils/browser_open.dart';
 
+/// Result of uploading, fetching, opening, or downloading a course material.
+class MaterialActionResult {
+  final bool ok;
+  final String message;
+  final String fileName;
+  final Uint8List? bytes;
+  final String? signedUrl;
+  final String? externalUrl;
+  final String mimeType;
+  final bool isExternalLink;
+
+  const MaterialActionResult({
+    required this.ok,
+    required this.message,
+    required this.fileName,
+    this.bytes,
+    this.signedUrl,
+    this.externalUrl,
+    this.mimeType = 'application/octet-stream',
+    this.isExternalLink = false,
+  });
+}
+
 /// Unified persistence & synchronization layer across Student, Coordinator,
 /// Admin, and Master Admin dashboards, including external Google Drive links.
 class PersistenceRepository {
@@ -13,6 +36,7 @@ class PersistenceRepository {
   final SupabaseClient? _explicitClient;
   static const _fallbackTenantId = 'a9e8454f-ac6d-485b-9957-96edb0d2cfd4';
   static const courseMaterialsBucket = 'course-materials';
+  static String? lastUploadError;
   static final Set<String> pausedCourseIds = {};
   static final Map<String, List<Ai3dModel>> course3dModels = {};
   static final Map<String, List<CourseMaterial>> localUploadedMaterials = {};
@@ -343,29 +367,111 @@ class PersistenceRepository {
   // ===========================================================================
 
   /// Uploads a small document (<= 10 MB) to Supabase Storage `course-materials`
-  /// and returns its storage object path.
+  /// using the canonical course code (`c1`..`c8`) and returns its object path.
   Future<String?> uploadDocumentToServer({
     required String courseCode,
+    String? courseTitle,
     required String fileName,
     required Uint8List bytes,
     String mimeType = 'application/octet-stream',
   }) async {
+    lastUploadError = null;
+    if (bytes.isEmpty) {
+      lastUploadError = 'The selected file is empty (0 bytes).';
+      return null;
+    }
     final client = _clientOrNull;
-    if (client == null || client.auth.currentSession == null) return null;
+    if (client == null || client.auth.currentSession == null) {
+      lastUploadError = 'Sign in as a coordinator/teacher to upload files.';
+      return null;
+    }
     try {
       final tenantId = await _resolveTenantId(client);
+      final canonicalCode = _courseCodeForTitle(courseTitle ?? '', courseCode);
       final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final path =
-          '$tenantId/$courseCode/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+          '$tenantId/$canonicalCode/${DateTime.now().millisecondsSinceEpoch}_$safeName';
       await client.storage.from(courseMaterialsBucket).uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(contentType: mimeType, upsert: true),
           );
       return path;
-    } catch (_) {
+    } on StorageException catch (e) {
+      lastUploadError = e.message;
+      return null;
+    } catch (e) {
+      lastUploadError = e.toString();
       return null;
     }
+  }
+
+  /// Resolves a human-friendly download filename preserving the file extension.
+  static String resolveDownloadFileName(
+    String title, {
+    String? mimeType,
+    String? storagePath,
+  }) {
+    final cleanTitle = title.trim().isEmpty ? 'document' : title.trim();
+    if (RegExp(r'\.[a-zA-Z0-9]{1,8}$').hasMatch(cleanTitle)) {
+      return cleanTitle;
+    }
+    if (storagePath != null && storagePath.contains('.')) {
+      final pathExt = storagePath.split('.').last.toLowerCase();
+      if (RegExp(r'^[a-z0-9]{1,8}$').hasMatch(pathExt)) {
+        return '$cleanTitle.$pathExt';
+      }
+    }
+    final extFromMime = switch ((mimeType ?? '').toLowerCase()) {
+      'application/pdf' => 'pdf',
+      'text/plain' => 'txt',
+      'text/csv' => 'csv',
+      'application/json' => 'json',
+      'application/msword' => 'doc',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document' =>
+        'docx',
+      'application/vnd.ms-powerpoint' => 'ppt',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation' =>
+        'pptx',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' =>
+        'xlsx',
+      'image/png' => 'png',
+      'image/jpeg' => 'jpg',
+      'video/mp4' => 'mp4',
+      _ => null,
+    };
+    return extFromMime != null ? '$cleanTitle.$extFromMime' : cleanTitle;
+  }
+
+  /// Infers MIME type from explicit metadata or filename/path extension.
+  static String resolveMimeType(CourseMaterial m) {
+    final explicit = m.mimeType?.trim();
+    if (explicit != null && explicit.isNotEmpty) return explicit;
+    final ref = '${m.title} ${m.storagePath ?? ''}'.toLowerCase();
+    if (ref.contains('.pdf') || m.type == 'pdf') return 'application/pdf';
+    if (ref.contains('.txt') || ref.contains('.md')) return 'text/plain';
+    if (ref.contains('.csv')) return 'text/csv';
+    if (ref.contains('.json')) return 'application/json';
+    if (ref.contains('.png')) return 'image/png';
+    if (ref.contains('.jpg') || ref.contains('.jpeg')) return 'image/jpeg';
+    if (ref.contains('.webp')) return 'image/webp';
+    if (ref.contains('.gif')) return 'image/gif';
+    if (ref.contains('.doc') && !ref.contains('.docx')) {
+      return 'application/msword';
+    }
+    if (ref.contains('.docx')) {
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    }
+    if (ref.contains('.ppt') && !ref.contains('.pptx')) {
+      return 'application/vnd.ms-powerpoint';
+    }
+    if (ref.contains('.pptx')) {
+      return 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+    }
+    if (ref.contains('.xlsx')) {
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    }
+    return 'application/octet-stream';
   }
 
   CourseMaterial _materialFromRow(Map<String, dynamic> r) {
@@ -452,58 +558,187 @@ class PersistenceRepository {
     return out;
   }
 
-  /// Opens or downloads a Coordinator-uploaded resource (server file or Google Drive link).
+  /// Downloads exact bytes (and/or signed URL) for a server-stored material
+  /// or returns link metadata for Google Drive resources.
+  Future<MaterialActionResult> fetchMaterialFile(CourseMaterial m) async {
+    final mimeType = resolveMimeType(m);
+    final fileName = resolveDownloadFileName(
+      m.title,
+      mimeType: mimeType,
+      storagePath: m.storagePath,
+    );
+    final hasDrive = m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
+    if (hasDrive) {
+      final url = normalizeResourceUrl(m.externalUrl) ?? m.externalUrl!.trim();
+      return MaterialActionResult(
+        ok: true,
+        message: 'Google Drive link ready.',
+        fileName: fileName,
+        externalUrl: url,
+        mimeType: mimeType,
+        isExternalLink: true,
+      );
+    }
+
+    final storagePath = m.storagePath?.trim();
+    if (storagePath == null || storagePath.isEmpty) {
+      return MaterialActionResult(
+        ok: false,
+        message:
+            'No file is attached on the server for "${m.title}". Ask your coordinator to re-upload it or share a Google Drive link.',
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+    }
+
+    final client = _clientOrNull;
+    if (client == null || client.auth.currentSession == null) {
+      return MaterialActionResult(
+        ok: false,
+        message: 'Please sign in to access "${m.title}".',
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+    }
+
+    Uint8List? bytes;
+    String? signedUrl;
+    String? errorDetail;
+
+    try {
+      bytes = await client.storage
+          .from(courseMaterialsBucket)
+          .download(storagePath);
+    } on StorageException catch (e) {
+      errorDetail = e.message;
+    } catch (e) {
+      errorDetail = e.toString();
+    }
+
+    try {
+      signedUrl = await client.storage
+          .from(courseMaterialsBucket)
+          .createSignedUrl(storagePath, 3600);
+    } on StorageException catch (e) {
+      errorDetail ??= e.message;
+    } catch (e) {
+      errorDetail ??= e.toString();
+    }
+
+    if (bytes != null || signedUrl != null) {
+      return MaterialActionResult(
+        ok: true,
+        message: 'Loaded "$fileName".',
+        fileName: fileName,
+        bytes: bytes,
+        signedUrl: signedUrl,
+        mimeType: mimeType,
+      );
+    }
+
+    final friendly = (errorDetail ?? '').toLowerCase().contains('not found') ||
+            (errorDetail ?? '').toLowerCase().contains('policy')
+        ? 'Could not access "$fileName" (permission denied or file missing). Confirm you are enrolled in this course.'
+        : 'Could not load "$fileName": ${errorDetail ?? 'Storage error'}';
+    return MaterialActionResult(
+      ok: false,
+      message: friendly,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+  }
+
+  /// Opens or downloads a Coordinator-uploaded resource (server file or Google Drive link)
+  /// with truthful error reporting.
+  Future<MaterialActionResult> accessMaterial(
+    CourseMaterial m, {
+    bool download = false,
+  }) async {
+    final result = await fetchMaterialFile(m);
+    if (!result.ok) return result;
+
+    recordMaterialDownload(m.id);
+
+    if (result.isExternalLink && result.externalUrl != null) {
+      final target = download
+          ? toDriveDirectDownloadUrl(result.externalUrl!)
+          : result.externalUrl!;
+      openUrlInNewTab(target);
+      return MaterialActionResult(
+        ok: true,
+        message: isGoogleDriveUrl(result.externalUrl)
+            ? (download
+                ? 'Opening Google Drive download for "${result.fileName}"...'
+                : 'Opening "${result.fileName}" on Google Drive...')
+            : 'Opening "${result.fileName}"...',
+        fileName: result.fileName,
+        externalUrl: result.externalUrl,
+        mimeType: result.mimeType,
+        isExternalLink: true,
+      );
+    }
+
+    if (download) {
+      if (result.bytes != null) {
+        triggerBytesDownload(result.bytes!, result.fileName, result.mimeType);
+        return MaterialActionResult(
+          ok: true,
+          message: 'Downloading "${result.fileName}"...',
+          fileName: result.fileName,
+          bytes: result.bytes,
+          signedUrl: result.signedUrl,
+          mimeType: result.mimeType,
+        );
+      }
+      if (result.signedUrl != null) {
+        triggerUrlDownload(result.signedUrl!, result.fileName);
+        return MaterialActionResult(
+          ok: true,
+          message: 'Opening download link for "${result.fileName}"...',
+          fileName: result.fileName,
+          signedUrl: result.signedUrl,
+          mimeType: result.mimeType,
+        );
+      }
+    } else {
+      if (result.bytes != null) {
+        openBytesInNewTab(result.bytes!, result.mimeType);
+        return MaterialActionResult(
+          ok: true,
+          message: 'Opening "${result.fileName}"...',
+          fileName: result.fileName,
+          bytes: result.bytes,
+          signedUrl: result.signedUrl,
+          mimeType: result.mimeType,
+        );
+      }
+      if (result.signedUrl != null) {
+        openUrlInNewTab(result.signedUrl!);
+        return MaterialActionResult(
+          ok: true,
+          message: 'Opening "${result.fileName}"...',
+          fileName: result.fileName,
+          signedUrl: result.signedUrl,
+          mimeType: result.mimeType,
+        );
+      }
+    }
+
+    return MaterialActionResult(
+      ok: false,
+      message: 'Could not open "${result.fileName}".',
+      fileName: result.fileName,
+      mimeType: result.mimeType,
+    );
+  }
+
+  /// Convenience wrapper returning whether [accessMaterial] succeeded.
   Future<bool> openOrDownloadMaterial(
     CourseMaterial m, {
     bool download = false,
   }) async {
-    final hasDrive = m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
-    if (hasDrive) {
-      recordMaterialDownload(m.id);
-      final target = download
-          ? toDriveDirectDownloadUrl(m.externalUrl!)
-          : m.externalUrl!;
-      openUrlInNewTab(target);
-      return true;
-    }
-
-    final storagePath = m.storagePath;
-    final client = _clientOrNull;
-    if (storagePath != null &&
-        storagePath.isNotEmpty &&
-        client != null &&
-        client.auth.currentSession != null) {
-      recordMaterialDownload(m.id);
-      try {
-        if (download) {
-          final bytes = await client.storage
-              .from(courseMaterialsBucket)
-              .download(storagePath);
-          triggerBytesDownload(
-            bytes,
-            m.title,
-            m.mimeType ?? 'application/octet-stream',
-          );
-          return true;
-        }
-        final signedUrl = await client.storage
-            .from(courseMaterialsBucket)
-            .createSignedUrl(storagePath, 3600);
-        openUrlInNewTab(signedUrl);
-        return true;
-      } catch (_) {
-        try {
-          final signedUrl = await client.storage
-              .from(courseMaterialsBucket)
-              .createSignedUrl(storagePath, 3600);
-          openUrlInNewTab(signedUrl);
-          return true;
-        } catch (_) {
-          return false;
-        }
-      }
-    }
-    return false;
+    final res = await accessMaterial(m, download: download);
+    return res.ok;
   }
 
   Future<void> syncAssignedCourseMaterials() async {

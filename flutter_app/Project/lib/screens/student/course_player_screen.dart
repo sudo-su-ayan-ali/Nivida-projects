@@ -9,6 +9,7 @@ import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
+import 'package:shikshahub/widgets/document_preview_dialog.dart';
 import 'package:shikshahub/widgets/interactive_3d_viewer.dart';
 
 import '../../theme/app_theme.dart';
@@ -1257,7 +1258,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
               m.storagePath != null && m.storagePath!.trim().isNotEmpty;
           final isDrive = PersistenceRepository.isGoogleDriveUrl(m.externalUrl);
           return InkWell(
-            onTap: () => _handleStudentMaterialAction(m, download: true),
+            onTap: () => _handleStudentMaterialAction(m, download: false),
             borderRadius: BorderRadius.circular(12),
             child: Container(
               padding: const EdgeInsets.all(12),
@@ -1380,7 +1381,7 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
             (t.resourceUrl != null && t.resourceUrl!.isNotEmpty);
         return InkWell(
           onTap: hasFile
-              ? () => _handleStudentMaterialAction(testMat, download: true)
+              ? () => _handleStudentMaterialAction(testMat, download: false)
               : null,
           borderRadius: BorderRadius.circular(12),
           child: Container(
@@ -1418,12 +1419,24 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
                     ],
                   ),
                 ),
-                if (hasFile)
-                  const Icon(
-                    Icons.download_outlined,
-                    size: 18,
-                    color: AppTheme.amberFg,
+                if (hasFile) ...[
+                  IconButton(
+                    tooltip: 'View',
+                    onPressed: () =>
+                        _handleStudentMaterialAction(testMat, download: false),
+                    icon: const Icon(Icons.visibility_outlined, size: 17),
+                    color: AppTheme.inkSoft,
+                    visualDensity: VisualDensity.compact,
                   ),
+                  IconButton(
+                    tooltip: 'Download',
+                    onPressed: () =>
+                        _handleStudentMaterialAction(testMat, download: true),
+                    icon: const Icon(Icons.download_outlined, size: 18),
+                    color: AppTheme.amberFg,
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
               ],
             ),
           ),
@@ -1436,26 +1449,19 @@ class _CoursePlayerScreenState extends State<CoursePlayerScreen>
     CourseMaterial m, {
     required bool download,
   }) async {
-    final ok = await PersistenceRepository()
-        .openOrDownloadMaterial(m, download: download);
+    if (!download) {
+      await showDocumentPreviewDialog(context, m);
+      return;
+    }
+    final res = await PersistenceRepository()
+        .accessMaterial(m, download: true);
     if (!mounted) return;
-    final hasDrive = m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
-    final isDrive = PersistenceRepository.isGoogleDriveUrl(m.externalUrl);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            ok
-                ? (hasDrive
-                    ? (isDrive
-                        ? 'Opening Google Drive download for "${m.title}"...'
-                        : 'Opening "${m.title}"...')
-                    : (download
-                        ? 'Downloading "${m.title}" (${m.size})...'
-                        : 'Opening "${m.title}"...'))
-                : 'Downloading "${m.title}" (${m.size})...',
-          ),
+          content: Text(res.message),
+          backgroundColor: res.ok ? null : AppTheme.rose,
           behavior: SnackBarBehavior.floating,
         ),
       );

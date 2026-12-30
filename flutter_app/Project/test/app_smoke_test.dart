@@ -27,6 +27,7 @@ import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/utils/file_picker_helper.dart';
+import 'package:shikshahub/widgets/document_preview_dialog.dart';
 
 void main() {
   testWidgets('ShikshaHubApp renders landing view', (WidgetTester tester) async {
@@ -1234,6 +1235,93 @@ void main() {
       await tester.tap(find.text('Docs'));
       await tester.pumpAndSettle();
       expect(find.text('Server Docs'), findsOneWidget);
+    },
+  );
+
+  test('PersistenceRepository preserves document extensions and MIME types', () {
+    expect(
+      PersistenceRepository.resolveDownloadFileName(
+        'Chapter 1 Notes',
+        mimeType: 'application/pdf',
+      ),
+      'Chapter 1 Notes.pdf',
+    );
+    expect(
+      PersistenceRepository.resolveDownloadFileName(
+        'Closing Log',
+        storagePath: 'tenant-1/ac1/1798608982_day_closing.txt',
+      ),
+      'Closing Log.txt',
+    );
+    expect(
+      PersistenceRepository.resolveDownloadFileName(
+        'admit_card.pdf',
+        mimeType: 'application/pdf',
+      ),
+      'admit_card.pdf',
+    );
+    expect(
+      PersistenceRepository.resolveMimeType(
+        const CourseMaterial(
+          id: 'm-txt',
+          title: 'notes.txt',
+          type: 'notes',
+          size: '1 KB',
+          uploadedOn: 'Today',
+          downloads: 0,
+        ),
+      ),
+      'text/plain',
+    );
+  });
+
+  testWidgets(
+    'DocumentPreviewDialog shows honest error for unattached files and Drive actions',
+    (WidgetTester tester) async {
+      const legacyMat = CourseMaterial(
+        id: 'legacy-1',
+        title: 'Old Lecture.pdf',
+        type: 'pdf',
+        size: '2.0 MB',
+        uploadedOn: 'Today',
+        downloads: 0,
+      );
+      final missingRes =
+          await PersistenceRepository().accessMaterial(legacyMat, download: true);
+      expect(missingRes.ok, isFalse);
+      expect(missingRes.message, contains('No file is attached on the server'));
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: DocumentPreviewDialog(material: legacyMat),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Document Unavailable'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+
+      const driveMat = CourseMaterial(
+        id: 'drv-1',
+        title: 'Optics Notes',
+        type: 'pdf',
+        size: 'Google Drive',
+        uploadedOn: 'Today',
+        downloads: 0,
+        externalUrl: 'https://drive.google.com/file/d/abc123/view',
+      );
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: DocumentPreviewDialog(material: driveMat),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Open on Google Drive'), findsOneWidget);
+      expect(find.text('Open in Tab'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
     },
   );
 }

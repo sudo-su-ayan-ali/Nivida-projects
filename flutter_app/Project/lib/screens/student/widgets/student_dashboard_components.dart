@@ -4,6 +4,7 @@ import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/models/ai_3d_model.dart';
 import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/theme/app_theme.dart';
+import 'package:shikshahub/widgets/document_preview_dialog.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
 
 /// Main workspace sections available on the Student Dashboard.
@@ -1209,22 +1210,21 @@ class StudentResourceCard extends StatelessWidget {
           externalUrl: resource.externalUrl,
           storagePath: resource.storagePath,
         );
-    final ok = await PersistenceRepository().openOrDownloadMaterial(
+    if (!download) {
+      await showDocumentPreviewDialog(context, mat);
+      return;
+    }
+    final res = await PersistenceRepository().accessMaterial(
       mat,
-      download: download,
+      download: true,
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            ok
-                ? (download
-                    ? 'Downloading "${resource.title}"...'
-                    : 'Opening "${resource.title}"...')
-                : 'Downloaded "${resource.title}"',
-          ),
+          content: Text(res.message),
+          backgroundColor: res.ok ? null : AppTheme.rose,
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1279,7 +1279,7 @@ class StudentResourceCard extends StatelessWidget {
     final hasServer =
         resource.storagePath != null && resource.storagePath!.trim().isNotEmpty;
     final sourceLabel =
-        hasDrive ? 'Google Drive' : (hasServer ? 'Server' : 'Included');
+        hasDrive ? 'Google Drive' : (hasServer ? 'Server' : 'Sample');
     final sourceColor =
         hasDrive ? AppTheme.emerald : (hasServer ? AppTheme.periwinkleDark : AppTheme.muted);
 

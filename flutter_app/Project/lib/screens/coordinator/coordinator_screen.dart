@@ -11,6 +11,7 @@ import 'package:shikshahub/services/platform_features_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
 import 'package:shikshahub/utils/file_picker_helper.dart';
+import 'package:shikshahub/widgets/document_preview_dialog.dart';
 import 'package:shikshahub/widgets/responsive.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
 
@@ -546,15 +547,14 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
     final hasServer =
         m.storagePath != null && m.storagePath!.trim().isNotEmpty;
+    final badgeLabel =
+        hasDrive ? 'Google Drive' : (hasServer ? 'Server' : 'Not uploaded');
+    final badgeColor = hasDrive
+        ? AppTheme.emerald
+        : (hasServer ? AppTheme.periwinkleDark : AppTheme.amberFg);
     return InkWell(
       onTap: (hasDrive || hasServer)
-          ? () async {
-              final ok = await PersistenceRepository()
-                  .openOrDownloadMaterial(m, download: hasServer);
-              if (!ok && mounted) {
-                _showCoordinatorMessage('Opening "${m.title}"...');
-              }
-            }
+          ? () => showDocumentPreviewDialog(context, m)
           : null,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
@@ -572,32 +572,54 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
                       Flexible(
                         child: Text(m.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-                      if (hasDrive || hasServer) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: (hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark)
-                                .withAlpha(22),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            hasDrive ? 'Google Drive' : 'Server',
-                            style: GoogleFonts.plusJakartaSans(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark,
-                            ),
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withAlpha(22),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: badgeColor,
                           ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
                   Text('$courseName · ${m.size} · ${m.downloads} downloads', style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted)),
                 ],
               ),
             ),
-            Icon(hasDrive ? Icons.open_in_new_rounded : Icons.download_outlined, size: 16, color: hasDrive ? AppTheme.emerald : AppTheme.muted),
+            if (hasDrive || hasServer) ...[
+              IconButton(
+                tooltip: 'View',
+                onPressed: () => showDocumentPreviewDialog(context, m),
+                icon: const Icon(Icons.visibility_outlined, size: 17),
+                color: AppTheme.inkSoft,
+                visualDensity: VisualDensity.compact,
+              ),
+              IconButton(
+                tooltip: 'Download',
+                onPressed: () async {
+                  final res = await PersistenceRepository()
+                      .accessMaterial(m, download: true);
+                  if (!mounted) return;
+                  _showCoordinatorMessage(res.message);
+                },
+                icon: Icon(
+                  hasDrive
+                      ? Icons.open_in_new_rounded
+                      : Icons.download_outlined,
+                  size: 17,
+                ),
+                color: hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ],
         ),
       ),
@@ -1087,13 +1109,30 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
 
     final repo = PersistenceRepository();
     String? storagePath;
-    if (picked?.bytes != null) {
+    if (picked != null) {
+      if (picked.bytes == null || picked.bytes!.isEmpty) {
+        if (mounted) {
+          _showCoordinatorMessage(
+            'Could not read "${picked.name}". Please pick a non-empty file and try again.',
+          );
+        }
+        return;
+      }
       storagePath = await repo.uploadDocumentToServer(
         courseCode: course.id,
+        courseTitle: course.title,
         fileName: fileTitle,
-        bytes: picked!.bytes!,
+        bytes: picked.bytes!,
         mimeType: picked.mimeType,
       );
+      if (storagePath == null) {
+        if (mounted) {
+          _showCoordinatorMessage(
+            'Upload failed: ${PersistenceRepository.lastUploadError ?? 'Please check your connection and try again.'}',
+          );
+        }
+        return;
+      }
     }
 
     final added = CourseMaterial(
@@ -1346,13 +1385,30 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
 
     final repo = PersistenceRepository();
     String? storagePath;
-    if (picked?.bytes != null) {
+    if (picked != null) {
+      if (picked.bytes == null || picked.bytes!.isEmpty) {
+        if (mounted) {
+          _showCoordinatorMessage(
+            'Could not read "${picked.name}". Please pick a non-empty file and try again.',
+          );
+        }
+        return;
+      }
       storagePath = await repo.uploadDocumentToServer(
         courseCode: course.id,
+        courseTitle: course.title,
         fileName: title,
-        bytes: picked!.bytes!,
+        bytes: picked.bytes!,
         mimeType: picked.mimeType,
       );
+      if (storagePath == null) {
+        if (mounted) {
+          _showCoordinatorMessage(
+            'Upload failed: ${PersistenceRepository.lastUploadError ?? 'Please check your connection and try again.'}',
+          );
+        }
+        return;
+      }
     }
 
     final tsId = 'ts-${DateTime.now().millisecondsSinceEpoch}';
