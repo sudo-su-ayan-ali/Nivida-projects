@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/theme/app_theme.dart';
-import 'package:shikshahub/widgets/shared_widgets.dart';
+import 'master_admin_components.dart';
 
 class CoordinatorCoursesTable extends StatelessWidget {
   final List<Coordinator> coordinatorList;
@@ -17,38 +17,73 @@ class CoordinatorCoursesTable extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.ink.withAlpha(8)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(
-              'Courses Across Coordinators',
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+      child: LayoutBuilder(
+        builder: (ctx, c) {
+          final compact = c.maxWidth < 540;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Courses Across Coordinators',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Enrollment & revenue contribution by faculty',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: AppTheme.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    MasterPillBadge(
+                      label: '${coordinatorList.length} total',
+                      color: AppTheme.periwinkleDark,
+                      backgroundColor: AppTheme.lavender,
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(flex: 3, child: _headerCell('Coordinator')),
-                Expanded(flex: 1, child: _headerCell('Students')),
-                Expanded(flex: 1, child: _headerCell('Courses')),
-                Expanded(flex: 2, child: _headerCell('Revenue')),
-                Expanded(flex: 1, child: _headerCell('Status')),
-              ],
-            ),
-          ),
-          Divider(color: AppTheme.ink.withAlpha(8), height: 1),
-          ...coordinatorList.map((c) => _buildRow(c)),
-        ],
+              if (!compact) ...[
+                Container(
+                  color: AppTheme.creamDark,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(flex: 3, child: _headerCell('COORDINATOR')),
+                      Expanded(flex: 1, child: _headerCell('STD.')),
+                      Expanded(flex: 1, child: _headerCell('CRS.')),
+                      Expanded(flex: 2, child: _headerCell('REVENUE')),
+                      Expanded(flex: 2, child: _headerCell('STATUS')),
+                    ],
+                  ),
+                ),
+                for (final coord in coordinatorList) _buildDesktopRow(coord),
+              ] else
+                for (final coord in coordinatorList) _buildCompactRow(coord),
+            ],
+          );
+        },
       ),
     );
   }
@@ -56,27 +91,30 @@ class CoordinatorCoursesTable extends StatelessWidget {
   Widget _headerCell(String label) {
     return Text(
       label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
       style: GoogleFonts.plusJakartaSans(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
+        fontSize: 10,
+        fontWeight: FontWeight.w800,
         color: AppTheme.muted,
-        letterSpacing: 0.05,
+        letterSpacing: 0.6,
       ),
     );
   }
 
-  Widget _buildRow(Coordinator c) {
-    final badgeColor = switch (c.status) {
-      'Active' => AppTheme.emerald,
-      'On Leave' => AppTheme.amber,
-      'Suspended' => AppTheme.rose,
-      _ => AppTheme.muted,
-    };
+  Color _statusColor(String status) => switch (status) {
+        'Active' => AppTheme.emerald,
+        'On Leave' => AppTheme.amberFg,
+        'Suspended' => AppTheme.rose,
+        _ => AppTheme.muted,
+      };
 
+  Widget _buildDesktopRow(Coordinator c) {
+    final badgeColor = _statusColor(c.status);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
       decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(5))),
+        border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(6))),
       ),
       child: Row(
         children: [
@@ -85,8 +123,8 @@ class CoordinatorCoursesTable extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: 34,
+                  height: 34,
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [AppTheme.periwinkle, AppTheme.lavender],
@@ -97,7 +135,7 @@ class CoordinatorCoursesTable extends StatelessWidget {
                   child: Text(
                     c.avatar,
                     style: GoogleFonts.plusJakartaSans(
-                      fontSize: 12,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w800,
                       color: AppTheme.navy,
                     ),
@@ -110,22 +148,22 @@ class CoordinatorCoursesTable extends StatelessWidget {
                     children: [
                       Text(
                         c.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: AppTheme.ink,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         c.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 11,
                           color: AppTheme.muted,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -138,7 +176,7 @@ class CoordinatorCoursesTable extends StatelessWidget {
             child: Text(
               '${c.studentsCount}',
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: AppTheme.ink,
               ),
@@ -149,7 +187,7 @@ class CoordinatorCoursesTable extends StatelessWidget {
             child: Text(
               '${c.coursesCount}',
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.inkSoft,
               ),
@@ -159,30 +197,97 @@ class CoordinatorCoursesTable extends StatelessWidget {
             flex: 2,
             child: Text(
               formatINR(c.revenueFromCourses),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.ink,
               ),
             ),
           ),
           Expanded(
-            flex: 1,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: badgeColor.withAlpha(15),
-                borderRadius: BorderRadius.circular(6),
+            flex: 2,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: MasterPillBadge(label: c.status, color: badgeColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCompactRow(Coordinator c) {
+    final badgeColor = _statusColor(c.status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: AppTheme.ink.withAlpha(6))),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [AppTheme.periwinkle, AppTheme.lavender],
               ),
-              child: Text(
-                c.status,
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: badgeColor,
-                ),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            alignment: Alignment.center,
+            child: Text(
+              c.avatar,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.navy,
               ),
             ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  c.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                Text(
+                  '${c.studentsCount} std · ${c.coursesCount} courses',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11.5,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                formatINR(c.revenueFromCourses),
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+              const SizedBox(height: 3),
+              MasterPillBadge(label: c.status, color: badgeColor),
+            ],
           ),
         ],
       ),

@@ -6,6 +6,7 @@ import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/widgets/responsive.dart';
+import 'master_admin_components.dart';
 import 'master_course_card.dart';
 
 class MasterCoursesSection extends StatefulWidget {
@@ -104,6 +105,13 @@ class _MasterCoursesSectionState extends State<MasterCoursesSection> {
     }
   }
 
+  String get _selectedFilterLabel => switch (widget.selectedFilter) {
+        CourseType.animation => 'Animation',
+        CourseType.standard => 'Standard',
+        CourseType.live => 'Live',
+        null => 'All',
+      };
+
   @override
   Widget build(BuildContext context) {
     RealtimeSyncService? realtime;
@@ -122,100 +130,124 @@ class _MasterCoursesSectionState extends State<MasterCoursesSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                'All Courses',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                  letterSpacing: -0.02,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      'All Courses',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        color: AppTheme.ink,
+                        letterSpacing: -0.02,
+                      ),
+                    ),
+                    MasterPillBadge(
+                      label: '${filteredCourses.length} shown',
+                      color: AppTheme.periwinkleDark,
+                      backgroundColor: AppTheme.lavender,
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 3),
+                Text(
+                  '${filteredCourses.length} courses across ${coordinators.length} coordinators',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
             ),
             ElevatedButton.icon(
               onPressed: () => _openCourseEditor(),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.navy,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Add Course'),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${filteredCourses.length} courses across ${coordinators.length} coordinators',
-          style: GoogleFonts.plusJakartaSans(
-            fontSize: 13,
-            color: AppTheme.muted,
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.ink.withAlpha(9)),
           ),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _TypeFilterChip(
-                  label: 'All',
-                  active: widget.selectedFilter == null,
-                  onTap: () => widget.onFilterChanged(null),
-                ),
-                _TypeFilterChip(
-                  label: 'Animation',
-                  active: widget.selectedFilter == CourseType.animation,
-                  onTap: () => widget.onFilterChanged(CourseType.animation),
-                ),
-                _TypeFilterChip(
-                  label: 'Standard',
-                  active: widget.selectedFilter == CourseType.standard,
-                  onTap: () => widget.onFilterChanged(CourseType.standard),
-                ),
-                _TypeFilterChip(
-                  label: 'Live',
-                  active: widget.selectedFilter == CourseType.live,
-                  onTap: () => widget.onFilterChanged(CourseType.live),
-                ),
-              ],
-            ),
-            SizedBox(
-              width: 240,
-              child: TextField(
-                onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: InputDecoration(
-                  hintText: 'Search courses or instructors...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    color: AppTheme.muted,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    size: 18,
-                    color: AppTheme.muted,
-                  ),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MasterFilterChipStrip(
+                options: const ['All', 'Animation', 'Standard', 'Live'],
+                selected: _selectedFilterLabel,
+                onSelected: (label) {
+                  final next = switch (label) {
+                    'Animation' => CourseType.animation,
+                    'Standard' => CourseType.standard,
+                    'Live' => CourseType.live,
+                    _ => null,
+                  };
+                  widget.onFilterChanged(next);
+                },
+              ),
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  decoration: InputDecoration(
+                    hintText: 'Search courses or instructors...',
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppTheme.muted,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: AppTheme.muted,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.creamDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         if (filteredCourses.isEmpty)
@@ -224,8 +256,8 @@ class _MasterCoursesSectionState extends State<MasterCoursesSection> {
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.ink.withAlpha(8)),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.ink.withAlpha(9)),
             ),
             child: Column(
               children: [
@@ -260,7 +292,7 @@ class _MasterCoursesSectionState extends State<MasterCoursesSection> {
               final width = constraints.maxWidth;
               final columns = width >= 980
                   ? 3
-                  : width >= 650
+                  : width >= 620
                       ? 2
                       : 1;
               const gap = 14.0;
@@ -325,7 +357,8 @@ class _CourseEditorDialogState extends State<_CourseEditorDialog> {
     _subtitleCtrl = TextEditingController(text: e?.subtitle ?? '');
     _categoryCtrl = TextEditingController(text: e?.category ?? 'Physics');
     _instructorCtrl = TextEditingController(
-      text: e?.instructor ?? (coordinators.isNotEmpty ? coordinators.first.name : ''),
+      text: e?.instructor ??
+          (coordinators.isNotEmpty ? coordinators.first.name : ''),
     );
     _priceCtrl = TextEditingController(text: e?.price.toString() ?? '2499');
     _lessonsCtrl = TextEditingController(text: e?.lessons.toString() ?? '24');
@@ -457,7 +490,7 @@ class _CourseEditorDialogState extends State<_CourseEditorDialog> {
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<CourseType>(
-                      value: _type,
+                      initialValue: _type,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Type'),
                       items: CourseType.values
@@ -476,7 +509,7 @@ class _CourseEditorDialogState extends State<_CourseEditorDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: DropdownButtonFormField<CourseLevel>(
-                      value: _level,
+                      initialValue: _level,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Level'),
                       items: CourseLevel.values
@@ -550,7 +583,8 @@ class _CourseEditorDialogState extends State<_CourseEditorDialog> {
                         style: TextButton.styleFrom(
                           foregroundColor: Colors.red.shade700,
                         ),
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                        icon:
+                            const Icon(Icons.delete_outline_rounded, size: 18),
                         label: const Text('Delete'),
                       )
                     else
@@ -567,8 +601,10 @@ class _CourseEditorDialogState extends State<_CourseEditorDialog> {
                           onPressed: _save,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppTheme.navy,
+                            foregroundColor: Colors.white,
                           ),
-                          child: Text(isEdit ? 'Save Changes' : 'Create Course'),
+                          child:
+                              Text(isEdit ? 'Save Changes' : 'Create Course'),
                         ),
                       ],
                     ),
@@ -600,48 +636,6 @@ class _DialogField extends StatelessWidget {
       controller: controller,
       keyboardType: keyboardType,
       decoration: InputDecoration(labelText: label),
-    );
-  }
-}
-
-class _TypeFilterChip extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  const _TypeFilterChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: active ? AppTheme.navy : Colors.white,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: active ? AppTheme.navy : AppTheme.ink.withAlpha(12),
-            ),
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: active ? Colors.white : AppTheme.inkSoft,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

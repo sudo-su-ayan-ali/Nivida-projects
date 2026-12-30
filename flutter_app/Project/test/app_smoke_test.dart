@@ -16,6 +16,7 @@ import 'package:shikshahub/screens/Register%20screen/login_sheet.dart';
 import 'package:shikshahub/screens/admin/admin_screen.dart';
 import 'package:shikshahub/screens/coordinator/coordinator_screen.dart';
 import 'package:shikshahub/screens/landing/checkout_sheet.dart';
+import 'package:shikshahub/screens/master_admin/master_admin_screen .dart';
 import 'package:shikshahub/screens/master_admin/widgets/invite_coordinator_sheet.dart';
 import 'package:shikshahub/screens/master_admin/widgets/master_coordinators_section.dart';
 import 'package:shikshahub/screens/master_admin/widgets/master_courses_section.dart';
@@ -1735,6 +1736,130 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Admin Operations Overview'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned MasterAdminScreen switches across all 6 desktop tabs without overflow',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MasterAdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Master Admin Command Center'), findsOneWidget);
+      expect(find.text('Org Snapshot'), findsOneWidget);
+      expect(find.text('Platform Revenue'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Courses'));
+      await tester.pumpAndSettle();
+      expect(find.text('All Courses'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Animation'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Coordinators'));
+      await tester.pumpAndSettle();
+      expect(find.text('Invite Coordinator'), findsOneWidget);
+      expect(find.text('Edit Password'), findsWidgets);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Analytics'));
+      await tester.pumpAndSettle();
+      expect(find.text('Revenue by Source'), findsOneWidget);
+      expect(find.text('Expenses Breakdown'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Settings'));
+      await tester.pumpAndSettle();
+      expect(find.text('Organization Profile'), findsOneWidget);
+      expect(find.text('Preferences'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Help'));
+      await tester.pumpAndSettle();
+      expect(find.text('Help & Support'), findsOneWidget);
+      expect(find.text('Frequently Asked Questions'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Redesigned MasterAdminScreen renders mobile navigation bar and drawer cleanly',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final nav = NavigationStore();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MasterAdminScreen(app: nav),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.text('Master Admin Command Center'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Courses'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('All Courses'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Team'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Invite Coordinator'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Stats'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Revenue by Source'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('Settings'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Organization Profile'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(Drawer),
+          matching: find.text('Help'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Help & Support'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

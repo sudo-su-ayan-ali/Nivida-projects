@@ -1,7 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/theme/app_theme.dart';
+import 'master_admin_components.dart';
 
 class MasterRevenueChart extends StatelessWidget {
   final List<double> monthlyRevenue;
@@ -28,52 +30,89 @@ class MasterRevenueChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final total = monthlyRevenue.fold<double>(0, (s, v) => s + v).round();
+    var peakIdx = 0;
+    for (var i = 1; i < monthlyRevenue.length; i++) {
+      if (monthlyRevenue[i] > monthlyRevenue[peakIdx]) peakIdx = i;
+    }
+    final peakMonth =
+        peakIdx < _months.length ? _months[peakIdx] : 'Dec';
+    final peakValue =
+        monthlyRevenue.isEmpty ? 0 : monthlyRevenue[peakIdx].round();
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.ink.withAlpha(8)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Platform Revenue',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-            ),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Platform Revenue',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Monthly platform revenue trend across all cohorts',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  MasterPillBadge(
+                    label: 'Annual ${formatINR(total)}',
+                    color: AppTheme.periwinkleDark,
+                    backgroundColor: AppTheme.lavender,
+                  ),
+                  MasterPillBadge(
+                    label: 'Peak $peakMonth · ${formatINR(peakValue)}',
+                    color: AppTheme.emerald,
+                  ),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Monthly platform revenue',
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 11,
-              color: AppTheme.muted,
-            ),
-          ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 24),
           SizedBox(
-            height: 280,
+            height: 260,
             child: BarChart(
               BarChartData(
                 minY: 0,
                 maxY: 100000,
                 alignment: BarChartAlignment.spaceAround,
-                groupsSpace: 12,
+                groupsSpace: 8,
                 gridData: FlGridData(
                   show: true,
                   drawVerticalLine: false,
                   horizontalInterval: 25000,
-                  getDrawingHorizontalLine: (value) {
-                    return FlLine(
-                      color: AppTheme.ink.withAlpha(8),
-                      strokeWidth: 1,
-                    );
-                  },
+                  getDrawingHorizontalLine: (value) => FlLine(
+                    color: AppTheme.ink.withAlpha(8),
+                    strokeWidth: 1,
+                    dashArray: const [4, 4],
+                  ),
                 ),
                 borderData: FlBorderData(show: false),
                 titlesData: FlTitlesData(
@@ -86,7 +125,7 @@ class MasterRevenueChart extends StatelessWidget {
                   leftTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
-                      reservedSize: 52,
+                      reservedSize: 48,
                       interval: 25000,
                       getTitlesWidget: (value, meta) {
                         final text = value == 0
@@ -95,9 +134,9 @@ class MasterRevenueChart extends StatelessWidget {
                         return Text(
                           text,
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 9,
+                            fontSize: 10,
                             color: AppTheme.muted,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         );
                       },
@@ -112,14 +151,18 @@ class MasterRevenueChart extends StatelessWidget {
                         if (index < 0 || index >= _months.length) {
                           return const SizedBox();
                         }
+                        final isPeak = index == peakIdx;
                         return Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Text(
                             _months[index],
                             style: GoogleFonts.plusJakartaSans(
-                              fontSize: 9,
-                              color: AppTheme.muted,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 10,
+                              color: isPeak
+                                  ? AppTheme.periwinkleDark
+                                  : AppTheme.muted,
+                              fontWeight:
+                                  isPeak ? FontWeight.w800 : FontWeight.w500,
                             ),
                           ),
                         );
@@ -129,27 +172,45 @@ class MasterRevenueChart extends StatelessWidget {
                 ),
                 barGroups: List.generate(
                   monthlyRevenue.length,
-                  (index) => BarChartGroupData(
-                    x: index,
-                    barsSpace: 0,
-                    barRods: [
-                      BarChartRodData(
-                        toY: monthlyRevenue[index],
-                        width: 24,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(6),
+                  (index) {
+                    final isPeak = index == peakIdx;
+                    return BarChartGroupData(
+                      x: index,
+                      barsSpace: 0,
+                      barRods: [
+                        BarChartRodData(
+                          toY: monthlyRevenue[index],
+                          width: 18,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(8),
+                          ),
+                          gradient: LinearGradient(
+                            begin: Alignment.bottomCenter,
+                            end: Alignment.topCenter,
+                            colors: isPeak
+                                ? const [
+                                    AppTheme.navy,
+                                    AppTheme.periwinkleDark,
+                                  ]
+                                : const [
+                                    AppTheme.periwinkle,
+                                    AppTheme.violetFg,
+                                  ],
+                          ),
                         ),
-                        color: AppTheme.violetFg,
-                      ),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                 ),
                 barTouchData: BarTouchData(
                   enabled: true,
                   touchTooltipData: BarTouchTooltipData(
                     getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                      final m = group.x < _months.length
+                          ? _months[group.x]
+                          : '';
                       return BarTooltipItem(
-                        '₹${rod.toY.toInt()}',
+                        '$m · ${formatINR(rod.toY.toInt())}',
                         GoogleFonts.plusJakartaSans(
                           color: Colors.white,
                           fontSize: 11,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/theme/app_theme.dart';
+import 'master_admin_components.dart';
 
 class CoordinatorsOverviewCard extends StatelessWidget {
   final List<Coordinator> coordinatorList;
@@ -19,33 +20,59 @@ class CoordinatorsOverviewCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.ink.withAlpha(8)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  'Coordinators',
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Coordinators',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
                   ),
-                ),
+                  Text(
+                    'Quick payroll & login snapshot',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
               ),
               ElevatedButton.icon(
                 onPressed: onInviteCoordinator,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.navy,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
                 icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
                 label: const Text('Invite Coordinator'),
               ),
             ],
           ),
           const SizedBox(height: 16),
-          ...coordinatorList.take(4).map((c) => _buildMiniCard(c)),
+          for (final c in coordinatorList.take(4)) _buildMiniCard(c),
         ],
       ),
     );
@@ -54,38 +81,60 @@ class CoordinatorsOverviewCard extends StatelessWidget {
   Widget _buildMiniCard(Coordinator c) {
     final payoutColor = switch (c.payoutStatus) {
       'Paid' => AppTheme.emerald,
-      'Pending' => AppTheme.amber,
+      'Pending' => AppTheme.amberFg,
       'Processing' => AppTheme.periwinkleDark,
       _ => AppTheme.muted,
+    };
+    final statusColor = switch (c.status) {
+      'Active' => AppTheme.emerald,
+      'On Leave' => AppTheme.amberFg,
+      _ => AppTheme.rose,
     };
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: AppTheme.creamDark,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppTheme.periwinkle, AppTheme.lavender],
+          Stack(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppTheme.periwinkle, AppTheme.lavender],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  c.avatar,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.navy,
+                  ),
+                ),
               ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              c.avatar,
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.navy,
+              Positioned(
+                right: -1,
+                bottom: -1,
+                child: Container(
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    color: statusColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppTheme.creamDark, width: 2),
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -94,43 +143,31 @@ class CoordinatorsOverviewCard extends StatelessWidget {
               children: [
                 Text(
                   c.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 14,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: AppTheme.ink,
                   ),
                 ),
                 Text(
-                  '${c.email} · ${c.coursesCount} courses · ${c.studentsCount} students',
+                  '${c.coursesCount} courses · ${c.studentsCount} students',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: AppTheme.muted,
                   ),
                 ),
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: payoutColor.withAlpha(15),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.payments_outlined, size: 12, color: payoutColor),
-                const SizedBox(width: 4),
-                Text(
-                  c.payoutStatus,
-                  style: GoogleFonts.plusJakartaSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: payoutColor,
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(width: 8),
+          MasterPillBadge(
+            label: c.payoutStatus,
+            color: payoutColor,
+            icon: Icons.payments_outlined,
           ),
         ],
       ),

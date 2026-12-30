@@ -7,8 +7,8 @@ import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/widgets/responsive.dart';
-import 'package:shikshahub/widgets/shared_widgets.dart';
 import 'coordinator_detail_card.dart';
+import 'master_admin_components.dart';
 
 class MasterCoordinatorsSection extends StatefulWidget {
   final VoidCallback onInviteCoordinator;
@@ -153,113 +153,149 @@ class _MasterCoordinatorsSectionState extends State<MasterCoordinatorsSection> {
     }
 
     final filtered = _filteredCoordinators;
+    final activeCount = coordinators.where((c) => c.status == 'Active').length;
+    final leaveCount = coordinators.where((c) => c.status == 'On Leave').length;
+    final paidCount =
+        coordinators.where((c) => c.payoutStatus == 'Paid').length;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Expanded(
-              child: Text(
-                'Coordinators',
-                style: GoogleFonts.plusJakartaSans(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                  letterSpacing: -0.02,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Coordinators',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: AppTheme.ink,
+                    letterSpacing: -0.02,
+                  ),
                 ),
-              ),
+                const SizedBox(height: 3),
+                Text(
+                  '${filtered.length} of ${coordinators.length} coordinators • Manage logins, payouts & leaves',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ],
             ),
             ElevatedButton.icon(
               onPressed: widget.onInviteCoordinator,
-              icon: const Icon(Icons.person_add_alt_1_rounded, size: 16),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppTheme.navy,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 13,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.person_add_alt_1_rounded, size: 17),
               label: const Text('Invite Coordinator'),
             ),
           ],
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${filtered.length} of ${coordinators.length} coordinators • Manage courses, payouts, and leaves',
-          style: GoogleFonts.plusJakartaSans(fontSize: 13, color: AppTheme.muted),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 12,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: ['All', 'Active', 'On Leave', 'Suspended'].map((label) {
-                final active = _statusFilter == label;
-                return Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => setState(() => _statusFilter = label),
-                    borderRadius: BorderRadius.circular(999),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 160),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: active ? AppTheme.navy : Colors.white,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: active
-                              ? AppTheme.navy
-                              : AppTheme.ink.withAlpha(12),
-                        ),
-                      ),
-                      child: Text(
-                        label,
-                        style: GoogleFonts.plusJakartaSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: active ? Colors.white : AppTheme.inkSoft,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
+        const SizedBox(height: 18),
+        MasterKpiGrid(
+          items: [
+            (
+              label: 'Total Team',
+              value: '${coordinators.length}',
+              delta: null,
+              icon: Icons.groups_rounded,
+              color: AppTheme.periwinkleDark,
+              positive: true,
             ),
-            SizedBox(
-              width: 240,
-              child: TextField(
-                onChanged: (val) => setState(() => _searchQuery = val),
-                decoration: InputDecoration(
-                  hintText: 'Search name, email, or course...',
-                  hintStyle: GoogleFonts.plusJakartaSans(
-                    fontSize: 13,
-                    color: AppTheme.muted,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    size: 18,
-                    color: AppTheme.muted,
-                  ),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: AppTheme.ink.withAlpha(12)),
+            (
+              label: 'Active',
+              value: '$activeCount',
+              delta: 'On duty',
+              icon: Icons.check_circle_rounded,
+              color: AppTheme.emerald,
+              positive: true,
+            ),
+            (
+              label: 'On Leave',
+              value: '$leaveCount',
+              delta: leaveCount > 0 ? 'Away' : null,
+              icon: Icons.beach_access_rounded,
+              color: AppTheme.amberFg,
+              positive: leaveCount == 0,
+            ),
+            (
+              label: 'Payroll Paid',
+              value: '$paidCount/${coordinators.length}',
+              delta: paidCount == coordinators.length ? 'Clear' : 'Pending',
+              icon: Icons.payments_rounded,
+              color: AppTheme.violet,
+              positive: paidCount == coordinators.length,
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.ink.withAlpha(9)),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              MasterFilterChipStrip(
+                options: const ['All', 'Active', 'On Leave', 'Suspended'],
+                selected: _statusFilter,
+                onSelected: (label) => setState(() => _statusFilter = label),
+              ),
+              SizedBox(
+                width: 260,
+                child: TextField(
+                  onChanged: (val) => setState(() => _searchQuery = val),
+                  decoration: InputDecoration(
+                    hintText: 'Search name, email, or course...',
+                    hintStyle: GoogleFonts.plusJakartaSans(
+                      fontSize: 13,
+                      color: AppTheme.muted,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      size: 18,
+                      color: AppTheme.muted,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    filled: true,
+                    fillColor: AppTheme.creamDark,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 20),
         if (filtered.isEmpty)
@@ -268,8 +304,8 @@ class _MasterCoordinatorsSectionState extends State<MasterCoordinatorsSection> {
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppTheme.ink.withAlpha(8)),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.ink.withAlpha(9)),
             ),
             child: Column(
               children: [
@@ -299,14 +335,13 @@ class _MasterCoordinatorsSectionState extends State<MasterCoordinatorsSection> {
             ),
           )
         else
-          ...filtered.map(
-            (coordinator) => CoordinatorDetailCard(
+          for (final coordinator in filtered)
+            CoordinatorDetailCard(
               coordinator: coordinator,
               onProcessPayout: () => _handleProcessPayout(coordinator),
               onViewProfile: () => _openProfileDialog(coordinator),
               onEditPassword: () => _openEditPasswordDialog(coordinator),
             ),
-          ),
       ],
     );
   }
@@ -419,7 +454,7 @@ class _CoordinatorProfileDialogState extends State<_CoordinatorProfileDialog> {
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<String>(
-                value: _status,
+                initialValue: _status,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Status'),
                 items: ['Active', 'On Leave', 'Suspended']
@@ -522,6 +557,7 @@ class _CoordinatorProfileDialogState extends State<_CoordinatorProfileDialog> {
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.navy,
+                        foregroundColor: Colors.white,
                       ),
                       child: const Text('Save Changes'),
                     ),

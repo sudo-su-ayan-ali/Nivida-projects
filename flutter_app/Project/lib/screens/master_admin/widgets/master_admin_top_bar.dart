@@ -5,13 +5,13 @@ import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
 
 class MasterAdminDesktopTopBar extends StatelessWidget {
-  final String title;
+  final String eyebrow;
   final String subtitle;
   final NavigationStore app;
 
   const MasterAdminDesktopTopBar({
     super.key,
-    required this.title,
+    required this.eyebrow,
     required this.subtitle,
     required this.app,
   });
@@ -19,56 +19,63 @@ class MasterAdminDesktopTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
       decoration: BoxDecoration(
-        color: AppTheme.cream,
+        color: Colors.white.withAlpha(220),
         border: Border(bottom: BorderSide(color: AppTheme.ink.withAlpha(8))),
       ),
       child: Row(
         children: [
           InkWell(
             onTap: app.goLanding,
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(12),
             child: Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: AppTheme.ink.withAlpha(15)),
+                color: AppTheme.creamDark,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.ink.withAlpha(10)),
               ),
               alignment: Alignment.center,
               child: const Icon(
-                Icons.arrow_back_rounded,
+                Icons.home_rounded,
                 size: 18,
                 color: AppTheme.ink,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  eyebrow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 20,
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
-                    letterSpacing: -0.02,
+                    color: AppTheme.periwinkleDark,
+                    letterSpacing: 0.7,
                   ),
                 ),
+                const SizedBox(height: 1),
                 Text(
                   subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.plusJakartaSans(
-                    fontSize: 12,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                     color: AppTheme.muted,
                   ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 10),
           const NotificationBell(),
         ],
       ),
@@ -80,11 +87,15 @@ class MasterAdminMobileAppBar extends StatelessWidget
     implements PreferredSizeWidget {
   final String title;
   final NavigationStore app;
+  final bool helpActive;
+  final VoidCallback onOpenHelp;
 
   const MasterAdminMobileAppBar({
     super.key,
     required this.title,
     required this.app,
+    required this.helpActive,
+    required this.onOpenHelp,
   });
 
   @override
@@ -101,17 +112,45 @@ class MasterAdminMobileAppBar extends StatelessWidget
           onPressed: () => Scaffold.of(ctx).openDrawer(),
         ),
       ),
-      title: Text(
-        title,
-        style: GoogleFonts.plusJakartaSans(
-          fontSize: 18,
-          fontWeight: FontWeight.w800,
-          color: AppTheme.ink,
-        ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          Text(
+            'GreenField Institute · Master Admin',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 11,
+              color: AppTheme.muted,
+            ),
+          ),
+        ],
       ),
       actions: [
+        IconButton(
+          tooltip: 'Support Center',
+          onPressed: onOpenHelp,
+          style: helpActive
+              ? IconButton.styleFrom(backgroundColor: AppTheme.lavender)
+              : null,
+          icon: Icon(
+            helpActive ? Icons.help_rounded : Icons.help_outline_rounded,
+            color: helpActive ? AppTheme.periwinkleDark : AppTheme.ink,
+            size: 21,
+          ),
+        ),
         const NotificationBell(),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
       ],
     );
   }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/theme/app_theme.dart';
-import 'package:shikshahub/widgets/shared_widgets.dart';
 
 class DonutBreakdownCard extends StatelessWidget {
   final String title;
@@ -23,8 +22,8 @@ class DonutBreakdownCard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.ink.withAlpha(8)),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.ink.withAlpha(9)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -32,18 +31,18 @@ class DonutBreakdownCard extends StatelessWidget {
           Text(
             title,
             style: GoogleFonts.plusJakartaSans(
-              fontSize: 17,
+              fontSize: 16.5,
               fontWeight: FontWeight.w800,
               color: AppTheme.ink,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           Center(
             child: SizedBox(
-              width: 180,
-              height: 180,
+              width: 176,
+              height: 176,
               child: CustomPaint(
-                size: const Size(180, 180),
+                size: const Size(176, 176),
                 painter: _DonutChartPainter(
                   sources: sources,
                   totalAmount: totalAmount,
@@ -51,40 +50,44 @@ class DonutBreakdownCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 20),
-          ...sources.map(
-            (source) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+          const SizedBox(height: 18),
+          for (final source in sources)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
                   Container(
-                    width: 12,
-                    height: 12,
+                    width: 11,
+                    height: 11,
                     decoration: BoxDecoration(
                       color: source.color,
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 11),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Text(
-                              source.label,
-                              style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.ink,
+                            Expanded(
+                              child: Text(
+                                source.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppTheme.ink,
+                                ),
                               ),
                             ),
-                            const Spacer(),
+                            const SizedBox(width: 8),
                             Text(
                               formatINR(source.amount),
                               style: GoogleFonts.plusJakartaSans(
-                                fontSize: 13,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w800,
                                 color: AppTheme.ink,
                               ),
@@ -93,21 +96,23 @@ class DonutBreakdownCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
+                          borderRadius: BorderRadius.circular(999),
                           child: LinearProgressIndicator(
-                            value: source.percentage / 100,
+                            value: (source.percentage / 100)
+                                .clamp(0.0, 1.0)
+                                .toDouble(),
                             minHeight: 6,
-                            backgroundColor: AppTheme.ink.withAlpha(8),
+                            backgroundColor: AppTheme.creamDark,
                             valueColor: AlwaysStoppedAnimation<Color>(
                               source.color,
                             ),
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 3),
                         Text(
-                          '${source.percentage.toStringAsFixed(1)}%',
+                          '${source.percentage.toStringAsFixed(1)}% of total',
                           style: GoogleFonts.plusJakartaSans(
-                            fontSize: 11,
+                            fontSize: 10.5,
                             color: AppTheme.muted,
                           ),
                         ),
@@ -117,7 +122,6 @@ class DonutBreakdownCard extends StatelessWidget {
                 ],
               ),
             ),
-          ),
         ],
       ),
     );
@@ -137,20 +141,27 @@ class _DonutChartPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
-    final innerRadius = radius * 0.6;
+    final innerRadius = radius * 0.64;
     final totalPct = sources.fold(0.0, (sum, item) => sum + item.percentage);
 
     double startAngle = -math.pi / 2;
+    final dividerPaint = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5;
+
     for (final source in sources) {
       final sweepAngle =
           totalPct == 0 ? 0.0 : (source.percentage / totalPct) * 2 * math.pi;
+      final rect = Rect.fromCircle(center: center, radius: radius);
       canvas.drawArc(
-        Rect.fromCircle(center: center, radius: radius),
+        rect,
         startAngle,
         sweepAngle,
         true,
         Paint()..color = source.color,
       );
+      canvas.drawArc(rect, startAngle, sweepAngle, true, dividerPaint);
       startAngle += sweepAngle;
     }
 
@@ -160,7 +171,7 @@ class _DonutChartPainter extends CustomPainter {
       text: TextSpan(
         text: formatINR(totalAmount),
         style: GoogleFonts.plusJakartaSans(
-          fontSize: 15,
+          fontSize: 14.5,
           fontWeight: FontWeight.w900,
           color: AppTheme.ink,
         ),
@@ -171,20 +182,24 @@ class _DonutChartPainter extends CustomPainter {
       canvas,
       Offset(
         center.dx - amountPainter.width / 2,
-        center.dy - amountPainter.height / 2 - 8,
+        center.dy - amountPainter.height / 2 - 7,
       ),
     );
 
     final labelPainter = TextPainter(
       text: TextSpan(
         text: 'Total',
-        style: GoogleFonts.plusJakartaSans(fontSize: 11, color: AppTheme.muted),
+        style: GoogleFonts.plusJakartaSans(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppTheme.muted,
+        ),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
     labelPainter.paint(
       canvas,
-      Offset(center.dx - labelPainter.width / 2, center.dy + 4),
+      Offset(center.dx - labelPainter.width / 2, center.dy + 6),
     );
   }
 
