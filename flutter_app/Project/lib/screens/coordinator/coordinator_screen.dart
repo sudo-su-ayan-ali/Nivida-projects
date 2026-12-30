@@ -10,7 +10,6 @@ import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/platform_features_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/state/navigation_state.dart';
-import 'package:shikshahub/utils/browser_open.dart';
 import 'package:shikshahub/utils/file_picker_helper.dart';
 import 'package:shikshahub/widgets/responsive.dart';
 import 'package:shikshahub/widgets/shared_widgets.dart';
@@ -526,9 +525,18 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         icon = Icons.play_circle_outline;
         color = AppTheme.periwinkleDark;
         break;
+      case 'photo':
+      case 'image':
+        icon = Icons.image_outlined;
+        color = AppTheme.violet;
+        break;
       case 'assignment':
         icon = Icons.assignment_outlined;
         color = AppTheme.amber;
+        break;
+      case 'test':
+        icon = Icons.quiz_outlined;
+        color = AppTheme.coral;
         break;
       default:
         icon = Icons.note_outlined;
@@ -536,11 +544,16 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     }
     final hasDrive =
         m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
+    final hasServer =
+        m.storagePath != null && m.storagePath!.trim().isNotEmpty;
     return InkWell(
-      onTap: hasDrive
-          ? () {
-              PersistenceRepository().recordMaterialDownload(m.id);
-              openUrlInNewTab(m.externalUrl!);
+      onTap: (hasDrive || hasServer)
+          ? () async {
+              final ok = await PersistenceRepository()
+                  .openOrDownloadMaterial(m, download: hasServer);
+              if (!ok && mounted) {
+                _showCoordinatorMessage('Opening "${m.title}"...');
+              }
             }
           : null,
       borderRadius: BorderRadius.circular(12),
@@ -559,20 +572,21 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
                       Flexible(
                         child: Text(m.title, style: GoogleFonts.plusJakartaSans(fontSize: 13, fontWeight: FontWeight.w600, color: AppTheme.ink), maxLines: 1, overflow: TextOverflow.ellipsis),
                       ),
-                      if (hasDrive) ...[
+                      if (hasDrive || hasServer) ...[
                         const SizedBox(width: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                           decoration: BoxDecoration(
-                            color: AppTheme.emerald.withAlpha(22),
+                            color: (hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark)
+                                .withAlpha(22),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            'Google Drive',
+                            hasDrive ? 'Google Drive' : 'Server',
                             style: GoogleFonts.plusJakartaSans(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.emerald,
+                              color: hasDrive ? AppTheme.emerald : AppTheme.periwinkleDark,
                             ),
                           ),
                         ),
@@ -794,14 +808,36 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         ),
         const SizedBox(height: 24),
         // Upload section
-        _buildSectionTitle('Upload Content', 'Upload videos, notes, or materials for this course'),
+        _buildSectionTitle(
+          'Upload Content',
+          'Small documents (≤ 10 MB) upload to server; videos, photos & large files use Google Drive',
+        ),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (ctx, c) {
             final buttons = [
-              _uploadButton(course, 'Upload Video', 'video', Icons.videocam_outlined, AppTheme.periwinkleDark),
               _uploadButton(course, 'Upload Notes', 'notes', Icons.note_add_outlined, AppTheme.emerald),
               _uploadButton(course, 'Upload Material', 'pdf', Icons.upload_file_outlined, AppTheme.amber),
+              ElevatedButton.icon(
+                onPressed: () => _openShareDriveLinkDialog(
+                  course,
+                  initialType: 'video',
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.periwinkleDark.withAlpha(15),
+                  foregroundColor: AppTheme.periwinkleDark,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.perm_media_outlined, size: 18),
+                label: Text(
+                  'Video / Photo (Drive)',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ];
             if (c.maxWidth < 520) {
               return Wrap(
@@ -986,10 +1022,25 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
   ) async {
     String? fileTitle;
     String? fileSize;
+    PickedFileResult? picked;
 
     try {
-      final picked = await pickMaterialFromDevice(materialType);
+      picked = await pickMaterialFromDevice(materialType);
       if (picked == null) return;
+      if (picked.shouldUseGoogleDrive) {
+        if (!mounted) return;
+        _showCoordinatorMessage(
+          'Videos, photos, and files over 10 MB are hosted on Google Drive. Paste the Drive link below.',
+        );
+        await _openShareDriveLinkDialog(
+          course,
+          initialType: materialType == 'video'
+              ? 'video'
+              : (picked.isImageOrVideo ? 'photo' : materialType),
+          initialTitle: picked.name,
+        );
+        return;
+      }
       fileTitle = picked.name;
       fileSize = picked.sizeLabel;
     } on MissingPluginException {
@@ -1034,6 +1085,17 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       fileSize = values[1].trim().isEmpty ? '1.0 MB' : values[1].trim();
     }
 
+    final repo = PersistenceRepository();
+    String? storagePath;
+    if (picked?.bytes != null) {
+      storagePath = await repo.uploadDocumentToServer(
+        courseCode: course.id,
+        fileName: fileTitle,
+        bytes: picked!.bytes!,
+        mimeType: picked.mimeType,
+      );
+    }
+
     final added = CourseMaterial(
       id: 'mat-${DateTime.now().millisecondsSinceEpoch}',
       title: fileTitle,
@@ -1041,6 +1103,9 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       size: fileSize,
       uploadedOn: 'Today',
       downloads: 0,
+      storagePath: storagePath,
+      mimeType: picked?.mimeType,
+      sizeBytes: picked?.sizeBytes,
     );
 
     _replaceAssignedCourse(
@@ -1060,18 +1125,31 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         emoji: course.emoji,
       ),
     );
-    PersistenceRepository().saveCourseMaterial(
+    await repo.saveCourseMaterial(
       courseIdOrTitle: course.id,
       courseTitle: course.title,
       material: added,
     );
-    _showCoordinatorMessage('Uploaded "${added.title}" to ${course.title}.');
+    if (mounted) {
+      _showCoordinatorMessage(
+        storagePath != null
+            ? 'Uploaded "${added.title}" to server — students can now download it.'
+            : 'Uploaded "${added.title}" to ${course.title}.',
+      );
+    }
   }
 
-  Future<void> _openShareDriveLinkDialog(AssignedCourse course) async {
+  Future<void> _openShareDriveLinkDialog(
+    AssignedCourse course, {
+    String initialType = 'notes',
+    String initialTitle = '',
+  }) async {
     final res = await showDialog<({String type, String title, String url})>(
       context: context,
-      builder: (_) => const _ShareDriveLinkDialog(),
+      builder: (_) => _ShareDriveLinkDialog(
+        initialType: initialType,
+        initialTitle: initialTitle,
+      ),
     );
     if (res == null || !mounted) return;
 
@@ -1126,13 +1204,13 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
     );
     if (values == null || values[0].trim().isEmpty) return;
     final nextTitle = values[0].trim();
-    final nextCat = values[1].trim();
+    final nextCat = values[1].trim().isEmpty ? course.category : values[1].trim();
 
     _replaceAssignedCourse(
       AssignedCourse(
         id: course.id,
         title: nextTitle,
-        category: nextCat.isEmpty ? course.category : nextCat,
+        category: nextCat,
         videoCount: course.videoCount,
         totalVideos: course.totalVideos,
         studentsCount: course.studentsCount,
@@ -1145,7 +1223,29 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         emoji: course.emoji,
       ),
     );
-    _showCoordinatorMessage('Updated "$nextTitle".');
+
+    final repo = PersistenceRepository();
+    final matchIdx = courses.indexWhere(
+      (c) =>
+          c.id == course.id ||
+          c.title.toLowerCase() == course.title.toLowerCase(),
+    );
+    if (matchIdx != -1) {
+      final updatedCourse = courses[matchIdx].copyWith(
+        title: nextTitle,
+        category: nextCat,
+      );
+      courses[matchIdx] = updatedCourse;
+      await repo.upsertPlatformCourse(updatedCourse);
+    }
+    await repo.notifyCourseUpdated(
+      courseIdOrTitle: course.id,
+      courseTitle: nextTitle,
+      summary: 'Course details updated ($nextTitle · $nextCat).',
+    );
+    if (mounted) {
+      _showCoordinatorMessage('Updated "$nextTitle" & synced with students.');
+    }
   }
 
   Future<void> _openCreateTestDialog(AssignedCourse course) async {
@@ -1197,9 +1297,22 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
 
   Future<void> _uploadTestFile(AssignedCourse course) async {
     String? title;
+    PickedFileResult? picked;
     try {
-      final picked = await pickMaterialFromDevice('test');
+      picked = await pickMaterialFromDevice('test');
       if (picked == null) return;
+      if (picked.shouldUseGoogleDrive) {
+        if (!mounted) return;
+        _showCoordinatorMessage(
+          'Files over 10 MB should be shared via Google Drive link.',
+        );
+        await _openShareDriveLinkDialog(
+          course,
+          initialType: 'pdf',
+          initialTitle: picked.name,
+        );
+        return;
+      }
       title = picked.name;
     } on MissingPluginException {
       if (!mounted) return;
@@ -1231,8 +1344,20 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       title = values[0].trim();
     }
 
+    final repo = PersistenceRepository();
+    String? storagePath;
+    if (picked?.bytes != null) {
+      storagePath = await repo.uploadDocumentToServer(
+        courseCode: course.id,
+        fileName: title,
+        bytes: picked!.bytes!,
+        mimeType: picked.mimeType,
+      );
+    }
+
+    final tsId = 'ts-${DateTime.now().millisecondsSinceEpoch}';
     final created = TestSeriesInfo(
-      id: 'ts-${DateTime.now().millisecondsSinceEpoch}',
+      id: tsId,
       title: title,
       questions: 25,
       duration: '45 min',
@@ -1240,6 +1365,19 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
       attempts: 0,
       status: 'scheduled',
       avgScore: 0,
+      storagePath: storagePath,
+    );
+
+    final mat = CourseMaterial(
+      id: 'mat-$tsId',
+      title: title,
+      type: 'test',
+      size: picked?.sizeLabel ?? 'Server Doc',
+      uploadedOn: 'Today',
+      downloads: 0,
+      storagePath: storagePath,
+      mimeType: picked?.mimeType,
+      sizeBytes: picked?.sizeBytes,
     );
 
     _replaceAssignedCourse(
@@ -1253,14 +1391,25 @@ class _CoordinatorScreenState extends State<CoordinatorScreen> {
         activeStudents: course.activeStudents,
         avgProgress: course.avgProgress,
         testSeriesCount: course.testSeriesCount + 1,
-        materials: course.materials,
+        materials: [mat, ...course.materials],
         students: course.students,
         testSeries: [created, ...course.testSeries],
         emoji: course.emoji,
       ),
     );
-    PersistenceRepository().upsertTestSeries(courseTitle: course.title, item: created);
-    _showCoordinatorMessage('Uploaded test "${created.title}".');
+    await repo.upsertTestSeries(
+      courseTitle: course.title,
+      item: created,
+      courseId: course.id,
+    );
+    await repo.saveCourseMaterial(
+      courseIdOrTitle: course.id,
+      courseTitle: course.title,
+      material: mat,
+    );
+    if (mounted) {
+      _showCoordinatorMessage('Uploaded test "${created.title}".');
+    }
   }
 
   void _openQuestionBankDialog(AssignedCourse course) {
@@ -2321,17 +2470,32 @@ class _CoordinatorFieldsDialogState extends State<_CoordinatorFieldsDialog> {
 }
 
 class _ShareDriveLinkDialog extends StatefulWidget {
-  const _ShareDriveLinkDialog();
+  final String initialType;
+  final String initialTitle;
+  const _ShareDriveLinkDialog({
+    this.initialType = 'notes',
+    this.initialTitle = '',
+  });
 
   @override
   State<_ShareDriveLinkDialog> createState() => _ShareDriveLinkDialogState();
 }
 
 class _ShareDriveLinkDialogState extends State<_ShareDriveLinkDialog> {
-  final _titleCtrl = TextEditingController();
+  late final TextEditingController _titleCtrl;
   final _urlCtrl = TextEditingController();
-  String _selectedType = 'notes';
+  late String _selectedType;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleCtrl = TextEditingController(text: widget.initialTitle);
+    _selectedType = const {'notes', 'video', 'photo', 'pdf', 'assignment'}
+            .contains(widget.initialType)
+        ? widget.initialType
+        : 'notes';
+  }
 
   @override
   void dispose() {
@@ -2372,8 +2536,9 @@ class _ShareDriveLinkDialogState extends State<_ShareDriveLinkDialog> {
               ),
               items: const [
                 DropdownMenuItem(value: 'notes', child: Text('Notes / Study Guide')),
-                DropdownMenuItem(value: 'video', child: Text('Recorded Lecture Video')),
-                DropdownMenuItem(value: 'pdf', child: Text('Course Material / PDF')),
+                DropdownMenuItem(value: 'video', child: Text('Recorded Lecture Video (Drive)')),
+                DropdownMenuItem(value: 'photo', child: Text('Photo / Diagram Image (Drive)')),
+                DropdownMenuItem(value: 'pdf', child: Text('Large Course Material / PDF (Drive)')),
                 DropdownMenuItem(value: 'assignment', child: Text('Assignment / Practice Sheet')),
               ],
               onChanged: (v) {

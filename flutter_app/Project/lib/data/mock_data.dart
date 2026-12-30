@@ -254,6 +254,8 @@ class Resource {
   final String uploadedOn;
   final String module;
   final String? externalUrl;
+  final String? storagePath;
+  final String? courseCode;
   const Resource({
     required this.id,
     required this.title,
@@ -262,6 +264,8 @@ class Resource {
     required this.uploadedOn,
     required this.module,
     this.externalUrl,
+    this.storagePath,
+    this.courseCode,
   });
 }
 
@@ -1467,11 +1471,14 @@ class AssignedCourse {
 class CourseMaterial {
   final String id;
   final String title;
-  final String type; // pdf, video, notes, assignment
+  final String type; // pdf, video, photo, notes, assignment, test
   final String size;
   final String uploadedOn;
   final int downloads;
   final String? externalUrl;
+  final String? storagePath;
+  final String? mimeType;
+  final int? sizeBytes;
   const CourseMaterial({
     required this.id,
     required this.title,
@@ -1480,6 +1487,9 @@ class CourseMaterial {
     required this.uploadedOn,
     required this.downloads,
     this.externalUrl,
+    this.storagePath,
+    this.mimeType,
+    this.sizeBytes,
   });
 }
 
@@ -1505,6 +1515,7 @@ class TestSeriesInfo {
   final String status; // draft | scheduled | live | completed
   final double avgScore;
   final String? resourceUrl;
+  final String? storagePath;
   const TestSeriesInfo({
     required this.id,
     required this.title,
@@ -1515,6 +1526,7 @@ class TestSeriesInfo {
     required this.status,
     required this.avgScore,
     this.resourceUrl,
+    this.storagePath,
   });
 }
 

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../data/mock_data.dart';
+import 'package:shikshahub/models/ai_3d_model.dart';
 import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/platform_features_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
@@ -36,6 +37,9 @@ class _StudentDashboardState extends State<StudentDashboard>
     with WidgetsBindingObserver {
   String _languageCode = 'en';
   List<Map<String, dynamic>> _remoteWorkshops = [];
+  List<({CourseMaterial material, String courseTitle, String courseCode})>
+      _enrolledMaterials = [];
+  List<Ai3dModel> _enrolled3dModels = [];
   int _lastSyncedRevision = -1;
   Timer? _autoSyncTimer;
 
@@ -68,11 +72,22 @@ class _StudentDashboardState extends State<StudentDashboard>
   }
 
   Future<void> _refreshDashboardData() async {
-    await PersistenceRepository().syncPlatformCourses();
+    final repo = PersistenceRepository();
+    await repo.syncPlatformCourses();
     await _loadRemoteWorkshops();
     try {
       await widget.enrollments.refreshEnrollments();
     } catch (_) {}
+    final enrolledIds =
+        widget.enrollments.enrolled.map((e) => e.courseId).toList();
+    final mats = await repo.fetchEnrolledMaterials(enrolledIds);
+    final models3d = await repo.fetchEnrolled3dModels(enrolledIds);
+    if (mounted) {
+      setState(() {
+        _enrolledMaterials = mats;
+        _enrolled3dModels = models3d;
+      });
+    }
   }
 
   Future<void> _loadRemoteWorkshops() async {
@@ -235,6 +250,43 @@ class _StudentDashboardState extends State<StudentDashboard>
     if (mounted) {
       _refreshDashboardData();
     }
+  }
+
+  List<({Resource resource, CourseMaterial? material})>
+      get _combinedDashboardResources {
+    final seen = <String>{};
+    final out = <({Resource resource, CourseMaterial? material})>[];
+
+    for (final item in _enrolledMaterials) {
+      final m = item.material;
+      if (!seen.add(m.id)) continue;
+      final hasDrive =
+          m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
+      final hasServer =
+          m.storagePath != null && m.storagePath!.trim().isNotEmpty;
+      out.add((
+        resource: Resource(
+          id: m.id,
+          title: m.title,
+          type: m.type == 'video' ? 'recording' : m.type,
+          size: m.size,
+          uploadedOn: m.uploadedOn,
+          module: hasDrive
+              ? '${item.courseTitle} · Google Drive'
+              : (hasServer ? '${item.courseTitle} · Server' : item.courseTitle),
+          externalUrl: m.externalUrl,
+          storagePath: m.storagePath,
+          courseCode: item.courseCode,
+        ),
+        material: m,
+      ));
+    }
+
+    for (final r in resources) {
+      if (!seen.add(r.id)) continue;
+      out.add((resource: r, material: null));
+    }
+    return out;
   }
 
   String get _studentDisplayName {
@@ -471,16 +523,115 @@ class _StudentDashboardState extends State<StudentDashboard>
                     final item = enrolled[i];
                     final course = findCourse(item.courseId);
                     if (course == null) return const SizedBox.shrink();
+                    final count3d = _enrolled3dModels
+                        .where((m) => m.courseCode == course.id)
+                        .length;
                     return _EnrolledCourseTile(
                       course: course,
                       progress: item.progress,
                       lastAccessed: item.lastAccessed,
+                      model3dCount: count3d,
                       onOpenPlayer: () =>
                           widget.session.openCoursePlayer(course.id),
                     );
                   },
                 ),
               ),
+              if (_enrolled3dModels.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: _sectionHeader(
+                    'Interactive 3D Lab',
+                    'Step-by-step 3D diagrams published for your courses',
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 148,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      itemCount: _enrolled3dModels.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (ctx, i) {
+                        final model = _enrolled3dModels[i];
+                        return InkWell(
+                          onTap: () => widget.session.openCoursePlayer(
+                            model.courseCode,
+                            model3dId: model.id,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          child: Container(
+                            width: 240,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.navy,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: AppTheme.periwinkle.withAlpha(90),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.view_in_ar_rounded,
+                                      size: 16,
+                                      color: AppTheme.periwinkle,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '3D INTERACTIVE',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.periwinkle,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  model.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                const Spacer(),
+                                Row(
+                                  children: [
+                                    Text(
+                                      '${model.steps.length} steps',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      'Interact →',
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.emerald,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
               SliverToBoxAdapter(
                 child: _sectionHeader(
                   'Recommended for You',
@@ -510,16 +661,23 @@ class _StudentDashboardState extends State<StudentDashboard>
               SliverToBoxAdapter(
                 child: _sectionHeader(
                   'Resource Library',
-                  'PDFs, recordings & assignments',
+                  'Server docs, Google Drive videos/photos & question papers',
                 ),
               ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                sliver: SliverList.separated(
-                  itemCount: resources.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (ctx, i) =>
-                      _ResourceTile(resource: resources[i]),
+                sliver: Builder(
+                  builder: (ctx) {
+                    final combined = _combinedDashboardResources;
+                    return SliverList.separated(
+                      itemCount: combined.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (ctx, i) => _ResourceTile(
+                        resource: combined[i].resource,
+                        material: combined[i].material,
+                      ),
+                    );
+                  },
                 ),
               ),
               SliverToBoxAdapter(
@@ -859,12 +1017,14 @@ class _EnrolledCourseTile extends StatelessWidget {
   final Course course;
   final int progress;
   final String lastAccessed;
+  final int model3dCount;
   final VoidCallback onOpenPlayer;
 
   const _EnrolledCourseTile({
     required this.course,
     required this.progress,
     required this.lastAccessed,
+    this.model3dCount = 0,
     required this.onOpenPlayer,
   });
 
@@ -917,6 +1077,38 @@ class _EnrolledCourseTile extends StatelessWidget {
                       color: AppTheme.muted,
                     ),
                   ),
+                  if (model3dCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.violetBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.view_in_ar_rounded,
+                            size: 12,
+                            color: AppTheme.violetFg,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$model3dCount 3D Interactive ${model3dCount == 1 ? 'Model' : 'Models'}',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.violetFg,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Row(
                     children: [
@@ -1044,14 +1236,21 @@ class _RecommendedCard extends StatelessWidget {
 
 class _ResourceTile extends StatelessWidget {
   final Resource resource;
-  const _ResourceTile({required this.resource});
+  final CourseMaterial? material;
+  const _ResourceTile({required this.resource, this.material});
 
   IconData get _icon {
     switch (resource.type) {
       case 'pdf':
         return Icons.picture_as_pdf_outlined;
       case 'recording':
+      case 'video':
         return Icons.play_circle_outline;
+      case 'photo':
+      case 'image':
+        return Icons.image_outlined;
+      case 'test':
+        return Icons.quiz_outlined;
       case 'assignment':
         return Icons.assignment_outlined;
       default:
@@ -1064,12 +1263,51 @@ class _ResourceTile extends StatelessWidget {
       case 'pdf':
         return AppTheme.rose;
       case 'recording':
+      case 'video':
         return AppTheme.coral;
+      case 'photo':
+      case 'image':
+        return AppTheme.violet;
+      case 'test':
+        return AppTheme.periwinkleDark;
       case 'assignment':
         return AppTheme.amber;
       default:
         return AppTheme.emerald;
     }
+  }
+
+  Future<void> _handleOpen(BuildContext context, {required bool download}) async {
+    final mat = material ??
+        CourseMaterial(
+          id: resource.id,
+          title: resource.title,
+          type: resource.type,
+          size: resource.size,
+          uploadedOn: resource.uploadedOn,
+          downloads: 0,
+          externalUrl: resource.externalUrl,
+          storagePath: resource.storagePath,
+        );
+    final ok = await PersistenceRepository().openOrDownloadMaterial(
+      mat,
+      download: download,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            ok
+                ? (download
+                    ? 'Downloading "${resource.title}"...'
+                    : 'Opening "${resource.title}"...')
+                : 'Downloaded "${resource.title}"',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -1087,7 +1325,7 @@ class _ResourceTile extends StatelessWidget {
               style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w800),
             ),
             content: Text(
-              'Module: ${resource.module}\nType: ${resource.type.toUpperCase()}\nSize: ${resource.size}\nUploaded: ${resource.uploadedOn}',
+              'Source: ${resource.module}\nType: ${resource.type.toUpperCase()}\nSize: ${resource.size}\nUploaded: ${resource.uploadedOn}',
               style: GoogleFonts.plusJakartaSans(fontSize: 13, height: 1.5),
             ),
             actions: [
@@ -1095,15 +1333,18 @@ class _ResourceTile extends StatelessWidget {
                 onPressed: () => Navigator.of(ctx).pop(),
                 child: const Text('Close'),
               ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _handleOpen(context, download: false);
+                },
+                icon: const Icon(Icons.visibility_outlined, size: 16),
+                label: const Text('View'),
+              ),
               ElevatedButton.icon(
                 onPressed: () {
                   Navigator.of(ctx).pop();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Downloaded "${resource.title}"'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  _handleOpen(context, download: true);
                 },
                 icon: const Icon(Icons.download_rounded, size: 16),
                 label: const Text('Download'),

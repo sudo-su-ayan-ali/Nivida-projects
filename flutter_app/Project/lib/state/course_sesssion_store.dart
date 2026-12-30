@@ -15,21 +15,29 @@ class CourseSessionStore extends ChangeNotifier {
   String? _activeCourseId;
   int _activeLessonIndex = 0;
   String? _checkoutCourseId;
+  String? _initial3dModelId;
 
   String? get activeCourseId => _activeCourseId;
   int get activeLessonIndex => _activeLessonIndex;
   String? get checkoutCourseId => _checkoutCourseId;
+  String? get initial3dModelId => _initial3dModelId;
 
-  void openCoursePlayer(String courseId) {
+  void openCoursePlayer(String courseId, {String? model3dId}) {
     _activeCourseId = courseId;
     _activeLessonIndex = 0;
+    _initial3dModelId = model3dId;
     _navigation.setView(AppView.studentDashboard);
     notifyListeners();
+  }
+
+  void clearInitial3dModel() {
+    _initial3dModelId = null;
   }
 
   void closeCoursePlayer() {
     if (_activeCourseId == null) return;
     _activeCourseId = null;
+    _initial3dModelId = null;
     notifyListeners();
   }
 

@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/models/ai_3d_model.dart';
+import 'package:shikshahub/utils/browser_open.dart';
 
 /// Unified persistence & synchronization layer across Student, Coordinator,
 /// Admin, and Master Admin dashboards, including external Google Drive links.
@@ -9,8 +12,11 @@ class PersistenceRepository {
 
   final SupabaseClient? _explicitClient;
   static const _fallbackTenantId = 'a9e8454f-ac6d-485b-9957-96edb0d2cfd4';
+  static const courseMaterialsBucket = 'course-materials';
   static final Set<String> pausedCourseIds = {};
   static final Map<String, List<Ai3dModel>> course3dModels = {};
+  static final Map<String, List<CourseMaterial>> localUploadedMaterials = {};
+  static final Map<String, List<TestSeriesInfo>> localTestSeries = {};
 
   SupabaseClient? get _clientOrNull {
     if (_explicitClient != null) return _explicitClient;
@@ -93,16 +99,23 @@ class PersistenceRepository {
   }
 
   String _courseCodeForTitle(String title, [String? explicitCode]) {
-    if (explicitCode != null && explicitCode.isNotEmpty) return explicitCode;
-    final lower = title.toLowerCase();
-    if (lower.contains('mechanics') || lower.contains('physics')) return 'c1';
-    if (lower.contains('chemistry') || lower.contains('optics')) return 'c2';
-    if (lower.contains('biology')) return 'c3';
-    if (lower.contains('algebra') || lower.contains('math')) return 'c4';
+    final lower = title.trim().toLowerCase();
     for (final c in courses) {
-      if (c.title.toLowerCase() == lower) return c.id;
+      if (explicitCode != null && c.id == explicitCode) return c.id;
+      if (lower.isNotEmpty && c.title.toLowerCase() == lower) return c.id;
     }
-    return 'c1';
+    if (explicitCode != null && explicitCode.isNotEmpty) {
+      if (explicitCode.startsWith('c')) return explicitCode;
+    }
+    if (lower.contains('mechanics')) return 'c1';
+    if (lower.contains('organic chemistry') || lower.contains('chemistry')) return 'c2';
+    if (lower.contains('cell biology') || lower.contains('biology')) return 'c3';
+    if (lower.contains('algebra')) return 'c4';
+    if (lower.contains('history')) return 'c5';
+    if (lower.contains('python')) return 'c6';
+    if (lower.contains('trigonometry')) return 'c7';
+    if (lower.contains('economics')) return 'c8';
+    return explicitCode != null && explicitCode.isNotEmpty ? explicitCode : 'c1';
   }
 
   // ===========================================================================
@@ -192,6 +205,29 @@ class PersistenceRepository {
         courses
           ..clear()
           ..addAll(loaded);
+        for (final c in loaded) {
+          final acIdx = assignedCourses.indexWhere(
+            (ac) => ac.id == c.id || ac.title.toLowerCase() == c.title.toLowerCase(),
+          );
+          if (acIdx != -1) {
+            final ac = assignedCourses[acIdx];
+            assignedCourses[acIdx] = AssignedCourse(
+              id: ac.id,
+              title: c.title,
+              category: c.category,
+              videoCount: ac.videoCount,
+              totalVideos: ac.totalVideos,
+              studentsCount: ac.studentsCount,
+              activeStudents: ac.activeStudents,
+              avgProgress: ac.avgProgress,
+              testSeriesCount: ac.testSeriesCount,
+              materials: ac.materials,
+              students: ac.students,
+              testSeries: ac.testSeries,
+              emoji: c.emoji,
+            );
+          }
+        }
       }
       return true;
     } catch (_) {
@@ -303,35 +339,171 @@ class PersistenceRepository {
   }
 
   // ===========================================================================
-  // 2. COURSE MATERIALS & GOOGLE DRIVE LINKS (Coordinator <-> Student)
+  // 2. COURSE MATERIALS, SERVER DOCUMENTS & GOOGLE DRIVE LINKS
   // ===========================================================================
 
-  Future<List<CourseMaterial>> fetchCourseMaterials({String? courseCode}) async {
+  /// Uploads a small document (<= 10 MB) to Supabase Storage `course-materials`
+  /// and returns its storage object path.
+  Future<String?> uploadDocumentToServer({
+    required String courseCode,
+    required String fileName,
+    required Uint8List bytes,
+    String mimeType = 'application/octet-stream',
+  }) async {
     final client = _clientOrNull;
-    if (client == null || client.auth.currentSession == null) return [];
+    if (client == null || client.auth.currentSession == null) return null;
+    try {
+      final tenantId = await _resolveTenantId(client);
+      final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final path =
+          '$tenantId/$courseCode/${DateTime.now().millisecondsSinceEpoch}_$safeName';
+      await client.storage.from(courseMaterialsBucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(contentType: mimeType, upsert: true),
+          );
+      return path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  CourseMaterial _materialFromRow(Map<String, dynamic> r) {
+    return CourseMaterial(
+      id: r['id'].toString(),
+      title: (r['title'] ?? 'Resource').toString(),
+      type: (r['material_type'] ?? 'pdf').toString(),
+      size: (r['file_size'] ?? 'Document').toString(),
+      uploadedOn: (r['created_at']?.toString().split('T').first) ?? 'Today',
+      downloads: (r['downloads'] as num?)?.toInt() ?? 0,
+      externalUrl: r['external_url']?.toString(),
+      storagePath: r['storage_path']?.toString(),
+      mimeType: r['mime_type']?.toString(),
+      sizeBytes: (r['size_bytes'] as num?)?.toInt(),
+    );
+  }
+
+  Future<List<CourseMaterial>> fetchCourseMaterials({
+    String? courseCode,
+    String? courseTitle,
+  }) async {
+    final code = _courseCodeForTitle(courseTitle ?? '', courseCode);
+    final local = List<CourseMaterial>.from(localUploadedMaterials[code] ?? const []);
+    final client = _clientOrNull;
+    if (client == null || client.auth.currentSession == null) return local;
     try {
       var query = client.from('course_materials').select();
       if (courseCode != null && courseCode.isNotEmpty) {
-        query = query.eq('course_code', courseCode);
+        query = query.eq('course_code', code);
       }
       final rows = await query.order('created_at', ascending: false);
-      return rows
-          .map<CourseMaterial>(
-            (r) => CourseMaterial(
-              id: r['id'].toString(),
-              title: (r['title'] ?? 'Resource').toString(),
-              type: (r['material_type'] ?? 'pdf').toString(),
-              size: (r['file_size'] ?? 'Google Drive').toString(),
-              uploadedOn:
-                  (r['created_at']?.toString().split('T').first) ?? 'Today',
-              downloads: (r['downloads'] as num?)?.toInt() ?? 0,
-              externalUrl: r['external_url']?.toString(),
-            ),
-          )
-          .toList();
+      final remote = rows.map<CourseMaterial>(_materialFromRow).toList();
+      final seen = remote.map((m) => m.id).toSet();
+      return [...remote, ...local.where((m) => !seen.contains(m.id))];
     } catch (_) {
-      return [];
+      return local;
     }
+  }
+
+  Future<List<({CourseMaterial material, String courseTitle, String courseCode})>>
+      fetchEnrolledMaterials(List<String> courseCodes) async {
+    final out =
+        <({CourseMaterial material, String courseTitle, String courseCode})>[];
+    final seenIds = <String>{};
+
+    final client = _clientOrNull;
+    if (client != null &&
+        client.auth.currentSession != null &&
+        courseCodes.isNotEmpty) {
+      try {
+        final rows = await client
+            .from('course_materials')
+            .select()
+            .inFilter('course_code', courseCodes)
+            .order('created_at', ascending: false);
+        for (final r in rows) {
+          final m = _materialFromRow(r);
+          if (!seenIds.add(m.id)) continue;
+          out.add((
+            material: m,
+            courseTitle: (r['course_title'] ?? 'Course').toString(),
+            courseCode: (r['course_code'] ?? 'c1').toString(),
+          ));
+        }
+      } catch (_) {}
+    }
+
+    for (final code in courseCodes) {
+      final title = findCourse(code)?.title ?? 'Course';
+      for (final m in localUploadedMaterials[code] ?? const <CourseMaterial>[]) {
+        if (!seenIds.add(m.id)) continue;
+        out.add((material: m, courseTitle: title, courseCode: code));
+      }
+      for (final ac in assignedCourses) {
+        final acCode = _courseCodeForTitle(ac.title, ac.id);
+        if (acCode == code || ac.id == code) {
+          for (final m in ac.materials) {
+            if (!seenIds.add(m.id)) continue;
+            out.add((material: m, courseTitle: ac.title, courseCode: code));
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /// Opens or downloads a Coordinator-uploaded resource (server file or Google Drive link).
+  Future<bool> openOrDownloadMaterial(
+    CourseMaterial m, {
+    bool download = false,
+  }) async {
+    final hasDrive = m.externalUrl != null && m.externalUrl!.trim().isNotEmpty;
+    if (hasDrive) {
+      recordMaterialDownload(m.id);
+      final target = download
+          ? toDriveDirectDownloadUrl(m.externalUrl!)
+          : m.externalUrl!;
+      openUrlInNewTab(target);
+      return true;
+    }
+
+    final storagePath = m.storagePath;
+    final client = _clientOrNull;
+    if (storagePath != null &&
+        storagePath.isNotEmpty &&
+        client != null &&
+        client.auth.currentSession != null) {
+      recordMaterialDownload(m.id);
+      try {
+        if (download) {
+          final bytes = await client.storage
+              .from(courseMaterialsBucket)
+              .download(storagePath);
+          triggerBytesDownload(
+            bytes,
+            m.title,
+            m.mimeType ?? 'application/octet-stream',
+          );
+          return true;
+        }
+        final signedUrl = await client.storage
+            .from(courseMaterialsBucket)
+            .createSignedUrl(storagePath, 3600);
+        openUrlInNewTab(signedUrl);
+        return true;
+      } catch (_) {
+        try {
+          final signedUrl = await client.storage
+              .from(courseMaterialsBucket)
+              .createSignedUrl(storagePath, 3600);
+          openUrlInNewTab(signedUrl);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+    }
+    return false;
   }
 
   Future<void> syncAssignedCourseMaterials() async {
@@ -347,26 +519,15 @@ class PersistenceRepository {
       final byCourseCode = <String, List<CourseMaterial>>{};
       for (final r in rows) {
         final code = (r['course_code'] ?? 'c1').toString();
-        byCourseCode.putIfAbsent(code, () => []).add(
-              CourseMaterial(
-                id: r['id'].toString(),
-                title: (r['title'] ?? 'Resource').toString(),
-                type: (r['material_type'] ?? 'pdf').toString(),
-                size: (r['file_size'] ?? 'Google Drive').toString(),
-                uploadedOn:
-                    (r['created_at']?.toString().split('T').first) ?? 'Today',
-                downloads: (r['downloads'] as num?)?.toInt() ?? 0,
-                externalUrl: r['external_url']?.toString(),
-              ),
-            );
+        byCourseCode.putIfAbsent(code, () => []).add(_materialFromRow(r));
       }
 
       for (var i = 0; i < assignedCourses.length; i++) {
         final ac = assignedCourses[i];
-        final mappedCode = _courseCodeForTitle(ac.title);
+        final mappedCode = _courseCodeForTitle(ac.title, ac.id);
         final remoteMats = [
           ...?byCourseCode[ac.id],
-          ...?byCourseCode[mappedCode],
+          if (mappedCode != ac.id) ...?byCourseCode[mappedCode],
         ];
         if (remoteMats.isEmpty) continue;
 
@@ -399,11 +560,16 @@ class PersistenceRepository {
     required String courseTitle,
     required CourseMaterial material,
   }) async {
+    final courseCode = _courseCodeForTitle(courseTitle, courseIdOrTitle);
+    localUploadedMaterials
+        .putIfAbsent(courseCode, () => [])
+        ..removeWhere((m) => m.id == material.id)
+        ..insert(0, material);
+
     final client = _clientOrNull;
     if (client == null || client.auth.currentSession == null) return;
     try {
       final tenantId = await _resolveTenantId(client);
-      final courseCode = _courseCodeForTitle(courseTitle);
       final cleanUrl = normalizeResourceUrl(material.externalUrl);
       await client.from('course_materials').upsert({
         'id': material.id,
@@ -413,6 +579,9 @@ class PersistenceRepository {
         'title': material.title,
         'material_type': material.type,
         'external_url': cleanUrl,
+        'storage_path': material.storagePath,
+        'mime_type': material.mimeType,
+        'size_bytes': material.sizeBytes,
         'file_size': material.size,
         'downloads': material.downloads,
         'uploaded_by': client.auth.currentUser?.id,
@@ -422,7 +591,24 @@ class PersistenceRepository {
         'p_title': 'New ${material.type.toUpperCase()} added: $courseTitle',
         'p_body': cleanUrl != null
             ? '${material.title} is ready on Google Drive. Open course resources to view or download.'
-            : '${material.title} (${material.size}) was uploaded.',
+            : '${material.title} (${material.size}) was uploaded and is ready to download.',
+      });
+    } catch (_) {}
+  }
+
+  Future<void> notifyCourseUpdated({
+    required String courseIdOrTitle,
+    required String courseTitle,
+    required String summary,
+  }) async {
+    final client = _clientOrNull;
+    if (client == null || client.auth.currentSession == null) return;
+    try {
+      final courseCode = _courseCodeForTitle(courseTitle, courseIdOrTitle);
+      await client.rpc('notify_course_students', params: {
+        'p_course_code': courseCode,
+        'p_title': 'Course Updated: $courseTitle',
+        'p_body': summary,
       });
     } catch (_) {}
   }
@@ -549,27 +735,77 @@ class PersistenceRepository {
   Future<void> upsertTestSeries({
     required String courseTitle,
     required TestSeriesInfo item,
+    String? courseId,
   }) async {
+    final courseCode = _courseCodeForTitle(courseTitle, courseId);
+    localTestSeries
+        .putIfAbsent(courseCode, () => [])
+        ..removeWhere((t) => t.id == item.id)
+        ..insert(0, item);
+
     final client = _clientOrNull;
     if (client == null || client.auth.currentSession == null) return;
     try {
       final tenantId = await _resolveTenantId(client);
-      final courseCode = _courseCodeForTitle(courseTitle);
       final mins =
           int.tryParse(item.duration.replaceAll(RegExp(r'[^0-9]'), '')) ?? 45;
       await client.from('test_series_items').upsert({
         'id': item.id,
         'tenant_id': tenantId,
         'course_code': courseCode,
+        'course_title': courseTitle,
         'title': item.title,
         'questions_count': item.questions,
         'duration_minutes': mins,
         'scheduled_label': item.scheduledOn,
         'status': item.status,
         'resource_url': normalizeResourceUrl(item.resourceUrl),
+        'storage_path': item.storagePath,
         'created_by': client.auth.currentUser?.id,
       });
+      await client.rpc('notify_course_students', params: {
+        'p_course_code': courseCode,
+        'p_title': 'New Test / Question Paper: $courseTitle',
+        'p_body': '${item.title} (${item.questions} questions) is now available.',
+      });
     } catch (_) {}
+  }
+
+  Future<List<TestSeriesInfo>> fetchTestSeriesForCourse({
+    String? courseCode,
+    String? courseTitle,
+  }) async {
+    final code = _courseCodeForTitle(courseTitle ?? '', courseCode);
+    final local = List<TestSeriesInfo>.from(localTestSeries[code] ?? const []);
+    final client = _clientOrNull;
+    if (client == null || client.auth.currentSession == null) return local;
+    try {
+      final rows = await client
+          .from('test_series_items')
+          .select()
+          .eq('course_code', code)
+          .order('created_at', ascending: false);
+      final remote = rows
+          .map<TestSeriesInfo>(
+            (r) => TestSeriesInfo(
+              id: r['id'].toString(),
+              title: (r['title'] ?? 'Test Series').toString(),
+              questions: (r['questions_count'] as num?)?.toInt() ?? 25,
+              duration: '${(r['duration_minutes'] as num?)?.toInt() ?? 45} min',
+              scheduledOn: (r['scheduled_label'] ?? 'Upcoming').toString(),
+              attempts: 0,
+              status: (r['status'] ?? 'upcoming').toString(),
+              avgScore: 0,
+              resourceUrl: r['resource_url']?.toString(),
+              storagePath: r['storage_path']?.toString(),
+            ),
+          )
+          .toList();
+      final seen = remote.map((t) => t.id).toSet();
+      return [...remote, ...local.where((t) => !seen.contains(t.id))];
+    } catch (_) {
+      return local;
+    }
   }
 
   Future<void> syncAssignedTestSeries() async {
@@ -597,14 +833,18 @@ class PersistenceRepository {
                 status: (r['status'] ?? 'upcoming').toString(),
                 avgScore: 0,
                 resourceUrl: r['resource_url']?.toString(),
+                storagePath: r['storage_path']?.toString(),
               ),
             );
       }
 
       for (var i = 0; i < assignedCourses.length; i++) {
         final ac = assignedCourses[i];
-        final code = _courseCodeForTitle(ac.title);
-        final remote = [...?byCourse[ac.id], ...?byCourse[code]];
+        final code = _courseCodeForTitle(ac.title, ac.id);
+        final remote = [
+          ...?byCourse[ac.id],
+          if (code != ac.id) ...?byCourse[code],
+        ];
         if (remote.isEmpty) continue;
         final existingIds = remote.map((t) => t.id).toSet();
         assignedCourses[i] = AssignedCourse(
@@ -1002,9 +1242,7 @@ class PersistenceRepository {
     String? courseCode,
     String? courseTitle,
   }) async {
-    final code = courseCode != null && courseCode.startsWith('c')
-        ? courseCode
-        : _courseCodeForTitle(courseTitle ?? '');
+    final code = _courseCodeForTitle(courseTitle ?? '', courseCode);
     final local = List<Ai3dModel>.from(course3dModels[code] ?? const []);
 
     final client = _clientOrNull;
@@ -1048,14 +1286,51 @@ class PersistenceRepository {
     }
   }
 
+  Future<List<Ai3dModel>> fetchEnrolled3dModels(List<String> courseCodes) async {
+    final out = <Ai3dModel>[];
+    final seen = <String>{};
+    final client = _clientOrNull;
+
+    if (client != null &&
+        client.auth.currentSession != null &&
+        courseCodes.isNotEmpty) {
+      try {
+        final rows = await client
+            .from('ai_animated_models')
+            .select()
+            .inFilter('course_code', courseCodes)
+            .order('created_at', ascending: false);
+        for (final r in rows) {
+          final rawScene = r['scene_json'];
+          if (rawScene is Map) {
+            final model = Ai3dModel.fromSceneJson(
+              id: r['id'].toString(),
+              courseCode: (r['course_code'] ?? 'c1').toString(),
+              prompt: (r['prompt'] ?? '').toString(),
+              sceneJson: Map<String, dynamic>.from(rawScene),
+              createdAt:
+                  (r['created_at']?.toString().split('T').first) ?? 'Today',
+            );
+            if (seen.add(model.id)) out.add(model);
+          }
+        }
+      } catch (_) {}
+    }
+
+    for (final code in courseCodes) {
+      for (final m in course3dModels[code] ?? const <Ai3dModel>[]) {
+        if (seen.add(m.id)) out.add(m);
+      }
+    }
+    return out;
+  }
+
   Future<void> deleteAi3dModel({
     required String modelId,
     required String courseCode,
     String? courseTitle,
   }) async {
-    final code = courseCode.startsWith('c')
-        ? courseCode
-        : _courseCodeForTitle(courseTitle ?? '');
+    final code = _courseCodeForTitle(courseTitle ?? '', courseCode);
     course3dModels[code]?.removeWhere((m) => m.id == modelId);
     final client = _clientOrNull;
     if (client == null || client.auth.currentSession == null) return;

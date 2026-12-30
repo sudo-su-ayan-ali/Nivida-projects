@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shikshahub/data/mock_data.dart';
 import 'package:shikshahub/main.dart';
+import 'package:shikshahub/models/ai_3d_model.dart';
 import 'package:shikshahub/screens/student/course_player_screen.dart';
 import 'package:shikshahub/screens/student/student_dashboard.dart';
 import 'package:shikshahub/screens/student/student_live_room_screen.dart';
@@ -23,6 +26,7 @@ import 'package:shikshahub/screens/super_admin/widget/settings_section.dart';
 import 'package:shikshahub/state/course_sesssion_store.dart';
 import 'package:shikshahub/state/enrollment_state.dart';
 import 'package:shikshahub/state/navigation_state.dart';
+import 'package:shikshahub/utils/file_picker_helper.dart';
 
 void main() {
   testWidgets('ShikshaHubApp renders landing view', (WidgetTester tester) async {
@@ -786,7 +790,10 @@ void main() {
   testWidgets('Coordinator generates & publishes 3D model and Student interacts step-by-step',
       (WidgetTester tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 950));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(() {
+      PersistenceRepository.course3dModels.clear();
+      tester.binding.setSurfaceSize(null);
+    });
 
     PersistenceRepository.course3dModels.clear();
 
@@ -871,4 +878,193 @@ void main() {
       'https://demo.ngrok-free.dev/app/',
     );
   });
+
+  test('PickedFileResult routes small docs to server and media/large files to Drive', () {
+    const smallPdf = PickedFileResult(
+      name: 'kinematics_notes.pdf',
+      sizeLabel: '1.2 MB',
+      sizeBytes: 1200 * 1024,
+      extension: 'pdf',
+    );
+    expect(smallPdf.isImageOrVideo, isFalse);
+    expect(smallPdf.shouldUseGoogleDrive, isFalse);
+    expect(smallPdf.mimeType, 'application/pdf');
+
+    const videoFile = PickedFileResult(
+      name: 'lab_demo.mp4',
+      sizeLabel: '4.5 MB',
+      sizeBytes: 4500 * 1024,
+      extension: 'mp4',
+    );
+    expect(videoFile.isImageOrVideo, isTrue);
+    expect(videoFile.shouldUseGoogleDrive, isTrue);
+
+    const photoFile = PickedFileResult(
+      name: 'circuit_diagram.png',
+      sizeLabel: '800 KB',
+      sizeBytes: 800 * 1024,
+      extension: 'png',
+    );
+    expect(photoFile.isImageOrVideo, isTrue);
+    expect(photoFile.shouldUseGoogleDrive, isTrue);
+
+    const hugePdf = PickedFileResult(
+      name: 'full_textbook.pdf',
+      sizeLabel: '15.0 MB',
+      sizeBytes: kMaxServerDocumentBytes + 1,
+      extension: 'pdf',
+    );
+    expect(hugePdf.isImageOrVideo, isFalse);
+    expect(hugePdf.shouldUseGoogleDrive, isTrue);
+  });
+
+  testWidgets(
+    'Coordinator course updates, server docs, and 3D lab appear and download for students',
+    (WidgetTester tester) async {
+      PersistenceRepository.localUploadedMaterials.clear();
+      PersistenceRepository.localTestSeries.clear();
+      PersistenceRepository.course3dModels.clear();
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() {
+        PersistenceRepository.localUploadedMaterials.clear();
+        PersistenceRepository.localTestSeries.clear();
+        PersistenceRepository.course3dModels.clear();
+        tester.binding.setSurfaceSize(null);
+      });
+
+      final repo = PersistenceRepository();
+      final docBytes = Uint8List.fromList('Gauss Law Summary'.codeUnits);
+
+      await repo.saveCourseMaterial(
+        courseIdOrTitle: 'c1',
+        courseTitle: 'Physics Mechanics & Waves',
+        material: CourseMaterial(
+          id: 'mat-srv-1',
+          title: 'Gauss Law Notes.pdf',
+          type: 'notes',
+          size: '0.1 MB',
+          uploadedOn: 'Today',
+          downloads: 0,
+          storagePath: 'tenant-1/c1/gauss_law_notes.pdf',
+          mimeType: 'application/pdf',
+          sizeBytes: docBytes.length,
+        ),
+      );
+      await repo.upsertTestSeries(
+        courseId: 'c1',
+        courseTitle: 'Physics Mechanics & Waves',
+        item: const TestSeriesInfo(
+          id: 'test-srv-1',
+          title: 'Electrostatics Practice Paper.pdf',
+          questions: 20,
+          duration: '45 min',
+          scheduledOn: 'Available Now',
+          attempts: 0,
+          avgScore: 0,
+          status: 'live',
+          storagePath: 'tenant-1/c1/electrostatics_paper.pdf',
+        ),
+      );
+      await repo.saveAi3dModel(
+        courseTitle: 'Physics Mechanics & Waves',
+        model: Ai3dModel.fromPrompt(
+          id: '3d-phy-1',
+          courseCode: 'c1',
+          prompt: 'Electromagnetic induction Faraday coil and moving magnet',
+        ),
+      );
+
+      final nav = NavigationStore();
+      final enrollments = EnrollmentStore();
+      final session = CourseSessionStore(
+        navigation: nav,
+        enrollments: enrollments,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: nav),
+            ChangeNotifierProvider.value(value: enrollments),
+            ChangeNotifierProvider.value(value: session),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: StudentDashboard(
+                navigation: nav,
+                enrollments: enrollments,
+                session: session,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('1 3D Interactive Model'), findsOneWidget);
+
+      final dashScroll = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Interactive 3D Lab'),
+        300,
+        scrollable: dashScroll,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Interactive 3D Lab'), findsOneWidget);
+      expect(find.text("Electromagnetic Induction (Faraday's Law)"), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('Gauss Law Notes.pdf'),
+        300,
+        scrollable: dashScroll,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Gauss Law Notes.pdf'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Gauss Law Notes.pdf'));
+      await tester.pump();
+      await tester.tap(find.text('Gauss Law Notes.pdf'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('View'), findsOneWidget);
+      expect(find.text('Download'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
+      session.openCoursePlayer('c1');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CoursePlayerScreen(app: nav, app2: session, app3: enrollments),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Open 3D Lab (1)'), findsOneWidget);
+      expect(find.text('3D Lab (1)'), findsOneWidget);
+
+      await tester.tap(find.text('Resources'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('Gauss Law Notes.pdf'), findsOneWidget);
+      expect(find.byTooltip('View'), findsWidgets);
+      expect(find.byTooltip('Download'), findsWidgets);
+
+      final resourcesScroll = find.byType(Scrollable).last;
+      await tester.scrollUntilVisible(
+        find.text('Electrostatics Practice Paper.pdf'),
+        200,
+        scrollable: resourcesScroll,
+      );
+      await tester.pump();
+      expect(find.text('Electrostatics Practice Paper.pdf'), findsOneWidget);
+
+      await tester.tap(find.text('Open 3D Lab (1)'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('1. Stationary Magnet — Zero Flux Change'), findsOneWidget);
+    },
+  );
 }
