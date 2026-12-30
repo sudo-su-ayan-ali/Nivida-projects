@@ -1374,4 +1374,130 @@ void main() {
       expect(find.text('2. Magnet Enters Coil — Increasing Flux'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Master Admin can open Add Coordinator Login and enforce strong password',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (ctx) => Center(
+                child: ElevatedButton(
+                  onPressed: () => showInviteCoordinatorModal(
+                    ctx,
+                    onSent: () {},
+                  ),
+                  child: const Text('Open Add Modal'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open Add Modal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Coordinator & Login'), findsOneWidget);
+      expect(find.text('Login Password'), findsOneWidget);
+      expect(find.text('Password Strength'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'e.g., Dr. Priya Menon'),
+        'Dr. Kavita Rao',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'priya@greenfield.edu'),
+        'kavita@greenfield.edu',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Set strong initial password'),
+        'weak',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Re-enter login password'),
+        'weak',
+      );
+      await tester.ensureVisible(find.text('Create Coordinator Login'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Coordinator Login'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Password must satisfy all strength requirements below.'),
+        findsOneWidget,
+      );
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Set strong initial password'),
+        'StrongPass@123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Re-enter login password'),
+        'StrongPass@123',
+      );
+      await tester.ensureVisible(find.text('Create Coordinator Login'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create Coordinator Login'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Sign in as Master Admin to manage coordinator logins.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Master Admin Edit Password dialog validates strength and match',
+    (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: MasterCoordinatorsSection(
+                onInviteCoordinator: () {},
+                onProcessPayout: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Password'), findsWidgets);
+      await tester.tap(find.text('Edit Password').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Coordinator Password'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'New Password'),
+        'StrongPass@123',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Confirm Password'),
+        'Different@123',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(find.text('Passwords do not match.'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Confirm Password'),
+        'StrongPass@123',
+      );
+      await tester.tap(find.text('Update Password'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Sign in as Master Admin to manage coordinator logins.'),
+        findsOneWidget,
+      );
+    },
+  );
 }

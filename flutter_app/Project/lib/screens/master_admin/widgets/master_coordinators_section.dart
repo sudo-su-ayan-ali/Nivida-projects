@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:shikshahub/data/mock_data.dart';
+import 'package:shikshahub/screens/Register%20screen/Widgets/password_strength_checker.dart';
 import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/services/realtime_sync_service.dart';
 import 'package:shikshahub/theme/app_theme.dart';
@@ -113,6 +114,29 @@ class _MasterCoordinatorsSectionState extends State<MasterCoordinatorsSection> {
         ),
       );
     }
+  }
+
+  Future<void> _openEditPasswordDialog(Coordinator coordinator) async {
+    final result = await showDialog<({bool ok, String message})>(
+      context: context,
+      builder: (_) => _EditCoordinatorPasswordDialog(coordinator: coordinator),
+    );
+    if (result == null || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            result.message,
+            style: GoogleFonts.plusJakartaSans(fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: result.ok ? AppTheme.emerald : AppTheme.rose,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      );
   }
 
   @override
@@ -280,6 +304,7 @@ class _MasterCoordinatorsSectionState extends State<MasterCoordinatorsSection> {
               coordinator: coordinator,
               onProcessPayout: () => _handleProcessPayout(coordinator),
               onViewProfile: () => _openProfileDialog(coordinator),
+              onEditPassword: () => _openEditPasswordDialog(coordinator),
             ),
           ),
       ],
@@ -444,6 +469,34 @@ class _CoordinatorProfileDialogState extends State<_CoordinatorProfileDialog> {
                       onPressed: () => Navigator.pop(context),
                       child: const Text('Close'),
                     ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final res =
+                            await showDialog<({bool ok, String message})>(
+                          context: context,
+                          builder: (_) =>
+                              _EditCoordinatorPasswordDialog(coordinator: c),
+                        );
+                        if (res == null || !context.mounted) return;
+                        ScaffoldMessenger.of(context)
+                          ..clearSnackBars()
+                          ..showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                res.message,
+                                style: GoogleFonts.plusJakartaSans(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              backgroundColor:
+                                  res.ok ? AppTheme.emerald : AppTheme.rose,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                      },
+                      icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                      label: const Text('Edit Password'),
+                    ),
                     ElevatedButton(
                       onPressed: () {
                         Navigator.pop(
@@ -474,6 +527,218 @@ class _CoordinatorProfileDialogState extends State<_CoordinatorProfileDialog> {
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EditCoordinatorPasswordDialog extends StatefulWidget {
+  final Coordinator coordinator;
+
+  const _EditCoordinatorPasswordDialog({required this.coordinator});
+
+  @override
+  State<_EditCoordinatorPasswordDialog> createState() =>
+      _EditCoordinatorPasswordDialogState();
+}
+
+class _EditCoordinatorPasswordDialogState
+    extends State<_EditCoordinatorPasswordDialog> {
+  final _passwordCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _obscureNew = true;
+  bool _obscureConfirm = true;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _passwordCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final password = _passwordCtrl.text;
+    final confirm = _confirmCtrl.text;
+    if (!PasswordStrengthChecker.isStrong(password)) {
+      setState(
+        () => _error = 'Password must meet all strength requirements below.',
+      );
+      return;
+    }
+    if (password != confirm) {
+      setState(() => _error = 'Passwords do not match.');
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+
+    final res = await PersistenceRepository().updateCoordinatorPassword(
+      email: widget.coordinator.email,
+      fullName: widget.coordinator.name,
+      newPassword: password,
+    );
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _saving = false;
+        _error = res.message;
+      });
+      return;
+    }
+    Navigator.of(context).pop((ok: true, message: res.message));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.coordinator;
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: AppBreakpoints.formMax),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.violetBg,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    alignment: Alignment.center,
+                    child: const Icon(
+                      Icons.lock_reset_rounded,
+                      color: AppTheme.violetFg,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Edit Coordinator Password',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.ink,
+                          ),
+                        ),
+                        Text(
+                          '${c.name} · ${c.email}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: AppTheme.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _passwordCtrl,
+                obscureText: _obscureNew,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'New Password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscureNew = !_obscureNew),
+                    icon: Icon(
+                      _obscureNew
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _confirmCtrl,
+                obscureText: _obscureConfirm,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Confirm Password',
+                  prefixIcon: const Icon(Icons.lock_outline_rounded, size: 18),
+                  suffixIcon: IconButton(
+                    onPressed: () =>
+                        setState(() => _obscureConfirm = !_obscureConfirm),
+                    icon: Icon(
+                      _obscureConfirm
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                      size: 18,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              PasswordStrengthChecker(password: _passwordCtrl.text),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _error!,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.rose,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: _saving ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.navy,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 15,
+                            height: 15,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded, size: 16),
+                    label: Text(_saving ? 'Updating...' : 'Update Password'),
+                  ),
+                ],
               ),
             ],
           ),

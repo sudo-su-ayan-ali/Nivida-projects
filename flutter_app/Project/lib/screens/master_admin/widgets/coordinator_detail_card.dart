@@ -8,12 +8,14 @@ class CoordinatorDetailCard extends StatelessWidget {
   final Coordinator coordinator;
   final VoidCallback onProcessPayout;
   final VoidCallback? onViewProfile;
+  final VoidCallback? onEditPassword;
 
   const CoordinatorDetailCard({
     super.key,
     required this.coordinator,
     required this.onProcessPayout,
     this.onViewProfile,
+    this.onEditPassword,
   });
 
   Widget _statBox(String label, String value, IconData icon, Color color) {
@@ -339,6 +341,12 @@ class CoordinatorDetailCard extends StatelessWidget {
                 icon: const Icon(Icons.visibility_outlined, size: 16),
                 label: const Text('View Profile'),
               ),
+              if (onEditPassword != null)
+                OutlinedButton.icon(
+                  onPressed: onEditPassword,
+                  icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                  label: const Text('Edit Password'),
+                ),
               ElevatedButton.icon(
                 onPressed: coordinator.payoutStatus == 'Paid'
                     ? null

@@ -1573,4 +1573,82 @@ class PersistenceRepository {
       await client.from('ai_animated_models').delete().eq('id', modelId);
     } catch (_) {}
   }
+
+  // ===========================================================================
+  // 7. COORDINATOR AUTH PROVISIONING & PASSWORD MANAGEMENT (Master Admin)
+  // ===========================================================================
+
+  Future<({bool ok, String message, String? userId})>
+      _invokeCoordinatorAccount(Map<String, dynamic> body) async {
+    final client = _clientOrNull;
+    if (client == null || client.auth.currentSession == null) {
+      return (
+        ok: false,
+        message: 'Sign in as Master Admin to manage coordinator logins.',
+        userId: null,
+      );
+    }
+    try {
+      final res = await client.functions.invoke(
+        'manage-coordinator-account',
+        body: body,
+      );
+      final data = res.data;
+      if (data is Map && data['ok'] == true) {
+        return (
+          ok: true,
+          message: (data['message'] ?? 'Coordinator account updated.')
+              .toString(),
+          userId: data['userId']?.toString(),
+        );
+      }
+      final errMsg = (data is Map ? data['error'] : null)?.toString() ??
+          'Failed to update coordinator account.';
+      return (ok: false, message: errMsg, userId: null);
+    } on FunctionException catch (e) {
+      final details = e.details;
+      final errMsg = (details is Map ? details['error'] : null)?.toString() ??
+          e.reasonPhrase ??
+          e.toString();
+      return (ok: false, message: errMsg, userId: null);
+    } catch (e) {
+      return (ok: false, message: e.toString(), userId: null);
+    }
+  }
+
+  /// Creates or updates a coordinator login (`role = teacher`) inside Supabase
+  /// Auth via the `manage-coordinator-account` Edge Function without storing
+  /// plaintext passwords in app tables.
+  Future<({bool ok, String message, String? userId})> createCoordinatorAccount({
+    required Coordinator coordinator,
+    required String password,
+    String designation = 'Coordinator',
+  }) {
+    return _invokeCoordinatorAccount({
+      'action': 'create',
+      'coordinatorId': coordinator.id,
+      'fullName': coordinator.name,
+      'email': coordinator.email.trim().toLowerCase(),
+      'phone': coordinator.phone,
+      'designation': designation,
+      'salaryAmount': coordinator.salaryAmount,
+      'password': password,
+    });
+  }
+
+  /// Resets a coordinator's password securely via Supabase Auth Admin API.
+  Future<({bool ok, String message, String? userId})> updateCoordinatorPassword({
+    required String email,
+    required String fullName,
+    required String newPassword,
+    String designation = 'Coordinator',
+  }) {
+    return _invokeCoordinatorAccount({
+      'action': 'update_password',
+      'email': email.trim().toLowerCase(),
+      'fullName': fullName,
+      'designation': designation,
+      'password': newPassword,
+    });
+  }
 }

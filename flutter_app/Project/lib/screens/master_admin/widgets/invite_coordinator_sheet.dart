@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shikshahub/data/mock_data.dart';
+import 'package:shikshahub/screens/Register%20screen/Widgets/password_strength_checker.dart';
 import 'package:shikshahub/services/persistence_repository.dart';
 import 'package:shikshahub/theme/app_theme.dart';
 import 'package:shikshahub/utils/browser_open.dart';
@@ -81,6 +82,12 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
   final _phoneController = TextEditingController();
   final _roleController = TextEditingController(text: 'Coordinator');
   final _salaryController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
+  bool _openGmailDraft = false;
+  bool _submitting = false;
   String? _errorText;
 
   @override
@@ -90,12 +97,16 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
     _phoneController.dispose();
     _roleController.dispose();
     _salaryController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
-  void _handleSendInvitation() {
+  Future<void> _handleCreateCoordinator() async {
     final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
     if (name.isEmpty) {
       setState(() => _errorText = 'Please enter the coordinator\'s full name.');
@@ -105,14 +116,22 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
       setState(() => _errorText = 'Please enter a valid email address.');
       return;
     }
+    if (!PasswordStrengthChecker.isStrong(password)) {
+      setState(
+        () => _errorText =
+            'Password must satisfy all strength requirements below.',
+      );
+      return;
+    }
+    if (password != confirmPassword) {
+      setState(() => _errorText = 'Passwords do not match.');
+      return;
+    }
 
-    final gmailUrl = buildCoordinatorInviteGmailUrl(
-      fullName: name,
-      email: email,
-      phone: _phoneController.text,
-      role: _roleController.text,
-      salary: _salaryController.text,
-    );
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+    });
 
     final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     final initials = parts.length >= 2
@@ -121,7 +140,7 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
     final salaryVal =
         int.tryParse(_salaryController.text.replaceAll(RegExp(r'[^0-9]'), '')) ??
             75000;
-    final invited = Coordinator(
+    final created = Coordinator(
       id: 'co-${DateTime.now().millisecondsSinceEpoch}',
       name: name,
       email: email,
@@ -138,12 +157,38 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
       courseNames: const [],
       joinedOn: DateTime.now().toIso8601String().split('T').first,
     );
-    if (!coordinators.any((c) => c.email.toLowerCase() == email.toLowerCase())) {
-      coordinators.insert(0, invited);
-      PersistenceRepository().upsertCoordinatorRecord(invited);
+
+    final res = await PersistenceRepository().createCoordinatorAccount(
+      coordinator: created,
+      password: password,
+      designation: _roleController.text.trim().isEmpty
+          ? 'Coordinator'
+          : _roleController.text.trim(),
+    );
+    if (!mounted) return;
+    if (!res.ok) {
+      setState(() {
+        _submitting = false;
+        _errorText = res.message;
+      });
+      return;
     }
 
-    openUrlInNewTab(gmailUrl);
+    if (!coordinators.any((c) => c.email.toLowerCase() == email)) {
+      coordinators.insert(0, created);
+    }
+
+    if (_openGmailDraft) {
+      final gmailUrl = buildCoordinatorInviteGmailUrl(
+        fullName: name,
+        email: email,
+        phone: _phoneController.text,
+        role: _roleController.text,
+        salary: _salaryController.text,
+      );
+      openUrlInNewTab(gmailUrl);
+    }
+
     Navigator.pop(context);
     widget.onSent();
   }
@@ -202,7 +247,7 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Invite Coordinator',
+                                'Add Coordinator & Login',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w800,
@@ -210,7 +255,7 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
                                 ),
                               ),
                               Text(
-                                'Drafts an invitation email and opens Gmail',
+                                'Creates a secure Supabase Auth teacher login (no plaintext stored)',
                                 style: GoogleFonts.plusJakartaSans(
                                   fontSize: 12,
                                   color: AppTheme.muted,
@@ -269,6 +314,64 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    _InviteField(
+                      label: 'Login Password',
+                      hint: 'Set strong initial password',
+                      controller: _passwordController,
+                      obscureText: _obscurePassword,
+                      onChanged: (_) => setState(() {}),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    _InviteField(
+                      label: 'Confirm Password',
+                      hint: 'Re-enter login password',
+                      controller: _confirmPasswordController,
+                      obscureText: _obscureConfirm,
+                      onChanged: (_) => setState(() {}),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(
+                          () => _obscureConfirm = !_obscureConfirm,
+                        ),
+                        icon: Icon(
+                          _obscureConfirm
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    PasswordStrengthChecker(password: _passwordController.text),
+                    const SizedBox(height: 8),
+                    Material(
+                      color: Colors.transparent,
+                      child: CheckboxListTile(
+                        value: _openGmailDraft,
+                        onChanged: (v) =>
+                            setState(() => _openGmailDraft = v ?? false),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          'Also open Gmail welcome draft (password is never included)',
+                          style: GoogleFonts.plusJakartaSans(
+                            fontSize: 12,
+                            color: AppTheme.inkSoft,
+                          ),
+                        ),
+                      ),
+                    ),
                     if (_errorText != null) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -280,17 +383,31 @@ class _InviteCoordinatorSheetState extends State<_InviteCoordinatorSheet> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: _handleSendInvitation,
+                        onPressed:
+                            _submitting ? null : _handleCreateCoordinator,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: AppTheme.navy,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        icon: const Icon(Icons.mail_outline_rounded, size: 16),
-                        label: const Text('Send Invitation via Gmail'),
+                        icon: _submitting
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.person_add_alt_1_rounded, size: 16),
+                        label: Text(
+                          _submitting
+                              ? 'Creating Login...'
+                              : 'Create Coordinator Login',
+                        ),
                       ),
                     ),
                     const SizedBox(height: 24),
@@ -310,12 +427,18 @@ class _InviteField extends StatelessWidget {
   final String hint;
   final TextEditingController controller;
   final TextInputType? keyboardType;
+  final bool obscureText;
+  final ValueChanged<String>? onChanged;
+  final Widget? suffixIcon;
 
   const _InviteField({
     required this.label,
     required this.hint,
     required this.controller,
     this.keyboardType,
+    this.obscureText = false,
+    this.onChanged,
+    this.suffixIcon,
   });
 
   @override
@@ -335,8 +458,11 @@ class _InviteField extends StatelessWidget {
         TextField(
           controller: controller,
           keyboardType: keyboardType,
+          obscureText: obscureText,
+          onChanged: onChanged,
           decoration: InputDecoration(
             hintText: hint,
+            suffixIcon: suffixIcon,
             hintStyle: GoogleFonts.plusJakartaSans(
               fontSize: 14,
               color: AppTheme.muted.withAlpha(160),
